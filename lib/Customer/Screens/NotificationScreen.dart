@@ -1,3 +1,4 @@
+
 // lib/screens/notification_screen.dart
 import 'package:flutter/material.dart';
 
@@ -12,7 +13,7 @@ class NotificationScreen extends StatelessWidget {
         backgroundColor: Colors.transparent, // Transparent AppBar
         elevation: 0,
         automaticallyImplyLeading:
-            false, // No back button as it's a main nav screen
+        false, // No back button as it's a main nav screen
       ),
       extendBodyBehindAppBar: true, // Body extends behind transparent AppBar
 
@@ -42,13 +43,13 @@ class NotificationScreen extends StatelessWidget {
                 // Notification Text Content
                 const Text(
                   'You can choose between a banner ad with your own \n'
-                  'design in the app\'s home screen.',
+                      'design in the app\'s home screen.',
                   style: TextStyle(fontSize: 14, color: Colors.black),
                 ),
                 const SizedBox(height: 8.0),
                 const Text(
                   'Pin your thread to your favorite section for the \n'
-                  'required duration.',
+                      'required duration.',
                   style: TextStyle(fontSize: 14, color: Colors.black),
                 ),
               ],

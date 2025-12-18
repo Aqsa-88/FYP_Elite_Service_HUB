@@ -156,7 +156,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             backgroundImage: _image != null
                                 ? FileImage(_image!) // Display selected image
                                 : const AssetImage('assets/images/Avatar.png')
-                                      as ImageProvider, // Default asset
+                            as ImageProvider, // Default asset
                           ),
                         ),
                         const SizedBox(width: 40.0),
@@ -169,7 +169,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   onTap: () {
                                     setState(() {
                                       _isUserInfoPopupVisible =
-                                          !_isUserInfoPopupVisible;
+                                      !_isUserInfoPopupVisible;
                                     });
                                   },
                                   child: const Icon(
@@ -264,7 +264,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         strokeColor: Colors.black.withOpacity(0.7),
                         fillColor: const Color(0xFF76CFD2),
                         triangleDirection:
-                            TriangleDirection.left, // Pointing left
+                        TriangleDirection.left, // Pointing left
                       ),
                       child: const SizedBox(width: 10, height: 10),
                     ),

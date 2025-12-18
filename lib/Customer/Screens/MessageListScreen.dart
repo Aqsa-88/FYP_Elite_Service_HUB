@@ -181,7 +181,7 @@ class _MessageListScreenState extends State<MessageListScreen> {
                         builder: (context) => ChatScreen(
                           providerName: thread.title,
                           providerCategory:
-                              'Service Provider', // Placeholder category
+                          'Service Provider', // Placeholder category
                         ),
                       ),
                     );

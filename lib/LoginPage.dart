@@ -170,7 +170,7 @@ class _LoginPageState extends State<LoginPage> {
                       context: context,
                       builder: (context) {
                         final TextEditingController emailController =
-                            TextEditingController();
+                        TextEditingController();
                         return AlertDialog(
                           backgroundColor: Color(0xFFCAEEEF),
                           title: const Text('Reset Password'),

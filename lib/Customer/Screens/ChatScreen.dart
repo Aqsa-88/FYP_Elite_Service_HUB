@@ -70,7 +70,7 @@ class _ChatScreenState extends State<ChatScreen> {
           ChatMessage(
             text: _messageController.text.trim(),
             time:
-                '${TimeOfDay.now().hourOfPeriod}:${TimeOfDay.now().minute.toString().padLeft(2, '0')} ${TimeOfDay.now().period == DayPeriod.am ? 'AM' : 'PM'}',
+            '${TimeOfDay.now().hourOfPeriod}:${TimeOfDay.now().minute.toString().padLeft(2, '0')} ${TimeOfDay.now().period == DayPeriod.am ? 'AM' : 'PM'}',
             isMe: true,
           ),
         );
@@ -119,9 +119,9 @@ class _ChatScreenState extends State<ChatScreen> {
               itemCount: _messages.length,
               itemBuilder: (context, index) {
                 final message =
-                    _messages[_messages.length -
-                        1 -
-                        index]; // Display in correct order
+                _messages[_messages.length -
+                    1 -
+                    index]; // Display in correct order
                 return Align(
                   alignment: message.isMe
                       ? Alignment.centerRight
@@ -139,8 +139,8 @@ class _ChatScreenState extends State<ChatScreen> {
                     decoration: BoxDecoration(
                       color: message.isMe
                           ? const Color(
-                              0xFF76CFD2,
-                            ) // Darker blue/green for user's messages
+                        0xFF76CFD2,
+                      ) // Darker blue/green for user's messages
                           : Colors.white, // White for other's messages
                       borderRadius: BorderRadius.only(
                         topLeft: const Radius.circular(15),

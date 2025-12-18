@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+// Import your Custom Navigation Bar widget
+// NOTE: Adjust the path as necessary for your project structure
+import 'custom_nav_bar.dart';
 
 // --- Feedback Data Model ---
 enum FeedbackStatus {
@@ -27,11 +30,26 @@ class FeedbackDetail {
   });
 }
 
-class FeedbackScreen extends StatelessWidget {
+// 💥 CHANGED to StatefulWidget 💥
+class FeedbackScreen extends StatefulWidget {
   const FeedbackScreen({Key? key}) : super(key: key);
 
+  @override
+  State<FeedbackScreen> createState() => _FeedbackScreenState();
+}
+
+class _FeedbackScreenState extends State<FeedbackScreen> {
+  // 1. Navigation State Setup (Feedback/Favorites is typically index 3)
+  int _selectedIndex = 3;
+
+  void _onItemTapped(int index) {
+    setState(() {
+      _selectedIndex = index;
+    });
+    // Navigation (pushReplacementNamed) is handled inside CustomNavBar
+  }
+
   // --- Theme Colors ---
-  final Color primaryColor = const Color(0xFF008080); // Teal
   final Color underReviewColor = const Color(0xFF64B5F6); // Light Blue
   final Color cancelColor = const Color(0xFFE53935); // Red
   final Color pendingColor = const Color(0xFF1E88E5); // Darker Blue/Pending
@@ -289,6 +307,11 @@ class FeedbackScreen extends StatelessWidget {
             ],
           ),
         ),
+      ),
+      // 💥 Custom Bottom Navigation Bar Added Here 💥
+      bottomNavigationBar: CustomNavBar(
+        selectedIndex: _selectedIndex,
+        onItemTapped: _onItemTapped,
       ),
     );
   }

@@ -36,7 +36,7 @@ class ServiceDetailsScreen extends StatefulWidget {
   final Service service;
 
   const ServiceDetailsScreen({Key? key, required this.service})
-    : super(key: key);
+      : super(key: key);
 
   @override
   State<ServiceDetailsScreen> createState() => _ServiceDetailsScreenState();

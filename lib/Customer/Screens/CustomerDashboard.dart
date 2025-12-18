@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
-
-import 'NavigationBar.dart';
+import 'custom_nav_bar.dart';
+// import 'NavigationBar.dart';
 import 'ServicesListingScreen.dart'; // Make sure this path is correct
 
 // Assuming BottomNavBar is defined in a separate file, e.g., 'bottom_nav_bar.dart'
@@ -12,11 +12,19 @@ import 'ServicesListingScreen.dart'; // Make sure this path is correct
 class CustomerDashboard extends StatefulWidget {
   const CustomerDashboard({super.key}); // Added Key and super call
 
+
   @override
   State<CustomerDashboard> createState() => _CustomerDashboard();
 }
 
 class _CustomerDashboard extends State<CustomerDashboard> {
+  int _selectedIndex = 0;
+
+  void _onItemTapped(int index) {
+    setState(() {
+      _selectedIndex = index;
+    });
+  }
   final PageController _controller = PageController();
   final List<String> banners = [
     'assets/images/bannerimg.png',
@@ -72,7 +80,7 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                         banners[index],
                         fit: BoxFit.cover,
                         width:
-                            250, // Keep or set to double.infinity if you want it to stretch
+                        250, // Keep or set to double.infinity if you want it to stretch
                       ),
                     ),
                   );
@@ -166,21 +174,21 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                     image: 'assets/images/tripstep3.png',
                     title: 'Choose Destination',
                     description:
-                        'Lorem ipsum dolor sit amet, consectetur\n adipiscing elit. Lana, tortor tempus.',
+                    'Lorem ipsum dolor sit amet, consectetur\n adipiscing elit. Lana, tortor tempus.',
                   ),
                   const SizedBox(height: 10),
                   StepItem(
                     image: 'assets/images/tripstep2.png',
                     title: 'Make Payment',
                     description:
-                        'Lorem ipsum dolor sit amet, consectetur \n adipiscing elit. Lana, tortor tempus.',
+                    'Lorem ipsum dolor sit amet, consectetur \n adipiscing elit. Lana, tortor tempus.',
                   ),
                   const SizedBox(height: 10),
                   StepItem(
                     image: 'assets/images/tripstep1.png',
                     title: 'Reach Airport on Selected Date',
                     description:
-                        'Lorem ipsum dolor sit amet, consectetur  \n adipiscing elit. Lana, tortor tempus.',
+                    'Lorem ipsum dolor sit amet, consectetur  \n adipiscing elit. Lana, tortor tempus.',
                   ),
                 ],
               ),
@@ -482,6 +490,10 @@ class _CustomerDashboard extends State<CustomerDashboard> {
             const SizedBox(height: 10),
           ],
         ),
+      ),
+      bottomNavigationBar: CustomNavBar(
+        selectedIndex: _selectedIndex,
+        onItemTapped: _onItemTapped,
       ),
       // IMPORTANT: Remove the BottomNavBar here.
       // This HomePage widget is now a child of the main BottomNavBar widget.

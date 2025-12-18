@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+// Import your Custom Navigation Bar widget
+// NOTE: Adjust the path as necessary for your project structure
+import 'custom_nav_bar.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({Key? key}) : super(key: key);
@@ -8,6 +11,17 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  // 1. Navigation State Setup (Profile is typically index 4)
+  int _selectedIndex = 4;
+
+  void _onItemTapped(int index) {
+    setState(() {
+      _selectedIndex = index;
+    });
+    // Navigation (pushReplacementNamed) is handled inside CustomNavBar
+  }
+  // -----------------------------------------------------------------
+
   // Dummy user data
   String _userName = "User Name";
   String _email = "User@gmail.com";
@@ -175,7 +189,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
       ],
-      icon: Icon(Icons.more_vert, color: Colors.black87),
+      icon: const Icon(Icons.more_vert, color: Colors.black87),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       offset: const Offset(0, 40),
     );
@@ -216,7 +230,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   // Profile Picture
                   CircleAvatar(
                     radius: 40,
-                    backgroundImage: NetworkImage(
+                    backgroundImage: const NetworkImage(
                       "https://placehold.co/100x100/1e88e5/ffffff?text=User",
                     ),
                     backgroundColor: primaryColor.withOpacity(0.1),
@@ -299,6 +313,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ],
           ),
         ),
+      ),
+      // 💥 Custom Bottom Navigation Bar Added Here 💥
+      bottomNavigationBar: CustomNavBar(
+        selectedIndex: _selectedIndex,
+        onItemTapped: _onItemTapped,
       ),
     );
   }

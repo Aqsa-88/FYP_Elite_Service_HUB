@@ -251,7 +251,7 @@ class _SignupPageState extends State<SignupPage> {
                           fontFamily: 'Arizonia',
                           fontSize: 24,
                           color:
-                              Colors.black, // ✅ Important: Text color set here!
+                          Colors.black, // ✅ Important: Text color set here!
                         ),
                       ),
                     ),

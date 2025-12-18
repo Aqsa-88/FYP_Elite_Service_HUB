@@ -223,7 +223,7 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                                       onPressed: () {
                                         setState(() {
                                           isSavedList[index] =
-                                              !isSavedList[index];
+                                          !isSavedList[index];
                                         });
                                         ScaffoldMessenger.of(
                                           context,

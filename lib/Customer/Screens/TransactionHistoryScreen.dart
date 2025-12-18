@@ -1,7 +1,7 @@
 // lib/screens/transaction_history_screen.dart
 import 'package:flutter/material.dart';
 
-import 'FeedbackScreen .dart';
+import 'FeedbackScreen.dart';
 // Ensure this path is correct
 
 // Define the Transaction class.
@@ -202,10 +202,10 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
                                 // Dynamically set the color of the "Status :" label
                                 color: transaction.status == 'Completed'
                                     ? Colors
-                                          .green // Green for Completed
+                                    .green // Green for Completed
                                     : transaction.status == 'Pending'
                                     ? Colors
-                                          .orange[800] // Darker orange for Pending
+                                    .orange[800] // Darker orange for Pending
                                     : Colors.red, // Red for Cancelled
                               ),
                             ),
@@ -219,10 +219,10 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
                                 fontWeight: FontWeight.bold,
                                 color: transaction.status == 'Completed'
                                     ? Colors
-                                          .green // Green for Completed
+                                    .green // Green for Completed
                                     : transaction.status == 'Pending'
                                     ? Colors
-                                          .orange[800] // Darker orange for Pending
+                                    .orange[800] // Darker orange for Pending
                                     : Colors.red, // Red for Cancelled
                               ),
                             ),

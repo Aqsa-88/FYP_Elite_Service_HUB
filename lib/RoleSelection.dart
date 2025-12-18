@@ -112,7 +112,7 @@ class SelectRolePage extends StatelessWidget {
               // 🔸 Service Provider Box
               InkWell(
                 onTap: () {
-                  Navigator.pushNamed(context, '/login');
+                  Navigator.pushNamed(context, '/home');
                 },
                 child: Container(
                   padding: const EdgeInsets.all(20),

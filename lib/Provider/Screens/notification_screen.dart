@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+// Import your Custom Navigation Bar widget
+// NOTE: Adjust the path as necessary for your project structure
+import 'custom_nav_bar.dart';
 
 // --- Notification Data Model ---
 enum NotificationType {
@@ -23,11 +26,26 @@ class AppNotification {
   });
 }
 
-class NotificationScreen extends StatelessWidget {
+// 💥 CHANGED to StatefulWidget 💥
+class NotificationScreen extends StatefulWidget {
   const NotificationScreen({Key? key}) : super(key: key);
 
+  @override
+  State<NotificationScreen> createState() => _NotificationScreenState();
+}
+
+class _NotificationScreenState extends State<NotificationScreen> {
+  // 1. Navigation State Setup (Notification is typically index 2)
+  int _selectedIndex = 2;
+
+  void _onItemTapped(int index) {
+    setState(() {
+      _selectedIndex = index;
+    });
+    // Navigation (pushReplacementNamed) is handled inside CustomNavBar
+  }
+
   // --- Theme Colors ---
-  final Color primaryColor = const Color(0xFF008080); // Teal
   final Color bookingColor = const Color(0xFF00C853); // Green for Booking/Success
   final Color reviewColor = const Color(0xFFFB8C00); // Orange for Review/Warning
   final Color complaintColor = const Color(0xFFE53935); // Red for Complaint/Error
@@ -195,6 +213,11 @@ class NotificationScreen extends StatelessWidget {
             ],
           ),
         ),
+      ),
+      // 💥 Custom Bottom Navigation Bar Added Here 💥
+      bottomNavigationBar: CustomNavBar(
+        selectedIndex: _selectedIndex,
+        onItemTapped: _onItemTapped,
       ),
     );
   }

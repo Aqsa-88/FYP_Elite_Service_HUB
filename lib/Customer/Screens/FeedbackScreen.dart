@@ -8,7 +8,7 @@ class FeedbackScreen extends StatefulWidget {
   final String transactionTitle; // To know which transaction feedback is for
 
   const FeedbackScreen({Key? key, required this.transactionTitle})
-    : super(key: key);
+      : super(key: key);
 
   @override
   State<FeedbackScreen> createState() => _FeedbackScreenState();
@@ -166,7 +166,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                           ),
                         )
                       else
-                        // Placeholder image if no image selected
+                      // Placeholder image if no image selected
                         ClipRRect(
                           borderRadius: BorderRadius.circular(8.0),
                           child: Image.asset(

@@ -133,24 +133,24 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  // 🧱 Grid Tile Builder Function
-  // Widget _buildImageTile(String imagePath, int heightCells) {
-  //   return StaggeredGridTile.count(
-  //     crossAxisCellCount: 1,
-  //     mainAxisCellCount: heightCells.toDouble(),
-  //     child: ClipRRect(
-  //       borderRadius: BorderRadius.circular(15),
-  //       child: Image.asset(
-  //         imagePath,
-  //         fit: BoxFit.cover,
-  //         errorBuilder: (context, error, stackTrace) => Container(
-  //           color: Colors.grey[300],
-  //           child: const Center(
-  //             child: Icon(Icons.error_outline, color: Colors.red),
-  //           ),
-  //         ),
-  //       ),
-  //     ),
-  //   );
-  // }
+// 🧱 Grid Tile Builder Function
+// Widget _buildImageTile(String imagePath, int heightCells) {
+//   return StaggeredGridTile.count(
+//     crossAxisCellCount: 1,
+//     mainAxisCellCount: heightCells.toDouble(),
+//     child: ClipRRect(
+//       borderRadius: BorderRadius.circular(15),
+//       child: Image.asset(
+//         imagePath,
+//         fit: BoxFit.cover,
+//         errorBuilder: (context, error, stackTrace) => Container(
+//           color: Colors.grey[300],
+//           child: const Center(
+//             child: Icon(Icons.error_outline, color: Colors.red),
+//           ),
+//         ),
+//       ),
+//     ),
+//   );
+// }
 }

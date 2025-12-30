@@ -9,7 +9,7 @@ import 'Provider/Screens/profile_screen.dart' as P;
 import 'Provider/Screens/notification_screen.dart' as P;
 import 'Provider/Screens/feedback_screen.dart' as P;
 import 'Provider/Screens/My_Listing.dart';
-import 'Provider/Screens/message_screen.dart';
+import 'Provider/Screens/message_screen.dart' hide ChatScreen;
 import 'Provider/Screens/my_active_service_screen.dart';
 import 'Provider/Screens/booking_details_screen.dart';
 import 'Provider/Screens/approve_services_screen.dart';
@@ -24,9 +24,10 @@ import 'Customer/Screens/NotificationScreen.dart' as C;
 import 'Customer/Screens/TransactionHistoryScreen.dart' as C;
 import 'Customer/Screens/ServiceDetailsScreen.dart' as C;
 import 'Provider/Screens/provider_dashboard_screen.dart' as P;
+import 'Customer/Screens/ActiveBookingScreen.dart';
 
 import 'Customer/Screens/ActiveBookingScreen.dart';
-import 'Customer/Screens/ChatScreen.dart';
+import 'ChatScreen.dart' show ChatScreen;
 import 'Customer/Screens/MessageListScreen.dart';
 // import 'Customer/Screens/ServiceDetailsScreen.dart';
 import 'Customer/Screens/ServicesListingScreen.dart';
@@ -88,7 +89,7 @@ class MyApp extends StatelessWidget {
         '/profile': (context) => const P.ProfileScreen(),
         '/transaction_history': (context) => const P.TransactionHistoryScreen(),
         '/message': (context) => const MessageScreen(),
-
+        '/active_service': (context) => const ActivationServiceScreen(),
         // CUSTOMER ROUTES
         '/homescreen': (context) => HomeScreen(),
         '/login': (context) => LoginPage(),
@@ -123,7 +124,8 @@ class MyApp extends StatelessWidget {
           return C.ServiceDetailsScreen(service: service as C.Service);
         },
 
-
+        '/ChatScreen': (context) =>
+           ChatScreen(providerName: '', providerCategory: ''),
         '/TransationScreen': (context) => C.TransactionHistoryScreen(),
         '/Feedback': (context) => C.FeedbackScreen(transactionTitle: ''),
         '/NotificationScreen': (context) => C.NotificationScreen(),

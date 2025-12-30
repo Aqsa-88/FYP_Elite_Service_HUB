@@ -1,7 +1,7 @@
 // lib/screens/message_list_screen.dart
 import 'package:flutter/material.dart';
 
-import 'ChatScreen.dart'; // To navigate to individual chat
+import '../../ChatScreen.dart'; // To navigate to individual chat
 
 // Represents a single message thread in the list
 class MessageThread {

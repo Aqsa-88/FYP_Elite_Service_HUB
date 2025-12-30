@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-// Import your Custom Navigation Bar widget
-// NOTE: Adjust the path as necessary for your project structure
-import 'custom_nav_bar.dart';
+import 'package:image_picker/image_picker.dart'; // Add this to pubspec.yaml
+import 'dart:io';
+import 'custom_nav_bar.dart'; // Your custom nav bar import
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({Key? key}) : super(key: key);
@@ -11,52 +11,46 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  // 1. Navigation State Setup (Profile is typically index 4)
   int _selectedIndex = 4;
+  File? _profileImage; // Gallery image store karne ke liye
 
   void _onItemTapped(int index) {
-    setState(() {
-      _selectedIndex = index;
-    });
-    // Navigation (pushReplacementNamed) is handled inside CustomNavBar
+    setState(() => _selectedIndex = index);
   }
-  // -----------------------------------------------------------------
 
-  // Dummy user data
+  // User data
   String _userName = "User Name";
   String _email = "User@gmail.com";
   String _phoneNumber = "0300-1236549";
   String _password = "********";
 
-  // Controllers for text fields
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _phoneController = TextEditingController();
 
-  // Primary color for the theme
-  final Color primaryColor = const Color(0xFF008080); // Dark Teal
+  final Color primaryColor = const Color(0xFF008080);
 
   @override
   void initState() {
     super.initState();
-    // Initialize controllers with current user data
     _nameController.text = _userName;
     _emailController.text = _email;
     _passwordController.text = _password;
     _phoneController.text = _phoneNumber;
   }
 
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _emailController.dispose();
-    _passwordController.dispose();
-    _phoneController.dispose();
-    super.dispose();
+  // --- Gallery Se Image Pick Karne Ka Function ---
+  Future<void> _pickImage() async {
+    final ImagePicker picker = ImagePicker();
+    final XFile? image = await picker.pickImage(source: ImageSource.gallery);
+    if (image != null) {
+      setState(() {
+        _profileImage = File(image.path);
+      });
+    }
   }
 
-  // Function to simulate saving the profile
   void _saveProfile() {
     setState(() {
       _userName = _nameController.text;
@@ -64,134 +58,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _password = _passwordController.text;
       _phoneNumber = _phoneController.text;
     });
-
-    // In a real app, this is where you'd call an API to update the database.
-    // Show confirmation message (using a SnackBar instead of alert/dialog for simplicity)
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text("Profile Updated Successfully!"),
-        backgroundColor: Colors.green,
-        duration: Duration(seconds: 2),
-      ),
-    );
-  }
-
-  // Function to simulate logging out (shows a simple dialog)
-  void _logout() {
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: const Text("Log Out"),
-          content: const Text("Are you sure you want to log out?"),
-          actions: <Widget>[
-            TextButton(
-              child: Text("Cancel", style: TextStyle(color: primaryColor)),
-              onPressed: () {
-                Navigator.of(context).pop();
-              },
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: primaryColor,
-              ),
-              child: const Text("Log Out", style: TextStyle(color: Colors.white)),
-              onPressed: () {
-                Navigator.of(context).pop();
-                // Real logout logic goes here (e.g., clearing tokens)
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text("Logged out successfully."),
-                    backgroundColor: Colors.redAccent,
-                    duration: Duration(seconds: 2),
-                  ),
-                );
-              },
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  // Widget for the custom text input fields
-  Widget _buildProfileTextField({
-    required TextEditingController controller,
-    required String labelText,
-    required IconData icon,
-    bool isPassword = false,
-    TextInputType keyboardType = TextInputType.text,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8.0),
-      child: TextField(
-        controller: controller,
-        keyboardType: keyboardType,
-        obscureText: isPassword,
-        decoration: InputDecoration(
-          labelText: labelText,
-          floatingLabelBehavior: FloatingLabelBehavior.never, // Label inside field
-          fillColor: Colors.white,
-          filled: true,
-          contentPadding: const EdgeInsets.symmetric(vertical: 18, horizontal: 15),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: Colors.grey, width: 1.0),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: Colors.grey, width: 1.0),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: primaryColor, width: 2.0),
-          ),
-        ),
-      ),
-    );
-  }
-
-  // Widget for the dropdown/menu button at the top right
-  Widget _buildProfileMenu() {
-    return PopupMenuButton<String>(
-      onSelected: (value) {
-        if (value == 'logout') {
-          _logout();
-        }
-      },
-      itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
-        PopupMenuItem<String>(
-          value: 'user_info',
-          enabled: false,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                _email,
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-              ),
-              Text(
-                _phoneNumber,
-                style: const TextStyle(fontSize: 14, color: Colors.grey),
-              ),
-            ],
-          ),
-        ),
-        const PopupMenuDivider(),
-        PopupMenuItem<String>(
-          value: 'logout',
-          child: Row(
-            children: [
-              const Icon(Icons.exit_to_app, color: Colors.red),
-              const SizedBox(width: 8),
-              Text('Logout', style: TextStyle(color: Colors.red.shade700)),
-            ],
-          ),
-        ),
-      ],
-      icon: const Icon(Icons.more_vert, color: Colors.black87),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      offset: const Offset(0, 40),
+      const SnackBar(content: Text("Profile Updated Successfully!"), backgroundColor: Colors.green),
     );
   }
 
@@ -200,21 +68,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text(
-          "Profile",
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 28,
-            color: Colors.black,
-          ),
-        ),
+        title: const Text("Profile", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 28, color: Colors.black)),
         backgroundColor: Colors.white,
         elevation: 0,
-        centerTitle: false,
-        actions: [
-          _buildProfileMenu(),
-          const SizedBox(width: 10),
-        ],
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -224,67 +80,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
             children: [
               const SizedBox(height: 20),
 
-              // Profile Header (Image, Name, Dropdown)
+              // --- Profile Header Row (Image + Name + Dropdown) ---
               Row(
                 children: [
-                  // Profile Picture
-                  CircleAvatar(
-                    radius: 40,
-                    backgroundImage: const NetworkImage(
-                      "https://placehold.co/100x100/1e88e5/ffffff?text=User",
+                  GestureDetector(
+                    onTap: _pickImage,
+                    child: CircleAvatar(
+                      radius: 40,
+                      backgroundColor: primaryColor.withOpacity(0.1),
+                      backgroundImage: _profileImage != null
+                          ? FileImage(_profileImage!)
+                          : const NetworkImage("https://placehold.co/100x100/008080/ffffff?text=User") as ImageProvider,
                     ),
-                    backgroundColor: primaryColor.withOpacity(0.1),
                   ),
                   const SizedBox(width: 15),
-                  // User Name and Dropdown icon
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _userName,
-                          style: const TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const Icon(Icons.keyboard_arrow_down, color: Colors.black87),
-                      ],
-                    ),
+                    child: Text(_userName, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
                   ),
+                  // Dropdown Menu with Password and Phone
+                  _buildProfileMenu(),
                 ],
               ),
 
               const SizedBox(height: 40),
 
-              // Input Fields
-              _buildProfileTextField(
-                controller: _nameController,
-                labelText: "User Name",
-                icon: Icons.person,
-              ),
-              _buildProfileTextField(
-                controller: _emailController,
-                labelText: "User@gmail.com",
-                icon: Icons.email,
-                keyboardType: TextInputType.emailAddress,
-              ),
-              _buildProfileTextField(
-                controller: _passwordController,
-                labelText: "Password",
-                icon: Icons.lock,
-                isPassword: true,
-              ),
-              _buildProfileTextField(
-                controller: _phoneController,
-                labelText: "Phone No",
-                icon: Icons.phone,
-                keyboardType: TextInputType.phone,
-              ),
+              // --- Animated Input Fields ---
+              _buildHoverField(_nameController, "User Name", Icons.person),
+              _buildHoverField(_emailController, "User@gmail.com", Icons.email, keyboard: TextInputType.emailAddress),
+              _buildHoverField(_passwordController, "Password", Icons.lock, isPassword: true),
+              _buildHoverField(_phoneController, "Phone No", Icons.phone, keyboard: TextInputType.phone),
 
               const SizedBox(height: 40),
 
-              // Save Profile Button
               Center(
                 child: SizedBox(
                   width: double.infinity,
@@ -293,19 +120,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: primaryColor,
                       padding: const EdgeInsets.symmetric(vertical: 15),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      elevation: 4,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
-                    child: const Text(
-                      "Save Profile",
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
+                    child: const Text("Save Profile", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
                   ),
                 ),
               ),
@@ -314,10 +131,84 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
       ),
-      // 💥 Custom Bottom Navigation Bar Added Here 💥
+      // bottomNavigationBar hamesha maujood rahegi
       bottomNavigationBar: CustomNavBar(
         selectedIndex: _selectedIndex,
         onItemTapped: _onItemTapped,
+      ),
+    );
+  }
+
+  // --- Input Field with Hover Effect ---
+  Widget _buildHoverField(TextEditingController controller, String label, IconData icon, {bool isPassword = false, TextInputType keyboard = TextInputType.text}) {
+    return _HoverWrapper(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8.0),
+        child: TextField(
+          controller: controller,
+          obscureText: isPassword,
+          keyboardType: keyboard,
+          decoration: InputDecoration(
+            labelText: label,
+            prefixIcon: Icon(icon, color: primaryColor),
+            filled: true,
+            fillColor: Colors.white,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+            focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: primaryColor, width: 2), borderRadius: BorderRadius.circular(10)),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // --- Dropdown Menu (Arrow at Last) ---
+  Widget _buildProfileMenu() {
+    return PopupMenuButton<String>(
+      icon: const Icon(Icons.keyboard_arrow_down, color: Colors.black87, size: 30),
+      onSelected: (value) {
+        if (value == 'logout') {
+          // Logout Logic
+        }
+      },
+      itemBuilder: (BuildContext context) => [
+        PopupMenuItem(enabled: false, child: Text("Email: $_email", style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w500))),
+        PopupMenuItem(enabled: false, child: Text("Phone: $_phoneNumber", style: const TextStyle(color: Colors.black))),
+        PopupMenuItem(enabled: false, child: Text("Pass: $_password", style: const TextStyle(color: Colors.black))),
+        const PopupMenuDivider(),
+        const PopupMenuItem(
+          value: 'logout',
+          child: Row(
+            children: [
+              Icon(Icons.exit_to_app, color: Colors.red),
+              SizedBox(width: 8),
+              Text('Logout', style: TextStyle(color: Colors.red)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// --- Hover Logic Wrapper ---
+class _HoverWrapper extends StatefulWidget {
+  final Widget child;
+  const _HoverWrapper({required this.child});
+  @override
+  State<_HoverWrapper> createState() => _HoverWrapperState();
+}
+
+class _HoverWrapperState extends State<_HoverWrapper> {
+  bool _isHovered = false;
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        transform: _isHovered ? (Matrix4.identity()..translate(0, -4, 0)) : Matrix4.identity(),
+        child: widget.child,
       ),
     );
   }

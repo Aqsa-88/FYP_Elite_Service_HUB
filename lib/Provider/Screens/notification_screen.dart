@@ -1,14 +1,8 @@
 import 'package:flutter/material.dart';
-// Import your Custom Navigation Bar widget
-// NOTE: Adjust the path as necessary for your project structure
 import 'custom_nav_bar.dart';
 
-// --- Notification Data Model ---
-enum NotificationType {
-  booking,
-  review,
-  complaint,
-}
+// --- Notification Data Model (Remains Same) ---
+enum NotificationType { booking, review, complaint }
 
 class AppNotification {
   final String title;
@@ -26,7 +20,6 @@ class AppNotification {
   });
 }
 
-// 💥 CHANGED to StatefulWidget 💥
 class NotificationScreen extends StatefulWidget {
   const NotificationScreen({Key? key}) : super(key: key);
 
@@ -35,163 +28,47 @@ class NotificationScreen extends StatefulWidget {
 }
 
 class _NotificationScreenState extends State<NotificationScreen> {
-  // 1. Navigation State Setup (Notification is typically index 2)
   int _selectedIndex = 2;
 
   void _onItemTapped(int index) {
-    setState(() {
-      _selectedIndex = index;
-    });
-    // Navigation (pushReplacementNamed) is handled inside CustomNavBar
+    setState(() => _selectedIndex = index);
   }
 
-  // --- Theme Colors ---
-  final Color bookingColor = const Color(0xFF00C853); // Green for Booking/Success
-  final Color reviewColor = const Color(0xFFFB8C00); // Orange for Review/Warning
-  final Color complaintColor = const Color(0xFFE53935); // Red for Complaint/Error
+  final Color bookingColor = const Color(0xFF00C853);
+  final Color reviewColor = const Color(0xFFFB8C00);
+  final Color complaintColor = const Color(0xFFE53935);
+  final Color tealGreenShadow = const Color(0xFF008080); // Professional Teal Green Shadow
 
-  // --- Dummy Data ---
   final List<AppNotification> notifications = const [
     AppNotification(
       title: "New Booking Today!",
-      message:
-      "You have received a new booking from Zain Malik. \nBooking ID: AAQS/1234\nService: Car Rental - Civic 2020\nEarnings: PKR 4800 (after 20% admin commission)\nCheck details in your dashboard.",
+      message: "You have received a new booking from Zain Malik. \nBooking ID: AAQS/1234\nService: Car Rental - Civic 2020\nEarnings: PKR 4800 (after 20% admin commission)\nCheck details in your dashboard.",
       type: NotificationType.booking,
       icon: Icons.check_circle,
-      color: Color(0xFFE0F2F1), // Light Teal background
+      color: Color(0xFFE0F2F1),
     ),
     AppNotification(
       title: "New Review Received ✨",
-      message:
-      "Message: You've received a 5⭐ review from Zain Malik on your service 'Civic 2020 Rental'. \n\"Great service, car was clean!\"\nView it in your Ratings section.",
+      message: "Message: You've received a 5⭐ review from Zain Malik on your service 'Civic 2020 Rental'. \n\"Great service, car was clean!\"\nView it in your Ratings section.",
       type: NotificationType.review,
       icon: Icons.star,
-      color: Color(0xFFFFF3E0), // Light Orange background
+      color: Color(0xFFFFF3E0),
     ),
     AppNotification(
       title: "New Complained Filed",
-      message:
-      "Complaint received from Zain Malik regarding \"Civic 2020 Rental\".\nReason: Late arrival\nCheck Complaints section to take action.",
+      message: "Complaint received from Zain Malik regarding \"Civic 2020 Rental\".\nReason: Late arrival\nCheck Complaints section to take action.",
       type: NotificationType.complaint,
       icon: Icons.warning,
-      color: Color(0xFFFBEFEF), // Light Red background
+      color: Color(0xFFFBEFEF),
     ),
   ];
-
-  // --- Widget for a single notification card ---
-  Widget _buildNotificationCard(AppNotification notification) {
-    Color iconColor;
-    Color titleColor;
-
-    switch (notification.type) {
-      case NotificationType.booking:
-        iconColor = bookingColor;
-        titleColor = bookingColor;
-        break;
-      case NotificationType.review:
-        iconColor = reviewColor;
-        titleColor = reviewColor;
-        break;
-      case NotificationType.complaint:
-        iconColor = complaintColor;
-        titleColor = complaintColor;
-        break;
-    }
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 15),
-      elevation: 4,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-      child: Container(
-        decoration: BoxDecoration(
-          color: notification.color, // Type-specific background color
-          borderRadius: BorderRadius.circular(15),
-        ),
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Title Row
-            Row(
-              children: [
-                Icon(notification.icon, color: iconColor, size: 24),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    notification.title,
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                      color: titleColor,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const Divider(height: 20, thickness: 0.5),
-
-            // Message Body
-            Text(
-              notification.message,
-              style: const TextStyle(
-                fontSize: 14,
-                color: Colors.black87,
-                height: 1.5,
-              ),
-            ),
-            const SizedBox(height: 5),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // --- Search Bar Widget ---
-  Widget _buildSearchBar() {
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
-            spreadRadius: 1,
-            blurRadius: 5,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: TextField(
-        decoration: InputDecoration(
-          hintText: "Search Booking",
-          prefixIcon: const Icon(Icons.menu, color: Colors.grey),
-          suffixIcon: const Icon(Icons.search, color: Colors.grey),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide.none,
-          ),
-          filled: true,
-          fillColor: Colors.grey.shade50,
-          contentPadding: const EdgeInsets.symmetric(vertical: 15, horizontal: 10),
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.grey.shade50,
       appBar: AppBar(
-        title: const Text(
-          "Notification",
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 28, // Slightly larger title
-            color: Colors.black,
-          ),
-        ),
+        title: const Text("Notification", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 28, color: Colors.black)),
         backgroundColor: Colors.white,
         elevation: 0,
         centerTitle: false,
@@ -206,7 +83,14 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 child: ListView.builder(
                   itemCount: notifications.length,
                   itemBuilder: (context, index) {
-                    return _buildNotificationCard(notifications[index]);
+                    // 💥 Wrapped with the Hover Class 💥
+                    return _NotificationHoverCard(
+                      notification: notifications[index],
+                      bookingColor: bookingColor,
+                      reviewColor: reviewColor,
+                      complaintColor: complaintColor,
+                      tealShadow: tealGreenShadow,
+                    );
                   },
                 ),
               ),
@@ -214,10 +98,130 @@ class _NotificationScreenState extends State<NotificationScreen> {
           ),
         ),
       ),
-      // 💥 Custom Bottom Navigation Bar Added Here 💥
       bottomNavigationBar: CustomNavBar(
         selectedIndex: _selectedIndex,
         onItemTapped: _onItemTapped,
+      ),
+    );
+  }
+
+  Widget _buildSearchBar() {
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        boxShadow: [
+          BoxShadow(color: Colors.grey.withOpacity(0.1), spreadRadius: 1, blurRadius: 5, offset: const Offset(0, 3)),
+        ],
+      ),
+      child: TextField(
+        decoration: InputDecoration(
+          hintText: "Search Booking",
+          prefixIcon: const Icon(Icons.menu, color: Colors.grey),
+          suffixIcon: const Icon(Icons.search, color: Colors.grey),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
+          filled: true,
+          fillColor: Colors.grey.shade50,
+          contentPadding: const EdgeInsets.symmetric(vertical: 15, horizontal: 10),
+        ),
+      ),
+    );
+  }
+}
+
+// 💥 NEW: Hoverable Notification Card Class 💥
+class _NotificationHoverCard extends StatefulWidget {
+  final AppNotification notification;
+  final Color bookingColor;
+  final Color reviewColor;
+  final Color complaintColor;
+  final Color tealShadow;
+
+  const _NotificationHoverCard({
+    required this.notification,
+    required this.bookingColor,
+    required this.reviewColor,
+    required this.complaintColor,
+    required this.tealShadow,
+  });
+
+  @override
+  State<_NotificationHoverCard> createState() => _NotificationHoverCardState();
+}
+
+class _NotificationHoverCardState extends State<_NotificationHoverCard> {
+  bool _isHovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    Color iconColor;
+    Color titleColor;
+
+    switch (widget.notification.type) {
+      case NotificationType.booking:
+        iconColor = widget.bookingColor;
+        titleColor = widget.bookingColor;
+        break;
+      case NotificationType.review:
+        iconColor = widget.reviewColor;
+        titleColor = widget.reviewColor;
+        break;
+      case NotificationType.complaint:
+        iconColor = widget.complaintColor;
+        titleColor = widget.complaintColor;
+        break;
+    }
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 250),
+        margin: const EdgeInsets.only(bottom: 15),
+        // Hover Lift Effect (Move up by 6 pixels)
+        transform: _isHovered
+            ? (Matrix4.identity()..translate(0, -6, 0))
+            : Matrix4.identity(),
+        decoration: BoxDecoration(
+          color: widget.notification.color,
+          borderRadius: BorderRadius.circular(15),
+          //border: Border.none, // Explicitly No border
+          boxShadow: [
+            BoxShadow(
+              color: _isHovered
+                  ? widget.tealShadow.withOpacity(0.4) // Teal Green Shadow on hover
+                  : Colors.black.withOpacity(0.05),   // Normal subtle shadow
+              blurRadius: _isHovered ? 12 : 4,
+              offset: _isHovered ? const Offset(0, 6) : const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(widget.notification.icon, color: iconColor, size: 24),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      widget.notification.title,
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: titleColor),
+                    ),
+                  ),
+                ],
+              ),
+              const Divider(height: 20, thickness: 0.5),
+              Text(
+                widget.notification.message,
+                style: const TextStyle(fontSize: 14, color: Colors.black87, height: 1.5),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

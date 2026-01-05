@@ -45,56 +45,64 @@ class CustomNavBar extends StatelessWidget {
           ),
         ],
       ),
-      child: BottomNavigationBar(
-        items: <BottomNavigationBarItem>[
-          // Home (Index 0)
-          BottomNavigationBarItem(
-            icon: Icon(selectedIndex == 0 ? Icons.home : Icons.home_outlined),
-            label: 'Home',
-          ),
-          // Inbox/Message (Index 1)
-          BottomNavigationBarItem(
-            icon: Icon(selectedIndex == 1 ? Icons.email : Icons.mail_outline),
-            label: 'Inbox',
-          ),
-          // Notifications/Alerts (Index 2)
-          BottomNavigationBarItem(
-            icon: Icon(selectedIndex == 2 ? Icons.notifications : Icons.notifications_none),
-            label: 'Alerts',
-          ),
-          // Favorites/Feedback (Index 3)
-          BottomNavigationBarItem(
-            icon: Icon(selectedIndex == 3 ? Icons.favorite : Icons.favorite_border),
-            label: 'Favorites',
-          ),
-          // Profile Picture (Index 4)
-          BottomNavigationBarItem(
-            icon: Container(
-              padding: selectedIndex == 4 ? const EdgeInsets.all(1) : EdgeInsets.zero,
-              decoration: BoxDecoration(
-                border: selectedIndex == 4
-                    ? Border.all(color: const Color(0xFF00675B), width: 2)
-                    : null,
-                shape: BoxShape.circle,
-              ),
-              child: const CircleAvatar(
-                radius: 12,
-                backgroundColor: Colors.grey,
-                child: Icon(Icons.person, color: Colors.white, size: 16),
-              ),
+      child: ClipRRect(
+        borderRadius: const BorderRadius.only(
+          topLeft: Radius.circular(20),
+          topRight: Radius.circular(20),
+        ),
+        child: BottomNavigationBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          items: <BottomNavigationBarItem>[
+            // Home (Index 0)
+            BottomNavigationBarItem(
+              icon: Icon(selectedIndex == 0 ? Icons.home : Icons.home_outlined),
+              label: 'Home',
             ),
-            label: 'Profile',
-          ),
-        ],
-        currentIndex: selectedIndex,
-        selectedItemColor: const Color(0xFF00675B),
-        unselectedItemColor: Colors.grey.shade600,
-        showSelectedLabels: false,
-        showUnselectedLabels: false,
-        type: BottomNavigationBarType.fixed,
-        onTap: (index) {
-          _navigateToRoute(context, index);
-        },
+            // Inbox/Message (Index 1)
+            BottomNavigationBarItem(
+              icon: Icon(selectedIndex == 1 ? Icons.email : Icons.mail_outline),
+              label: 'Inbox',
+            ),
+            // Notifications/Alerts (Index 2)
+            BottomNavigationBarItem(
+              icon: Icon(selectedIndex == 2 ? Icons.notifications : Icons.notifications_none),
+              label: 'Alerts',
+            ),
+            // Favorites/Feedback (Index 3)
+            BottomNavigationBarItem(
+              icon: Icon(selectedIndex == 3 ? Icons.favorite : Icons.favorite_border),
+              label: 'Favorites',
+            ),
+            // Profile Picture (Index 4)
+            BottomNavigationBarItem(
+              icon: Container(
+                padding: selectedIndex == 4 ? const EdgeInsets.all(1) : EdgeInsets.zero,
+                decoration: BoxDecoration(
+                  border: selectedIndex == 4
+                      ? Border.all(color: const Color(0xFF00675B), width: 2)
+                      : null,
+                  shape: BoxShape.circle,
+                ),
+                child: const CircleAvatar(
+                  radius: 12,
+                  backgroundColor: Colors.grey,
+                  child: Icon(Icons.person, color: Colors.white, size: 16),
+                ),
+              ),
+              label: 'Profile',
+            ),
+          ],
+          currentIndex: selectedIndex,
+          selectedItemColor: const Color(0xFF00675B),
+          unselectedItemColor: Colors.grey.shade600,
+          showSelectedLabels: false,
+          showUnselectedLabels: false,
+          type: BottomNavigationBarType.fixed,
+          onTap: (index) {
+            _navigateToRoute(context, index);
+          },
+        ),
       ),
     );
   }

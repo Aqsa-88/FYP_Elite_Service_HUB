@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class AddServicesScreen extends StatefulWidget {
   const AddServicesScreen({super.key});
@@ -139,7 +140,12 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
       TaskSnapshot snapshot = await uploadTask;
       String downloadUrl = await snapshot.ref.getDownloadURL();
 
+      String providerId = FirebaseAuth.instance.currentUser!.uid;
+
       await FirebaseFirestore.instance.collection('Services').add({
+        'providerId': providerId,
+        'status': 'pending', // Pending approval
+        'isApproved': false,
         'title': _titleController.text.trim(),
         'description': _descriptionController.text.trim(),
         'price': _priceController.text.trim(),
@@ -168,12 +174,14 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: const Text("Add Services", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.black)),
-        centerTitle: true,
+       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.black),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black), // Back Arrow
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: const Text("Add Services",style: TextStyle(fontWeight: FontWeight.bold, fontSize: 28, color: Colors.black)),
       ),
       body: Form(
         key: _formKey,

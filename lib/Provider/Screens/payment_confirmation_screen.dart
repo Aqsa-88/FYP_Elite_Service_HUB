@@ -39,20 +39,16 @@ class PaymentConfirmationScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: const Text(
-          "Payment Confirmation",
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 24,
-            color: Colors.black,
-          ),
-        ),
+     appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
-        centerTitle: false,
-        automaticallyImplyLeading: true, // Allow back button
-      ),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black), // Back Arrow
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: const Text("Payment Confirmation",style: TextStyle(fontWeight: FontWeight.bold, fontSize: 28, color: Colors.black)),
+      ),   
+      
       body: Column(
         children: [
           Expanded(

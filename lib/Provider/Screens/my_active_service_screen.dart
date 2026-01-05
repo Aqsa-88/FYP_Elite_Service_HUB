@@ -122,7 +122,7 @@ class _MyActiveServiceScreenState extends State<MyActiveServiceScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text("My Active Service", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 24, color: Colors.black)),
+        title: const Text("My Active Service", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 26, color: Colors.black)),
         backgroundColor: Colors.white,
         elevation: 0,
       ),

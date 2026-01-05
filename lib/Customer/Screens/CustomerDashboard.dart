@@ -44,26 +44,15 @@ class _CustomerDashboard extends State<CustomerDashboard> {
     return Scaffold(
       backgroundColor: Colors.white, // Set Scaffold background to white
       appBar: AppBar(
-        automaticallyImplyLeading: false,
-        backgroundColor: Colors.white, // Ensure AppBar background is white
-        elevation: 0, // Remove shadow from AppBar
+          automaticallyImplyLeading: false,
+        backgroundColor: Colors.white,
+        elevation: 0,
+        title: const Text("WellCome", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 28, color: Colors.black)),
       ),
       body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16.0),
-              child: Text(
-                'WellCome',
-                style: TextStyle(
-                  fontSize: 36,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black,
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
 
             // 1. Horizontal Scrollable Banners (PageView)
             SizedBox(

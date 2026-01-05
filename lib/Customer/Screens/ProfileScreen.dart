@@ -1,8 +1,7 @@
-// lib/screens/profile_screen.dart
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:image_picker/image_picker.dart'; // Import ImagePicker
-import 'dart:io'; // Import dart:io for File
+import 'package:image_picker/image_picker.dart'; // Add this to pubspec.yaml
+import 'dart:io';
+import 'user_custom_nav_bar.dart'; // Your custom nav bar import
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({Key? key}) : super(key: key);
@@ -12,401 +11,206 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  final TextEditingController _userNameController = TextEditingController();
+  int _selectedIndex = 4;
+  File? _profileImage; // Gallery image store karne ke liye
+
+  void _onItemTapped(int index) {
+    setState(() => _selectedIndex = index);
+  }
+
+  // User data
+  String _userName = "User Name";
+  String _email = "User@gmail.com";
+  String _phoneNumber = "0300-1236549";
+  String _password = "********";
+
+  final TextEditingController _nameController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
-  final TextEditingController _phoneNoController = TextEditingController();
+  final TextEditingController _phoneController = TextEditingController();
 
-  bool _isUserInfoPopupVisible = false;
-  String _displayedUserName = 'User Name'; // Default value
-
-  File? _image; // Variable to store the selected image file
+  final Color primaryColor = const Color(0xFF008080);
 
   @override
   void initState() {
     super.initState();
-    _loadProfileData();
+    _nameController.text = _userName;
+    _emailController.text = _email;
+    _passwordController.text = _password;
+    _phoneController.text = _phoneNumber;
   }
 
-  // Function to load data from SharedPreferences
-  Future<void> _loadProfileData() async {
-    final prefs = await SharedPreferences.getInstance();
-    setState(() {
-      _userNameController.text = prefs.getString('userName') ?? 'User Name';
-      _emailController.text = prefs.getString('email') ?? 'User@gmail.com';
-      _passwordController.text = prefs.getString('password') ?? '********';
-      _phoneNoController.text = prefs.getString('phoneNo') ?? '0300-1234567';
-
-      _displayedUserName = _userNameController.text;
-
-      // Load saved image path
-      String? imagePath = prefs.getString('profileImagePath');
-      if (imagePath != null) {
-        final savedImageFile = File(imagePath);
-        if (savedImageFile.existsSync()) {
-          _image = savedImageFile;
-        } else {
-          _image = null; // Clear if path is invalid or file doesn't exist
-          prefs.remove('profileImagePath'); // Clean up invalid path
-        }
-      }
-    });
-  }
-
-  // Function to save data to SharedPreferences
-  Future<void> _saveProfileData() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('userName', _userNameController.text);
-    await prefs.setString('email', _emailController.text);
-    await prefs.setString('password', _passwordController.text);
-    await prefs.setString('phoneNo', _phoneNoController.text);
-
-    if (_image != null) {
-      await prefs.setString('profileImagePath', _image!.path);
-    } else {
-      await prefs.remove('profileImagePath'); // Remove if no image is set
-    }
-
-    setState(() {
-      _displayedUserName = _userNameController.text;
-      // The popup content relies directly on controller texts, which are already updated.
-    });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Profile Saved Successfully!')),
-    );
-  }
-
-  // Function to pick an image from the gallery
+  // --- Gallery Se Image Pick Karne Ka Function ---
   Future<void> _pickImage() async {
-    final pickedFile = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-    );
-    if (pickedFile != null) {
+    final ImagePicker picker = ImagePicker();
+    final XFile? image = await picker.pickImage(source: ImageSource.gallery);
+    if (image != null) {
       setState(() {
-        _image = File(pickedFile.path);
+        _profileImage = File(image.path);
       });
-      // No need to call _saveProfileData here, as _saveProfileData will be called
-      // when the "Save Profile" button is pressed, or you can call it here
-      // if you want the image to persist immediately. For now, let's keep it
-      // linked to the main save button for simplicity.
     }
   }
 
-  @override
-  void dispose() {
-    _userNameController.dispose();
-    _emailController.dispose();
-    _passwordController.dispose();
-    _phoneNoController.dispose();
-    super.dispose();
+  void _saveProfile() {
+    setState(() {
+      _userName = _nameController.text;
+      _email = _emailController.text;
+      _password = _passwordController.text;
+      _phoneNumber = _phoneController.text;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text("Profile Updated Successfully!"), backgroundColor: Colors.green),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white, // Screen background color is white
+      backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: Colors.white, // Transparent AppBar
+          automaticallyImplyLeading: false,
+        title: const Text("Profile", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 28, color: Colors.black)),
+        backgroundColor: Colors.white,
         elevation: 0,
-        automaticallyImplyLeading: false,
       ),
-      extendBodyBehindAppBar: true,
-      body: Stack(
-        children: [
-          // This GestureDetector allows tapping anywhere on the main content
-          // to close the popup if it's visible.
-          GestureDetector(
-            onTap: () {
-              if (_isUserInfoPopupVisible) {
-                setState(() {
-                  _isUserInfoPopupVisible = false;
-                });
-              }
-            },
-            // The rest of your existing SingleChildScrollView content
-            child: SingleChildScrollView(
-              physics: _isUserInfoPopupVisible
-                  ? const NeverScrollableScrollPhysics()
-                  : const AlwaysScrollableScrollPhysics(),
-              // Prevent scroll when popup is open
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: 50.0),
-                    const Text(
-                      'Profile',
-                      style: TextStyle(
-                        fontSize: 34,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black,
-                      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 20.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: 20),
+
+              // --- Profile Header Row (Image + Name + Dropdown) ---
+              Row(
+                children: [
+                  GestureDetector(
+                    onTap: _pickImage,
+                    child: CircleAvatar(
+                      radius: 40,
+                      backgroundColor: primaryColor.withOpacity(0.1),
+                      backgroundImage: _profileImage != null
+                          ? FileImage(_profileImage!)
+                          : const NetworkImage("https://placehold.co/100x100/008080/ffffff?text=User") as ImageProvider,
                     ),
-                    const SizedBox(height: 24.0),
-                    Row(
-                      children: [
-                        GestureDetector(
-                          onTap: _pickImage, // Call image picker on tap
-                          child: CircleAvatar(
-                            radius: 30,
-                            backgroundColor: Colors.grey[200],
-                            // Placeholder background
-                            backgroundImage: _image != null
-                                ? FileImage(_image!) // Display selected image
-                                : const AssetImage('assets/images/Avatar.png')
-                            as ImageProvider, // Default asset
-                          ),
-                        ),
-                        const SizedBox(width: 40.0),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                GestureDetector(
-                                  onTap: () {
-                                    setState(() {
-                                      _isUserInfoPopupVisible =
-                                      !_isUserInfoPopupVisible;
-                                    });
-                                  },
-                                  child: const Icon(
-                                    Icons.arrow_drop_down,
-                                    color: Colors.black,
-                                  ),
-                                ),
-                                const SizedBox(width: 4.0),
-                                // Space between arrow and text
-                                Text(
-                                  _displayedUserName,
-                                  style: const TextStyle(
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.black,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ],
+                  ),
+                  const SizedBox(width: 15),
+                  Expanded(
+                    child: Text(_userName, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                  ),
+                  // Dropdown Menu with Password and Phone
+                  _buildProfileMenu(),
+                ],
+              ),
+
+              const SizedBox(height: 40),
+
+              // --- Animated Input Fields ---
+              _buildHoverField(_nameController, "User Name", Icons.person),
+              _buildHoverField(_emailController, "User@gmail.com", Icons.email, keyboard: TextInputType.emailAddress),
+              _buildHoverField(_passwordController, "Password", Icons.lock, isPassword: true),
+              _buildHoverField(_phoneController, "Phone No", Icons.phone, keyboard: TextInputType.phone),
+
+              const SizedBox(height: 40),
+
+              Center(
+                child: SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: _saveProfile,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primaryColor,
+                      padding: const EdgeInsets.symmetric(vertical: 15),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
-                    const SizedBox(height: 32.0),
-                    _buildProfileInputField(
-                      controller: _userNameController,
-                      hintText: 'User Name',
-                      onChanged: (text) {
-                        setState(() {
-                          _displayedUserName = text.isEmpty
-                              ? 'User Name'
-                              : text;
-                        });
-                      },
-                    ),
-                    const SizedBox(height: 20.0),
-                    _buildProfileInputField(
-                      controller: _emailController,
-                      hintText: 'User@gmail.com',
-                    ),
-                    const SizedBox(height: 20.0),
-                    _buildProfileInputField(
-                      controller: _passwordController,
-                      hintText: 'Password',
-                      obscureText: true,
-                    ),
-                    const SizedBox(height: 20.0),
-                    _buildProfileInputField(
-                      controller: _phoneNoController,
-                      hintText: 'Phone No',
-                    ),
-                    const SizedBox(height: 40.0),
-                    Center(
-                      child: ElevatedButton(
-                        onPressed: _saveProfileData,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF76CFD2),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 60,
-                            vertical: 15,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(15),
-                          ),
-                          minimumSize: const Size(double.infinity, 50),
-                        ),
-                        child: const Text(
-                          'Save Profile',
-                          style: TextStyle(fontSize: 18, color: Colors.black),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 30.0),
-                  ],
+                    child: const Text("Save Profile", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
+                  ),
                 ),
               ),
-            ),
+              const SizedBox(height: 30),
+            ],
           ),
-          // User Info Popup
-          if (_isUserInfoPopupVisible)
-            Positioned(
-              top: 140, // Adjust position to appear next to the username/arrow
-              left: 90, // Adjusted left position to align with arrow
-              child: Material(
-                color: Colors.transparent,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  // Align popup content to left
-                  children: [
-                    CustomPaint(
-                      painter: TrianglePainter(
-                        strokeColor: Colors.black.withOpacity(0.7),
-                        fillColor: const Color(0xFF76CFD2),
-                        triangleDirection:
-                        TriangleDirection.left, // Pointing left
-                      ),
-                      child: const SizedBox(width: 10, height: 10),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.all(12.0),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF76CFD2),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: Colors.black.withOpacity(0.7),
-                          width: 1,
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _displayedUserName, // Display displayed user name
-                            style: const TextStyle(
-                              color: Colors.black,
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            _emailController.text,
-                            style: const TextStyle(
-                              color: Colors.black,
-                              fontSize: 14,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            _phoneNoController.text,
-                            style: const TextStyle(
-                              color: Colors.black,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
+        ),
+      ),
+      // bottomNavigationBar hamesha maujood rahegi
+      bottomNavigationBar: CustomNavBar(
+        selectedIndex: _selectedIndex,
+        onItemTapped: _onItemTapped,
       ),
     );
   }
 
-  Widget _buildProfileInputField({
-    required TextEditingController controller,
-    required String hintText,
-    bool obscureText = false,
-    ValueChanged<String>? onChanged,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white, // Text box background color is white
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(
-          color: Colors.black.withOpacity(0.2), // Border with 20% opacity
-          width: 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            spreadRadius: 0, // Adjusted spread to avoid double border look
-            blurRadius: 0, // Adjusted blur
-            offset: const Offset(0, 0), // No offset for a cleaner border
-          ),
-        ],
-      ),
-      child: TextField(
-        controller: controller,
-        obscureText: obscureText,
-        onChanged: onChanged,
-        decoration: InputDecoration(
-          hintText: hintText,
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 20,
-            vertical: 15,
+  // --- Input Field with Hover Effect ---
+  Widget _buildHoverField(TextEditingController controller, String label, IconData icon, {bool isPassword = false, TextInputType keyboard = TextInputType.text}) {
+    return _HoverWrapper(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8.0),
+        child: TextField(
+          controller: controller,
+          obscureText: isPassword,
+          keyboardType: keyboard,
+          decoration: InputDecoration(
+            labelText: label,
+            prefixIcon: Icon(icon, color: primaryColor),
+            filled: true,
+            fillColor: Colors.white,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+            focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: primaryColor, width: 2), borderRadius: BorderRadius.circular(10)),
           ),
         ),
-        style: const TextStyle(fontSize: 16, color: Colors.black),
       ),
+    );
+  }
+
+  // --- Dropdown Menu (Arrow at Last) ---
+  Widget _buildProfileMenu() {
+    return PopupMenuButton<String>(
+      icon: const Icon(Icons.keyboard_arrow_down, color: Colors.black87, size: 30),
+      onSelected: (value) {
+        if (value == 'logout') {
+          // Logout Logic
+        }
+      },
+      itemBuilder: (BuildContext context) => [
+        PopupMenuItem(enabled: false, child: Text("Email: $_email", style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w500))),
+        PopupMenuItem(enabled: false, child: Text("Phone: $_phoneNumber", style: const TextStyle(color: Colors.black))),
+        PopupMenuItem(enabled: false, child: Text("Pass: $_password", style: const TextStyle(color: Colors.black))),
+        const PopupMenuDivider(),
+        const PopupMenuItem(
+          value: 'logout',
+          child: Row(
+            children: [
+              Icon(Icons.exit_to_app, color: Colors.red),
+              SizedBox(width: 8),
+              Text('Logout', style: TextStyle(color: Colors.red)),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
 
-enum TriangleDirection { left, right }
-
-class TrianglePainter extends CustomPainter {
-  final Color strokeColor;
-  final PaintingStyle paintingStyle;
-  final double strokeWidth;
-  final Color fillColor;
-  final TriangleDirection triangleDirection;
-
-  TrianglePainter({
-    this.strokeColor = Colors.black,
-    this.paintingStyle = PaintingStyle.fill,
-    this.strokeWidth = 1,
-    required this.fillColor,
-    this.triangleDirection = TriangleDirection.left,
-  });
-
+// --- Hover Logic Wrapper ---
+class _HoverWrapper extends StatefulWidget {
+  final Widget child;
+  const _HoverWrapper({required this.child});
   @override
-  void paint(Canvas canvas, Size size) {
-    Paint paint = Paint()
-      ..color = fillColor
-      ..style = paintingStyle
-      ..strokeWidth = strokeWidth;
+  State<_HoverWrapper> createState() => _HoverWrapperState();
+}
 
-    Paint borderPaint = Paint()
-      ..color = strokeColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth;
-
-    Path path = Path();
-    if (triangleDirection == TriangleDirection.right) {
-      path.moveTo(0, size.height / 2);
-      path.lineTo(size.width, 0);
-      path.lineTo(size.width, size.height);
-      path.close();
-    } else {
-      // Default to left for this implementation
-      path.moveTo(size.width, size.height / 2);
-      path.lineTo(0, 0);
-      path.lineTo(0, size.height);
-      path.close();
-    }
-
-    canvas.drawPath(path, paint);
-    canvas.drawPath(path, borderPaint);
-  }
-
+class _HoverWrapperState extends State<_HoverWrapper> {
+  bool _isHovered = false;
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) {
-    return false;
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        transform: _isHovered ? (Matrix4.identity()..translate(0, -4, 0)) : Matrix4.identity(),
+        child: widget.child,
+      ),
+    );
   }
 }

@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'services/auth_service.dart'; // Import the new service
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -8,296 +11,385 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
-  bool _obscurePassword = true; // 👁 Track password visibility
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+  final AuthService _authService = AuthService(); // Instance of AuthService
+  
+  bool _obscurePassword = true; 
+  bool _isLoading = false;
+
+  Future<void> _login() async {
+    final email = _emailController.text.trim();
+    final password = _passwordController.text.trim();
+
+    if (email.isEmpty || password.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please fill all fields')),
+      );
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      // 1. Authenticate using AuthService
+      UserCredential userCredential = await _authService.signIn(
+        email: email,
+        password: password,
+      );
+
+      // 2. Fetch User Role using AuthService
+      String? role = await _authService.getUserRole(userCredential.user!.uid);
+
+      if (mounted) {
+        if (role == 'Customer') {
+          Navigator.pushNamedAndRemoveUntil(
+              context, '/Customerdashboard', (route) => false);
+        } else if (role != null) {
+          // Service Provider (or any other valid role)
+           Navigator.pushNamedAndRemoveUntil(
+              context, '/home', (route) => false);
+        } else {
+           ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('User role not found. Please contact support.')),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        String errorMessage = e.toString();
+        // Remove "Exception: " prefix if present from custom throws
+        if (errorMessage.startsWith("Exception: ")) {
+          errorMessage = errorMessage.substring(11);
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(errorMessage)),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white, // ✅ White background
-      body: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 0.0, vertical: 0.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(height: MediaQuery.of(context).padding.top + 10),
+      backgroundColor: Colors.white,
+      body: Stack(
+        children: [
+          SingleChildScrollView(
+            child: Padding(
+              padding: EdgeInsets.zero,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(height: MediaQuery.of(context).padding.top + 10),
 
-              // 🔵 Login Illustration with Overlapping Images
-              Center(
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Image.asset(
-                      '//images/ee.png',
-                      height: 370,
-                      width: 990,
-                      fit: BoxFit.fill,
-                    ),
-                    Container(
-                      height: 220,
-                      decoration: BoxDecoration(
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFFCAEEEF).withOpacity(0.8),
-                            blurRadius: 20,
-                            spreadRadius: 45,
-                            offset: const Offset(0, 8),
+                  // Login Illustration
+                  Center(
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Image.asset(
+                          'assets/images/ee.png',
+                          height: 370,
+                          width: 990,
+                          fit: BoxFit.fill,
+                          errorBuilder: (context, error, stackTrace) => Container(height: 370, color: Colors.grey[200]),
+                        ),
+                        Container(
+                          height: 220,
+                          decoration: BoxDecoration(
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFFCAEEEF).withOpacity(0.8),
+                                blurRadius: 20,
+                                spreadRadius: 45,
+                                offset: const Offset(0, 8),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                      child: Image.asset(
-                        '//images/login.png',
-                        height: 220,
-                        fit: BoxFit.contain,
-                      ),
+                          child: Image.asset(
+                            'assets/images/login.png',
+                            height: 220,
+                            fit: BoxFit.contain,
+                             errorBuilder: (context, error, stackTrace) => const SizedBox(),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 5),
-
-              // 🔷 Login Title
-              Padding(
-                padding: const EdgeInsets.only(left: 10.0),
-                child: Text(
-                  'Login',
-                  style: TextStyle(
-                    fontFamily: 'SF Pro',
-                    fontWeight: FontWeight.bold,
-                    //fontStyle: FontStyle.italic,
-                    fontSize: 36,
-                    color: Colors.black,
                   ),
-                  textAlign: TextAlign.left,
-                ),
-              ),
-              const SizedBox(height: 10),
+                  const SizedBox(height: 5),
 
-              // 📧 Email TextField with custom style
-              Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: Column(
-                  children: [
-                    TextField(
-                      keyboardType: TextInputType.emailAddress,
-                      autofillHints: const [
-                        AutofillHints.email,
-                      ], // ✅ Suggestion ke liye
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ), // Bigger text
-                      decoration: InputDecoration(
-                        filled: true,
-                        fillColor: const Color(0xFFCAEEEF),
-                        // ✅ Background color
-                        hintText: 'Email address',
-                        hintStyle: const TextStyle(fontSize: 16),
-                        prefixIcon: Padding(
-                          padding: const EdgeInsets.all(10),
-                          child: Image.asset(
-                            '//images/mark_email_unread.png',
-                            height: 24,
-                          ),
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          vertical: 20,
-                          horizontal: 16,
-                        ),
-                        // ✅ Bigger box
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(32),
-                          borderSide: BorderSide.none,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-
-                    // 🔒 Password TextField with custom style
-                    TextField(
-                      obscureText: _obscurePassword,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      decoration: InputDecoration(
-                        filled: true,
-                        fillColor: const Color(0xFFCAEEEF),
-                        hintText: '*********',
-                        hintStyle: const TextStyle(fontSize: 16),
-                        prefixIcon: Padding(
-                          padding: const EdgeInsets.all(10),
-                          child: Image.asset(
-                            'assets/images/Lock.png',
-                            height: 24,
-                          ),
-                        ),
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                            _obscurePassword
-                                ? Icons.visibility_off
-                                : Icons.visibility,
-                            color: Colors.grey[600],
-                          ),
-                          onPressed: () {
-                            setState(() {
-                              _obscurePassword = !_obscurePassword;
-                            });
-                          },
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          vertical: 20,
-                          horizontal: 16,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(32),
-                          borderSide: BorderSide.none,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 10),
-
-              // 🔗 Forgot Password
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: () {
-                    showDialog(
-                      context: context,
-                      builder: (context) {
-                        final TextEditingController emailController =
-                        TextEditingController();
-                        return AlertDialog(
-                          backgroundColor: Color(0xFFCAEEEF),
-                          title: const Text('Reset Password'),
-                          content: TextField(
-                            controller: emailController,
-                            keyboardType: TextInputType.emailAddress,
-                            decoration: const InputDecoration(
-                              labelText: 'Enter your email',
-                              border: OutlineInputBorder(),
-                            ),
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () {
-                                Navigator.of(context).pop(); // close the dialog
-                              },
-                              child: const Text('Cancel'),
-                            ),
-                            ElevatedButton(
-                              onPressed: () {
-                                String email = emailController.text;
-                                // ✅ Simulate password reset here (you can integrate Firebase later)
-                                print('Password reset link sent to $email');
-                                Navigator.of(context).pop();
-
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      'Password reset email sent to $email',
-                                    ),
-                                  ),
-                                );
-                              },
-                              child: const Text('Send'),
-                            ),
-                          ],
-                        );
-                      },
-                    );
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.only(right: 18.0),
+                  // Login Title
+                  Padding(
+                    padding: const EdgeInsets.only(left: 20.0),
                     child: Text(
-                      'Forgot password?',
-                      style: TextStyle(
-                        fontFamily: 'SF Pro',
+                      'Login',
+                      style: GoogleFonts.poppins(
                         fontWeight: FontWeight.bold,
-                        fontStyle: FontStyle.italic,
-                        fontSize: 14,
+                        fontSize: 32,
                         color: Colors.black,
                       ),
+                      textAlign: TextAlign.left,
                     ),
                   ),
-                ),
-              ),
+                  const SizedBox(height: 20),
 
-              const SizedBox(height: 15),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                    child: Column(
+                      children: [
+                        // Email TextField
+                        TextField(
+                          controller: _emailController,
+                          keyboardType: TextInputType.emailAddress,
+                          autofillHints: const [AutofillHints.email],
+                          style: GoogleFonts.poppins(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w500,
+                            color: Colors.black87,
+                          ),
+                          decoration: InputDecoration(
+                            filled: true,
+                            fillColor: const Color(0xFFCAEEEF),
+                            hintText: 'Email address',
+                            hintStyle: GoogleFonts.poppins(color: Colors.black54, fontSize: 14),
+                            prefixIcon: Padding(
+                              padding: const EdgeInsets.all(12),
+                               child: Image.asset(
+                                'assets/images/mark_email_unread.png',
+                                height: 22,
+                                errorBuilder: (context, error, stackTrace) => const Icon(Icons.email, color: Colors.black54),
+                              ),
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 18,
+                              horizontal: 16,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(30),
+                              borderSide: BorderSide.none,
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(30),
+                              borderSide: BorderSide.none,
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(30),
+                              borderSide: const BorderSide(color: Color(0xFF00675B), width: 1.5),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
 
-              // ✅ Login Button with Custom Color
-              Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFCAEEEF),
-                    // Button color
-                    padding: const EdgeInsets.symmetric(vertical: 20),
-                    textStyle: const TextStyle(
-                      fontSize: 24,
-                      fontFamily: 'Arizonia', // ✅ Custom font
-                      color: Colors.black, // ✅ Black text
-                    ),
-                    minimumSize: const Size.fromHeight(60),
-                    // ✅ Sets full width and height
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(
-                        32,
-                      ), // Optional rounded corners
+                        // Password TextField
+                        TextField(
+                          controller: _passwordController,
+                          obscureText: _obscurePassword,
+                          style: GoogleFonts.poppins(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w500,
+                            color: Colors.black87,
+                          ),
+                          decoration: InputDecoration(
+                            filled: true,
+                            fillColor: const Color(0xFFCAEEEF),
+                            hintText: 'Password',
+                            hintStyle: GoogleFonts.poppins(color: Colors.black54, fontSize: 14),
+                            prefixIcon: Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Image.asset(
+                                'assets/images/Lock.png',
+                                height: 22,
+                                errorBuilder: (context, error, stackTrace) => const Icon(Icons.lock, color: Colors.black54),
+                              ),
+                            ),
+                            suffixIcon: IconButton(
+                              icon: Icon(
+                                _obscurePassword
+                                    ? Icons.visibility_off
+                                    : Icons.visibility,
+                                color: Colors.black54,
+                              ),
+                              onPressed: () {
+                                setState(() {
+                                  _obscurePassword = !_obscurePassword;
+                                });
+                              },
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 18,
+                              horizontal: 16,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(30),
+                              borderSide: BorderSide.none,
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(30),
+                              borderSide: BorderSide.none,
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(30),
+                              borderSide: const BorderSide(color: Color(0xFF00675B), width: 1.5),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  onPressed: () {
-                    print('Login button pressed');
-                  },
-                  child: const Text(
-                    'Login',
-                    style: TextStyle(
-                      fontFamily: 'Arizonia',
-                      fontSize: 24,
-                      color: Colors.black, // ✅ Important: Text color set here!
-                    ),
-                  ),
-                ),
-              ),
 
-              const SizedBox(height: 10),
-
-              // 📝 Signup Prompt
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text(
-                    'Do not have an account? ',
-                    style: TextStyle(fontSize: 16, color: Colors.black),
-                  ),
-                  GestureDetector(
-                    onTap: () {
-                      Navigator.pushNamed(context, '/signup');
-                    },
-                    child: Text(
-                      'Signup',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Theme.of(context).primaryColor,
+                  // Forgot Password
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 16.0),
+                      child: TextButton(
+                        onPressed: () {
+                          showDialog(
+                            context: context,
+                            builder: (context) {
+                              final TextEditingController emailController =
+                              TextEditingController();
+                              return AlertDialog(
+                                backgroundColor: const Color(0xFFCAEEEF),
+                                title: Text('Reset Password', style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
+                                content: TextField(
+                                  controller: emailController,
+                                  keyboardType: TextInputType.emailAddress,
+                                  style: GoogleFonts.poppins(),
+                                  decoration: InputDecoration(
+                                    labelText: 'Enter your email',
+                                    labelStyle: GoogleFonts.poppins(),
+                                    border: const OutlineInputBorder(),
+                                  ),
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () {
+                                      Navigator.of(context).pop(); 
+                                    },
+                                    child: Text('Cancel', style: GoogleFonts.poppins(color: Colors.black)),
+                                  ),
+                                  ElevatedButton(
+                                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF00675B)),
+                                    onPressed: () async {
+                                      String email = emailController.text.trim();
+                                      if (email.isNotEmpty) {
+                                         try {
+                                          await _authService.sendPasswordResetEmail(email); // Use Service
+                                          if (mounted) {
+                                            Navigator.of(context).pop();
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(content: Text('Password reset email sent to $email')),
+                                            );
+                                          }
+                                        } catch (e) {
+                                           if (mounted) {
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(content: Text('Error: $e')),
+                                            );
+                                          }
+                                        }
+                                      }
+                                    },
+                                    child: Text('Send', style: GoogleFonts.poppins(color: Colors.white)),
+                                  ),
+                                ],
+                              );
+                            },
+                          );
+                        },
+                        child: Text(
+                          'Forgot password?',
+                          style: GoogleFonts.poppins(
+                            fontWeight: FontWeight.w600,
+                            // fontStyle: FontStyle.italic,
+                            fontSize: 14,
+                            color: Colors.black87,
+                          ),
+                        ),
                       ),
                     ),
                   ),
+
+                  const SizedBox(height: 10),
+
+                  // Login Button
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 8.0),
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFCAEEEF),
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        minimumSize: const Size.fromHeight(56),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(30),
+                        ),
+                        elevation: 0,
+                      ),
+                      onPressed: _login,
+                      child: Text(
+                        'Login',
+                        style: GoogleFonts.poppins(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.black, 
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  // Signup Prompt
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        'Do not have an account? ',
+                        style: GoogleFonts.poppins(fontSize: 14, color: Colors.black54),
+                      ),
+                      GestureDetector(
+                        onTap: () {
+                          Navigator.pushNamed(context, '/signup');
+                        },
+                        child: Text(
+                          'Signup',
+                          style: GoogleFonts.poppins(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                            color: const Color(0xFF00675B),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+
+                  Center(
+                    child: Container(width: 100, height: 4, decoration: BoxDecoration(color: Colors.black12, borderRadius: BorderRadius.circular(2))),
+                  ),
+                  const SizedBox(height: 20),
                 ],
               ),
-              const SizedBox(height: 10),
-
-              Center(
-                child: Container(width: 150, height: 5, color: Colors.black),
-              ),
-              const SizedBox(height: 10),
-            ],
+            ),
           ),
-        ),
+          if (_isLoading)
+            Container(
+              color: Colors.black.withOpacity(0.5),
+              child: const Center(
+                child: CircularProgressIndicator(),
+              ),
+            ),
+        ],
       ),
     );
   }

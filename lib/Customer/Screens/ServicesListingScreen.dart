@@ -1,9 +1,7 @@
-// lib/screens/services_listing_screen.dart
 import 'package:flutter/material.dart';
-
-// import '../models/service.dart';
-import 'ServiceDetailsScreen.dart';
-// Make sure to import
+// import 'user_custom_nav_bar.dart'; 
+import 'package:elite_services_hub/models/service.dart';
+// 1. Service Model (File mein sirf ek baar)
 
 class ServicesListingScreen extends StatefulWidget {
   const ServicesListingScreen({Key? key}) : super(key: key);
@@ -12,18 +10,10 @@ class ServicesListingScreen extends StatefulWidget {
   State<ServicesListingScreen> createState() => _ServicesListingScreenState();
 }
 
-// lib/models/service.dart
-
-late List<bool> isSavedList;
-
 class _ServicesListingScreenState extends State<ServicesListingScreen> {
-  @override
-  void initState() {
-    super.initState();
-    isSavedList = List<bool>.filled(services.length, false);
-  }
+  late List<bool> isSavedList;
 
-  // Dummy data for demonstration. In a real app, this would come from an API or database.
+  // ✅ 5 New Services added (Total 7)
   final List<Service> services = [
     Service(
       title: 'Spacious Family house',
@@ -31,104 +21,109 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
       location: 'Lahore',
       rating: 4.8,
       imagePath: 'assets/images/booking1.png',
-      // Use your actual asset paths
-      contact: '03********',
-      accountNo: '333093********',
-      description: 'About this topic its benefit etc',
-      timeRange: 'Mon-Fri, 10am-6pm',
+      contact: '03001234567',
+      accountNo: 'PK70MEZN00112233',
+      description: 'A beautiful 5-bedroom house with a garden and parking.',
+      timeRange: 'Available 24/7',
     ),
     Service(
       title: 'Luxury Car Rental',
       price: 'PKR 5000/Day',
-      location: 'Lahore',
-      // Assuming for now, update as needed
-      rating: 4.8,
+      location: 'Karachi',
+      rating: 4.6,
       imagePath: 'assets/images/car.jpeg',
-      // Use your actual asset paths
-      contact: '03********',
-      accountNo: '333093********',
-      description: 'Rent luxury cars for your events.',
+      contact: '03001234567',
+      accountNo: 'PK70HBL00112233',
+      description: 'Rent the latest models of Civic, Corolla, or Sportage.',
     ),
     Service(
-      title: 'Event Photographer',
-      price: 'PKR 15000/Event',
-      location: 'Lahore',
-      // Assuming for now, update as needed
-      rating: 4.8,
+      title: 'Home Deep Cleaning',
+      price: 'PKR 8000/Service',
+      location: 'Islamabad',
+      rating: 4.9,
       imagePath: 'assets/images/booking4.png',
-      // Use your actual asset paths
-      contact: '03********',
-      accountNo: '333093********',
-      description: 'Professional event photography services.',
+      contact: '03112233445',
+      accountNo: 'PK12UBL00445566',
+      description: 'Professional deep cleaning for your house or office.',
     ),
     Service(
-      title: 'Lahore to Multan',
-      price: 'PKR 15000/ticket',
+      title: 'Expert Electrician',
+      price: 'PKR 1500/Visit',
       location: 'Lahore',
-      // This is departure, destination is Multan
-      rating: 4.8,
+      rating: 4.7,
+      imagePath: 'assets/images/booking1.png',
+      contact: '03215566778',
+      accountNo: 'PK44BAHL00998877',
+      description: 'UPS repair, wiring, and all types of electrical work.',
+    ),
+    Service(
+      title: 'Professional Makeup Artist',
+      price: 'PKR 12000/Event',
+      location: 'Faisalabad',
+      rating: 5.0,
+      imagePath: 'assets/images/booking4.png',
+      contact: '03339988776',
+      accountNo: 'PK55HBL00112299',
+      description: 'Bridal and party makeup by certified professionals.',
+    ),
+    Service(
+      title: 'Catering & Food Service',
+      price: 'PKR 1200/Plate',
+      location: 'Multan',
+      rating: 4.5,
+      imagePath: 'assets/images/car.jpeg',
+      contact: '03451122334',
+      accountNo: 'PK88MEZN00776655',
+      description: 'Delicious Desi and Chinese food for your events.',
+    ),
+    Service(
+      title: 'Graphic Design Studio',
+      price: 'PKR 3000/Logo',
+      location: 'Remote',
+      rating: 4.9,
       imagePath: 'assets/images/aroplan.jpeg',
-      // Use your actual asset paths
-      contact: '03********',
-      accountNo: '333093********',
-      description: 'Flight from Lahore to Multan.',
+      contact: '03008877665',
+      accountNo: 'PK99UBL00332211',
+      description: 'Custom logos, branding, and social media designs.',
     ),
   ];
 
   @override
+  void initState() {
+    super.initState();
+    isSavedList = List<bool>.filled(services.length, false);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    const Color tealGreen = Color(0xFF328484);
+
     return Scaffold(
-      backgroundColor: Colors.white, // Setting the screen background to white
-      appBar: AppBar(automaticallyImplyLeading: false),
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black, size: 20),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: const Text('Services', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+      ),
       body: Column(
         children: [
+          // Search Bar Section
           Padding(
-            padding: const EdgeInsets.only(left: 18.0),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.start,
-              children: [
-                const Text(
-                  'Services Listing',
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(16.0),
+            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8),
             child: TextField(
               decoration: InputDecoration(
-                hintText: 'Search Services',
-                prefixIcon: const Icon(Icons.menu),
-                suffixIcon: const Icon(Icons.search),
+                hintText: 'Search for services...',
+                prefixIcon: const Icon(Icons.search, color: tealGreen),
                 filled: true,
-                fillColor: Colors.white,
-                // --- Start of modifications for border opacity ---
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(30.0),
-                  borderSide: BorderSide(
-                    color: Colors.black.withOpacity(0.2),
-                    // Border with 20% opacity
-                    width: 1.0,
-                  ),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(30.0),
-                  borderSide: BorderSide(
-                    color: Colors.black.withOpacity(0.5),
-                    // A slightly more opaque border when focused
-                    width: 1.0,
-                  ),
-                ),
-                // This `border` property is the fallback. It's good to keep it consistent.
+                fillColor: Colors.grey[100],
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(30.0),
-                  borderSide: BorderSide(
-                    color: Colors.black.withOpacity(0.2),
-                    width: 1.0,
-                  ),
+                  borderRadius: BorderRadius.circular(30),
+                  borderSide: BorderSide.none,
                 ),
-                // --- End of modifications ---
               ),
             ),
           ),
@@ -136,154 +131,122 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
             child: ListView.builder(
               itemCount: services.length,
               itemBuilder: (context, index) {
-                final service = services[index];
-                return Card(
-                  color: Colors.white,
-                  // Removed color: Colors.white as the default card color is white
-                  margin: const EdgeInsets.symmetric(
-                    horizontal: 16.0,
-                    vertical: 8.0,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8.0),
-                    side: BorderSide(
-                      color: Colors.black.withOpacity(0.2),
-                      // Border with 20% opacity
-                      width: 1.0,
-                    ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(12.0),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(8.0),
-                          child: Image.asset(
-                            service.imagePath,
-                            width: 100,
-                            height: 100,
-                            fit: BoxFit.cover,
-                          ),
-                        ),
-                        const SizedBox(width: 12.0),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                service.title,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16,
-                                ),
-                              ),
-                              const SizedBox(height: 4.0),
-                              Text(
-                                service.price,
-                                style: const TextStyle(
-                                  color: Colors.blue,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              Row(
-                                children: [
-                                  const Icon(Icons.location_on, size: 16),
-                                  const SizedBox(width: 4),
-                                  Text(service.location),
-                                ],
-                              ),
-                              const SizedBox(height: 4.0),
-                              Row(
-                                children: [
-                                  const Icon(
-                                    Icons.star,
-                                    color: Colors.amber,
-                                    size: 16,
-                                  ),
-                                  Text('${service.rating}'),
-                                ],
-                              ),
-                              const SizedBox(height: 8.0),
-                              Align(
-                                alignment: Alignment.bottomRight,
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    IconButton(
-                                      icon: Icon(
-                                        isSavedList[index]
-                                            ? Icons.bookmark
-                                            : Icons.bookmark_border,
-                                        color: isSavedList[index]
-                                            ? Colors.black
-                                            : Colors.grey,
-                                        size: 24,
-                                      ),
-                                      onPressed: () {
-                                        setState(() {
-                                          isSavedList[index] =
-                                          !isSavedList[index];
-                                        });
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              isSavedList[index]
-                                                  ? 'Service Saved!'
-                                                  : 'Service Unsaved!',
-                                            ),
-                                            duration: const Duration(
-                                              milliseconds: 700,
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                    const SizedBox(width: 1.0),
-                                    ElevatedButton(
-                                      onPressed: () {
-                                        Navigator.pushNamed(
-                                          context,
-                                          '/DetailScreen',
-                                          arguments: service,
-                                        );
-                                      },
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: const Color(
-                                          0xFF2f8283,
-                                        ),
-                                        foregroundColor: Colors.white,
-                                        side: const BorderSide(
-                                          color: Colors.blue,
-                                        ),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            18.0,
-                                          ),
-                                        ),
-                                      ),
-                                      child: const Text('view Details'),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
+                return _buildServiceCard(services[index], index, tealGreen);
               },
             ),
           ),
-          const SizedBox(height: 10.0),
-          Center(child: Container(width: 150, height: 5, color: Colors.black)),
-          const SizedBox(height: 10.0),
         ],
       ),
+    );
+  }
+
+  Widget _buildServiceCard(Service service, int index, Color themeColor) {
+    return StatefulBuilder(
+      builder: (context, setStateInternal) {
+        double scale = 1.0;
+        return MouseRegion(
+          onEnter: (_) => setStateInternal(() => scale = 1.02),
+          onExit: (_) => setStateInternal(() => scale = 1.0),
+          child: AnimatedScale(
+            scale: scale,
+            duration: const Duration(milliseconds: 200),
+            child: GestureDetector(
+              // ✅ Poore Card par click karne se Detail Screen open hogi
+              onTap: () {
+                Navigator.pushNamed(context, '/DetailScreen', arguments: service);
+              },
+              child: Card(
+                color: Colors.white,
+                margin: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+                elevation: 3,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(15.0),
+                  side: BorderSide(color: Colors.black.withOpacity(0.05)),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(12.0),
+                  child: Row(
+                    children: [
+                      // ✅ Hero Animation for Image
+                      Hero(
+                        tag: 'service-${service.title}-$index',
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12.0),
+                          child: Image.asset(
+                            service.imagePath,
+                            width: 90,
+                            height: 90,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              service.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              service.price,
+                              style: const TextStyle(color: Colors.blue, fontWeight: FontWeight.bold, fontSize: 14),
+                            ),
+                            const SizedBox(height: 4),
+                            Row(
+                              children: [
+                                const Icon(Icons.location_on, size: 14, color: Colors.grey),
+                                Text(service.location, style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                                const Spacer(),
+                                const Icon(Icons.star, size: 14, color: Colors.amber),
+                                Text(' ${service.rating}', style: const TextStyle(fontSize: 12)),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                InkWell(
+                                  onTap: () {
+                                    setState(() {
+                                      isSavedList[index] = !isSavedList[index];
+                                    });
+                                  },
+                                  child: Icon(
+                                    isSavedList[index] ? Icons.bookmark : Icons.bookmark_border,
+                                    color: isSavedList[index] ? themeColor : Colors.grey,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: themeColor,
+                                    foregroundColor: Colors.white,
+                                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                                  ),
+                                  onPressed: () {
+                                    Navigator.pushNamed(context, '/DetailScreen', arguments: service);
+                                  },
+                                  child: const Text('View Details', style: TextStyle(fontSize: 11)),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

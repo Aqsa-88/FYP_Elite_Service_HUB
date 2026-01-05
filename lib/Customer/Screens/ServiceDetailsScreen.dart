@@ -1,42 +1,12 @@
 // lib/screens/service_details_screen.dart
 import 'dart:developer';
-
 import 'package:flutter/material.dart';
-
-// Assuming Service class is in a separate file, uncomment the line below if so
-// import '../models/service.dart';
-
-// Service model for this example to be self-contained.
-// In a real app, this should be in a separate file (e.g., lib/models/service.dart).
-class Service {
-  final String title;
-  final String price; // e.g., "PKR 75000/month"
-  final String location;
-  final double rating;
-  final String imagePath;
-  final String contact;
-  final String accountNo;
-  final String description;
-  final String timeRange; // e.g., "Mon-Fri, 10am-6pm"
-
-  Service({
-    required this.title,
-    required this.price,
-    required this.location,
-    required this.rating,
-    required this.imagePath,
-    required this.contact,
-    required this.accountNo,
-    required this.description,
-    this.timeRange = '', // Default empty
-  });
-}
+import 'package:elite_services_hub/models/service.dart';
 
 class ServiceDetailsScreen extends StatefulWidget {
   final Service service;
 
-  const ServiceDetailsScreen({Key? key, required this.service})
-      : super(key: key);
+  const ServiceDetailsScreen({Key? key, required this.service}) : super(key: key);
 
   @override
   State<ServiceDetailsScreen> createState() => _ServiceDetailsScreenState();
@@ -47,14 +17,22 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(automaticallyImplyLeading: false),
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black, size: 20),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: const Text('Services Details', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+      ),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Services Details',
+              '',
               style: TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.bold,
@@ -66,7 +44,6 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
               elevation: 4,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(15),
-                // Added a border with 20% opacity
                 side: BorderSide(
                   color: Colors.black.withOpacity(0.2),
                   width: 1.0,
@@ -119,10 +96,12 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                               Text(widget.service.location),
                             ],
                           ),
-                          if (widget.service.timeRange.isNotEmpty) ...[
+                          // ✅ ERROR 1 FIX: Added null check '?' before 'isNotEmpty'
+                          if (widget.service.timeRange?.isNotEmpty ?? false) ...[
                             const SizedBox(height: 4.0),
                             Text(
-                              widget.service.timeRange,
+                              // ✅ ERROR 2 FIX: Added '!' or default value
+                              widget.service.timeRange ?? 'Not Available',
                               style: const TextStyle(
                                 fontSize: 14,
                                 color: Colors.black,
@@ -137,13 +116,11 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
               ),
             ),
             const SizedBox(height: 16.0),
-
             // Services Provider Card
             Card(
               elevation: 4,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(15),
-                // Added a border with 20% opacity
                 side: BorderSide(
                   color: Colors.black.withOpacity(0.2),
                   width: 1.0,
@@ -180,7 +157,6 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
               ),
             ),
             const SizedBox(height: 16.0),
-
             // Description Card
             SizedBox(
               width: 350,
@@ -189,7 +165,6 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                 elevation: 4,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(15),
-                  // Added a border with 20% opacity
                   side: BorderSide(
                     color: Colors.black.withOpacity(0.2),
                     width: 1.0,
@@ -215,7 +190,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                 ),
               ),
             ),
-            const Spacer(), // Pushes buttons to the bottom
+            const Spacer(),
             Padding(
               padding: const EdgeInsets.only(bottom: 20.0),
               child: Row(
@@ -223,11 +198,10 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                   Expanded(
                     child: ElevatedButton(
                       onPressed: () {
-                        // Navigate to the booking screen
                         Navigator.pushNamed(
                           context,
-                          '/booking-screen',
-                          arguments: widget.service, // Pass the service object
+                          '/PaymentScreen',
+                          arguments: widget.service,
                         );
                       },
                       style: ElevatedButton.styleFrom(
@@ -247,8 +221,6 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                   Expanded(
                     child: ElevatedButton(
                       onPressed: () {
-                        // Navigate to the message list screen, passing the service details.
-                        // The message screen will then use this data to identify the chat.
                         Navigator.pushNamed(
                           context,
                           '/ChatScreen',

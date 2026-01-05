@@ -64,10 +64,14 @@ class _MessageScreenState extends State<MessageScreen> {
 
   List<ChatMessage> get filteredChats {
     switch (selectedFilter) {
-      case MessageFilter.read: return allChats.where((chat) => !chat.isUnread).toList();
-      case MessageFilter.unread: return allChats.where((chat) => chat.isUnread).toList();
-      case MessageFilter.pined: return allChats.where((chat) => chat.isPinned).toList();
-      default: return allChats;
+      case MessageFilter.read:
+        return allChats.where((chat) => !chat.isUnread).toList();
+      case MessageFilter.unread:
+        return allChats.where((chat) => chat.isUnread).toList();
+      case MessageFilter.pined:
+        return allChats.where((chat) => chat.isPinned).toList();
+      default:
+        return allChats;
     }
   }
 
@@ -76,10 +80,17 @@ class _MessageScreenState extends State<MessageScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text("Message", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 28, color: Colors.black)),
+        automaticallyImplyLeading: false,
         backgroundColor: Colors.white,
         elevation: 0,
-        centerTitle: false,
+        title: const Text(
+          "Message",
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 28,
+            color: Colors.black,
+          ),
+        ),
       ),
       body: SafeArea(
         child: Padding(
@@ -132,7 +143,10 @@ class _MessageScreenState extends State<MessageScreen> {
               ),
               child: Text(
                 label[0].toUpperCase() + label.substring(1),
-                style: TextStyle(color: isSelected ? Colors.white : Colors.black87, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  color: isSelected ? Colors.white : Colors.black87,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           );
@@ -147,7 +161,14 @@ class _MessageScreenState extends State<MessageScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(10),
-        boxShadow: [BoxShadow(color: Colors.grey.withOpacity(0.1), spreadRadius: 1, blurRadius: 5, offset: const Offset(0, 3))],
+        boxShadow: [
+          BoxShadow(
+            color: Colors.grey.withOpacity(0.1),
+            spreadRadius: 1,
+            blurRadius: 5,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: TextField(
         decoration: InputDecoration(
@@ -211,7 +232,9 @@ class _ChatHoverCardState extends State<_ChatHoverCard> {
           margin: const EdgeInsets.symmetric(vertical: 4),
           padding: const EdgeInsets.all(12),
           // Move up effect
-          transform: _isHovered ? (Matrix4.identity()..translate(0, -4, 0)) : Matrix4.identity(),
+          transform: _isHovered
+              ? (Matrix4.identity()..translate(0, -4, 0))
+              : Matrix4.identity(),
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(15),
@@ -222,10 +245,12 @@ class _ChatHoverCardState extends State<_ChatHoverCard> {
             ),
             boxShadow: [
               BoxShadow(
-                color: _isHovered ? widget.tealColor.withOpacity(0.1) : Colors.transparent,
+                color: _isHovered
+                    ? widget.tealColor.withOpacity(0.1)
+                    : Colors.transparent,
                 blurRadius: 10,
                 offset: const Offset(0, 4),
-              )
+              ),
             ],
           ),
           child: Row(
@@ -241,17 +266,25 @@ class _ChatHoverCardState extends State<_ChatHoverCard> {
                       width: 55,
                       fit: BoxFit.cover,
                       errorBuilder: (context, error, stackTrace) => Container(
-                        height: 55, width: 55, color: Colors.grey.shade300,
+                        height: 55,
+                        width: 55,
+                        color: Colors.grey.shade300,
                         child: const Icon(Icons.person, color: Colors.white),
                       ),
                     ),
                   ),
                   if (widget.chat.isUnread)
                     Positioned(
-                      right: 0, bottom: 0,
+                      right: 0,
+                      bottom: 0,
                       child: Container(
-                        width: 12, height: 12,
-                        decoration: BoxDecoration(color: Colors.green, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
+                        width: 12,
+                        height: 12,
+                        decoration: BoxDecoration(
+                          color: Colors.green,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 2),
+                        ),
                       ),
                     ),
                 ],
@@ -261,13 +294,25 @@ class _ChatHoverCardState extends State<_ChatHoverCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(widget.chat.serviceName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                    Text(
+                      widget.chat.serviceName,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
                     const SizedBox(height: 4),
                     Text(
                       widget.chat.lastMessage,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 13, color: Colors.grey.shade600, fontWeight: widget.chat.isUnread ? FontWeight.bold : FontWeight.normal),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Colors.grey.shade600,
+                        fontWeight: widget.chat.isUnread
+                            ? FontWeight.bold
+                            : FontWeight.normal,
+                      ),
                     ),
                   ],
                 ),

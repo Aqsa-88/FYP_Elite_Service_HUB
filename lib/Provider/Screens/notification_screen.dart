@@ -37,26 +37,31 @@ class _NotificationScreenState extends State<NotificationScreen> {
   final Color bookingColor = const Color(0xFF00C853);
   final Color reviewColor = const Color(0xFFFB8C00);
   final Color complaintColor = const Color(0xFFE53935);
-  final Color tealGreenShadow = const Color(0xFF008080); // Professional Teal Green Shadow
+  final Color tealGreenShadow = const Color(
+    0xFF008080,
+  ); // Professional Teal Green Shadow
 
   final List<AppNotification> notifications = const [
     AppNotification(
       title: "New Booking Today!",
-      message: "You have received a new booking from Zain Malik. \nBooking ID: AAQS/1234\nService: Car Rental - Civic 2020\nEarnings: PKR 4800 (after 20% admin commission)\nCheck details in your dashboard.",
+      message:
+          "You have received a new booking from Zain Malik. \nBooking ID: AAQS/1234\nService: Car Rental - Civic 2020\nEarnings: PKR 4800 (after 20% admin commission)\nCheck details in your dashboard.",
       type: NotificationType.booking,
       icon: Icons.check_circle,
       color: Color(0xFFE0F2F1),
     ),
     AppNotification(
       title: "New Review Received ✨",
-      message: "Message: You've received a 5⭐ review from Zain Malik on your service 'Civic 2020 Rental'. \n\"Great service, car was clean!\"\nView it in your Ratings section.",
+      message:
+          "Message: You've received a 5⭐ review from Zain Malik on your service 'Civic 2020 Rental'. \n\"Great service, car was clean!\"\nView it in your Ratings section.",
       type: NotificationType.review,
       icon: Icons.star,
       color: Color(0xFFFFF3E0),
     ),
     AppNotification(
       title: "New Complained Filed",
-      message: "Complaint received from Zain Malik regarding \"Civic 2020 Rental\".\nReason: Late arrival\nCheck Complaints section to take action.",
+      message:
+          "Complaint received from Zain Malik regarding \"Civic 2020 Rental\".\nReason: Late arrival\nCheck Complaints section to take action.",
       type: NotificationType.complaint,
       icon: Icons.warning,
       color: Color(0xFFFBEFEF),
@@ -68,10 +73,17 @@ class _NotificationScreenState extends State<NotificationScreen> {
     return Scaffold(
       backgroundColor: Colors.grey.shade50,
       appBar: AppBar(
-        title: const Text("Notification", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 28, color: Colors.black)),
         backgroundColor: Colors.white,
         elevation: 0,
-        centerTitle: false,
+        automaticallyImplyLeading: false,
+        title: const Text(
+          "Notification",
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 28,
+            color: Colors.black,
+          ),
+        ),
       ),
       body: SafeArea(
         child: Padding(
@@ -112,7 +124,12 @@ class _NotificationScreenState extends State<NotificationScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(10),
         boxShadow: [
-          BoxShadow(color: Colors.grey.withOpacity(0.1), spreadRadius: 1, blurRadius: 5, offset: const Offset(0, 3)),
+          BoxShadow(
+            color: Colors.grey.withOpacity(0.1),
+            spreadRadius: 1,
+            blurRadius: 5,
+            offset: const Offset(0, 3),
+          ),
         ],
       ),
       child: TextField(
@@ -120,10 +137,16 @@ class _NotificationScreenState extends State<NotificationScreen> {
           hintText: "Search Booking",
           prefixIcon: const Icon(Icons.menu, color: Colors.grey),
           suffixIcon: const Icon(Icons.search, color: Colors.grey),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: BorderSide.none,
+          ),
           filled: true,
           fillColor: Colors.grey.shade50,
-          contentPadding: const EdgeInsets.symmetric(vertical: 15, horizontal: 10),
+          contentPadding: const EdgeInsets.symmetric(
+            vertical: 15,
+            horizontal: 10,
+          ),
         ),
       ),
     );
@@ -190,8 +213,10 @@ class _NotificationHoverCardState extends State<_NotificationHoverCard> {
           boxShadow: [
             BoxShadow(
               color: _isHovered
-                  ? widget.tealShadow.withOpacity(0.4) // Teal Green Shadow on hover
-                  : Colors.black.withOpacity(0.05),   // Normal subtle shadow
+                  ? widget.tealShadow.withOpacity(
+                      0.4,
+                    ) // Teal Green Shadow on hover
+                  : Colors.black.withOpacity(0.05), // Normal subtle shadow
               blurRadius: _isHovered ? 12 : 4,
               offset: _isHovered ? const Offset(0, 6) : const Offset(0, 2),
             ),
@@ -209,7 +234,11 @@ class _NotificationHoverCardState extends State<_NotificationHoverCard> {
                   Expanded(
                     child: Text(
                       widget.notification.title,
-                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: titleColor),
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                        color: titleColor,
+                      ),
                     ),
                   ),
                 ],
@@ -217,7 +246,11 @@ class _NotificationHoverCardState extends State<_NotificationHoverCard> {
               const Divider(height: 20, thickness: 0.5),
               Text(
                 widget.notification.message,
-                style: const TextStyle(fontSize: 14, color: Colors.black87, height: 1.5),
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: Colors.black87,
+                  height: 1.5,
+                ),
               ),
             ],
           ),

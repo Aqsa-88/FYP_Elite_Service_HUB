@@ -1,11 +1,11 @@
 // lib/screens/feedback_screen.dart
 import 'dart:io';
-
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart'; // For image picking
+import 'package:image_picker/image_picker.dart'; 
+import 'user_custom_nav_bar.dart'; 
 
 class FeedbackScreen extends StatefulWidget {
-  final String transactionTitle; // To know which transaction feedback is for
+  final String transactionTitle;
 
   const FeedbackScreen({Key? key, required this.transactionTitle})
       : super(key: key);
@@ -15,21 +15,25 @@ class FeedbackScreen extends StatefulWidget {
 }
 
 class _FeedbackScreenState extends State<FeedbackScreen> {
-  int _rating = 0; // State for star rating
+  int _rating = 0;
   final TextEditingController _commentController = TextEditingController();
-  File? _imageFile; // To store the picked image
+  File? _imageFile;
+  final ImagePicker _picker = ImagePicker();
 
-  final ImagePicker _picker = ImagePicker(); // Image picker instance
-
-  // Function to pick image
+  // ✅ Image picking logic with error handling
   Future<void> _pickImage() async {
-    final XFile? pickedFile = await _picker.pickImage(
-      source: ImageSource.gallery,
-    );
-    if (pickedFile != null) {
-      setState(() {
-        _imageFile = File(pickedFile.path);
-      });
+    try {
+      final XFile? pickedFile = await _picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 80, // Quality optimized for mobile
+      );
+      if (pickedFile != null) {
+        setState(() {
+          _imageFile = File(pickedFile.path);
+        });
+      }
+    } catch (e) {
+      debugPrint("Error picking image: $e");
     }
   }
 
@@ -41,44 +45,38 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
 
   @override
   Widget build(BuildContext context) {
+    const Color tealGreen = Color(0xFF328484); // ✅ Teal Green Theme
+
     return Scaffold(
-      appBar: AppBar(
-        // Set AppBar background color to transparent and remove elevation
+      backgroundColor: Colors.white,
+      appBar: AppBar(title: const Text("Feedback", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 34, color: Colors.black)),
         backgroundColor: Colors.white,
+        elevation: 0,
         automaticallyImplyLeading: false,
       ),
-      extendBodyBehindAppBar: true, // Body extends behind AppBar
+      extendBodyBehindAppBar: true,
       body: Padding(
-        padding: const EdgeInsets.only(
-          left: 16.0,
-          top: 16.0,
-          right: 16.0,
-          bottom: 2,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 16.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(height: 50.0),
-            // Adjust space based on new title placement
-
-            // "Feedback" title moved to body
+            const SizedBox(height: 70.0),
             const Text(
-              'Feedback',
+              '',
               style: TextStyle(
-                fontSize: 34, // As in your previous snippet
+                fontSize: 34,
                 fontWeight: FontWeight.bold,
-                color: Colors.black, // Set text color to black
+                color: Colors.black,
               ),
             ),
             const SizedBox(height: 16.0),
-
-            // Space between Feedback title and next text
             Text(
               'How would you rate this Service? [${widget.transactionTitle}]',
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16.0),
-            // Star rating
+            
+            // --- Star Rating ---
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: List.generate(5, (index) {
@@ -88,135 +86,122 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                     color: Colors.amber,
                     size: 40,
                   ),
-                  onPressed: () {
-                    setState(() {
-                      _rating = index + 1;
-                    });
-                  },
+                  onPressed: () => setState(() => _rating = index + 1),
                 );
               }),
             ),
             const SizedBox(height: 20.0),
+            
             const Text(
               'Any additional comments?',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 8.0),
-            // Comment TextField
+            const SizedBox(height: 12.0),
+            
+            // --- Comment Input ---
             TextField(
               controller: _commentController,
-              maxLines: 5,
-              style: const TextStyle(color: Colors.black),
-              // <<< Set text color to black here
+              maxLines: 4,
               decoration: InputDecoration(
                 filled: true,
-                fillColor: Colors.white,
-                // <<< Background color is white
-                hintText: 'Write a comment...',
-                hintStyle: const TextStyle(color: Colors.grey),
-                // Hint text is typically grey
+                fillColor: Colors.grey[50],
+                hintText: 'Write your experience...',
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10.0),
-                  borderSide: const BorderSide(
-                    color: Colors.grey,
-                  ), // Grey border for consistency
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10.0),
-                  borderSide: const BorderSide(
-                    color: Colors.grey,
-                    width: 1.0,
-                  ), // Grey border when enabled
+                  borderRadius: BorderRadius.circular(15.0),
+                  borderSide: BorderSide(color: Colors.grey.shade300),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10.0),
-                  borderSide: const BorderSide(
-                    color: Colors.blue,
-                    width: 2.0,
-                  ), // Blue border when focused
+                  borderRadius: BorderRadius.circular(15.0),
+                  borderSide: const BorderSide(color: tealGreen, width: 2),
                 ),
               ),
             ),
-            const SizedBox(height: 14.0),
-            // Add Picture section
-            GestureDetector(
-              onTap: _pickImage,
-              child: Card(
-                elevation: 4,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                color: Colors.white,
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
+            const SizedBox(height: 20.0),
+
+            // --- ✅ Add Picture Section with Hover/Ink Effect ---
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: _pickImage,
+                borderRadius: BorderRadius.circular(15),
+                splashColor: tealGreen.withOpacity(0.1),
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(15),
+                    border: Border.all(color: Colors.grey.shade300),
+                  ),
                   child: Row(
                     children: [
-                      const Icon(Icons.add_photo_alternate, size: 24),
-                      const SizedBox(width: 8.0),
-                      const Text('Add Picture'),
+                      const Icon(Icons.add_photo_alternate, size: 28, color: tealGreen),
+                      const SizedBox(width: 12.0),
+                      const Text(
+                        'Add Picture',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+                      ),
                       const Spacer(),
-                      if (_imageFile != null)
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(8.0),
-                          child: Image.file(
-                            _imageFile!,
-                            width: 60,
-                            height: 60,
-                            fit: BoxFit.cover,
-                          ),
-                        )
-                      else
-                      // Placeholder image if no image selected
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(8.0),
-                          child: Image.asset(
-                            'assets/images/booking1.png',
-                            // Or any placeholder image
-                            width: 60,
-                            height: 60,
-                            fit: BoxFit.cover,
-                          ),
+                      // Preview Box
+                      Container(
+                        width: 60,
+                        height: 60,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(8),
+                          color: Colors.grey[200],
+                          image: _imageFile != null
+                              ? DecorationImage(image: FileImage(_imageFile!), fit: BoxFit.cover)
+                              : null,
                         ),
+                        child: _imageFile == null 
+                          ? const Icon(Icons.camera_alt, color: Colors.grey) 
+                          : null,
+                      ),
                     ],
                   ),
                 ),
               ),
             ),
+            
             const Spacer(),
-            // Pushes submit button to bottom
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () {
-                  // Implement feedback submission logic
-                  print('Rating: $_rating');
-                  print('Comment: ${_commentController.text}');
-                  print('Image selected: ${_imageFile?.path ?? "None"}');
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Feedback Submitted!')),
-                  );
-                  Navigator.of(context).pop(); // Go back after submission
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF76CFD2), //
-                  padding: const EdgeInsets.symmetric(vertical: 20),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(15), //
+
+            // --- ✅ Teal Green Submit Button with Hover ---
+            Padding(
+              padding: const EdgeInsets.only(bottom: 20.0),
+              child: SizedBox(
+                width: double.infinity,
+                height: 55,
+                child: ElevatedButton(
+                  onPressed: () {
+                    if (_rating == 0) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Please select a rating')),
+                      );
+                      return;
+                    }
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(backgroundColor: tealGreen, content: Text('Feedback Submitted!')),
+                    );
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: tealGreen,
+                    foregroundColor: Colors.white,
+                    elevation: 2,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(15),
+                    ),
                   ),
-                ),
-                child: const Text(
-                  'Submit Feedback',
-                  style: TextStyle(fontSize: 18, color: Colors.black), //
+                  child: const Text(
+                    'Submit Feedback',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
                 ),
               ),
             ),
-            const SizedBox(height: 20.0),
-            Center(
-              child: Container(width: 150, height: 5, color: Colors.black),
-            ),
-            const SizedBox(height: 8.0),
           ],
         ),
+      ),
+      bottomNavigationBar: CustomNavBar(
+        selectedIndex: 3,
+        onItemTapped: (index) {},
       ),
     );
   }

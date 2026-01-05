@@ -66,18 +66,14 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: const Text(
-          "Transaction History",
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 28,
-            color: Colors.black,
-          ),
-        ),
+         appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
-        centerTitle: false,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black), // Back Arrow
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: const Text("Transaction History",style: TextStyle(fontWeight: FontWeight.bold, fontSize: 28, color: Colors.black)),
       ),
       body: SafeArea(
         child: Padding(

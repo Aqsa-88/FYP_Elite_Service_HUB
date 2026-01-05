@@ -59,7 +59,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _phoneNumber = _phoneController.text;
     });
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Profile Updated Successfully!"), backgroundColor: Colors.green),
+      const SnackBar(
+        content: Text("Profile Updated Successfully!"),
+        backgroundColor: Colors.green,
+      ),
     );
   }
 
@@ -68,7 +71,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text("Profile", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 28, color: Colors.black)),
+        automaticallyImplyLeading: false,
+        title: const Text(
+          "Profile",
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 28,
+            color: Colors.black,
+          ),
+        ),
         backgroundColor: Colors.white,
         elevation: 0,
       ),
@@ -90,12 +101,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       backgroundColor: primaryColor.withOpacity(0.1),
                       backgroundImage: _profileImage != null
                           ? FileImage(_profileImage!)
-                          : const NetworkImage("https://placehold.co/100x100/008080/ffffff?text=User") as ImageProvider,
+                          : const NetworkImage(
+                                  "https://placehold.co/100x100/008080/ffffff?text=User",
+                                )
+                                as ImageProvider,
                     ),
                   ),
                   const SizedBox(width: 15),
                   Expanded(
-                    child: Text(_userName, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                    child: Text(
+                      _userName,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
                   // Dropdown Menu with Password and Phone
                   _buildProfileMenu(),
@@ -106,9 +126,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
               // --- Animated Input Fields ---
               _buildHoverField(_nameController, "User Name", Icons.person),
-              _buildHoverField(_emailController, "User@gmail.com", Icons.email, keyboard: TextInputType.emailAddress),
-              _buildHoverField(_passwordController, "Password", Icons.lock, isPassword: true),
-              _buildHoverField(_phoneController, "Phone No", Icons.phone, keyboard: TextInputType.phone),
+              _buildHoverField(
+                _emailController,
+                "User@gmail.com",
+                Icons.email,
+                keyboard: TextInputType.emailAddress,
+              ),
+              _buildHoverField(
+                _passwordController,
+                "Password",
+                Icons.lock,
+                isPassword: true,
+              ),
+              _buildHoverField(
+                _phoneController,
+                "Phone No",
+                Icons.phone,
+                keyboard: TextInputType.phone,
+              ),
 
               const SizedBox(height: 40),
 
@@ -120,9 +155,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: primaryColor,
                       padding: const EdgeInsets.symmetric(vertical: 15),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
-                    child: const Text("Save Profile", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
+                    child: const Text(
+                      "Save Profile",
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -140,7 +184,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   // --- Input Field with Hover Effect ---
-  Widget _buildHoverField(TextEditingController controller, String label, IconData icon, {bool isPassword = false, TextInputType keyboard = TextInputType.text}) {
+  Widget _buildHoverField(
+    TextEditingController controller,
+    String label,
+    IconData icon, {
+    bool isPassword = false,
+    TextInputType keyboard = TextInputType.text,
+  }) {
     return _HoverWrapper(
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8.0),
@@ -154,7 +204,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             filled: true,
             fillColor: Colors.white,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-            focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: primaryColor, width: 2), borderRadius: BorderRadius.circular(10)),
+            focusedBorder: OutlineInputBorder(
+              borderSide: BorderSide(color: primaryColor, width: 2),
+              borderRadius: BorderRadius.circular(10),
+            ),
           ),
         ),
       ),
@@ -164,16 +217,41 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // --- Dropdown Menu (Arrow at Last) ---
   Widget _buildProfileMenu() {
     return PopupMenuButton<String>(
-      icon: const Icon(Icons.keyboard_arrow_down, color: Colors.black87, size: 30),
+      icon: const Icon(
+        Icons.keyboard_arrow_down,
+        color: Colors.black87,
+        size: 30,
+      ),
       onSelected: (value) {
         if (value == 'logout') {
           // Logout Logic
         }
       },
       itemBuilder: (BuildContext context) => [
-        PopupMenuItem(enabled: false, child: Text("Email: $_email", style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w500))),
-        PopupMenuItem(enabled: false, child: Text("Phone: $_phoneNumber", style: const TextStyle(color: Colors.black))),
-        PopupMenuItem(enabled: false, child: Text("Pass: $_password", style: const TextStyle(color: Colors.black))),
+        PopupMenuItem(
+          enabled: false,
+          child: Text(
+            "Email: $_email",
+            style: const TextStyle(
+              color: Colors.black,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+        PopupMenuItem(
+          enabled: false,
+          child: Text(
+            "Phone: $_phoneNumber",
+            style: const TextStyle(color: Colors.black),
+          ),
+        ),
+        PopupMenuItem(
+          enabled: false,
+          child: Text(
+            "Pass: $_password",
+            style: const TextStyle(color: Colors.black),
+          ),
+        ),
         const PopupMenuDivider(),
         const PopupMenuItem(
           value: 'logout',
@@ -207,7 +285,9 @@ class _HoverWrapperState extends State<_HoverWrapper> {
       onExit: (_) => setState(() => _isHovered = false),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        transform: _isHovered ? (Matrix4.identity()..translate(0, -4, 0)) : Matrix4.identity(),
+        transform: _isHovered
+            ? (Matrix4.identity()..translate(0, -4, 0))
+            : Matrix4.identity(),
         child: widget.child,
       ),
     );

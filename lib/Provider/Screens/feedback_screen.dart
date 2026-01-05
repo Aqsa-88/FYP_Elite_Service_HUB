@@ -2,11 +2,7 @@ import 'package:flutter/material.dart';
 import 'custom_nav_bar.dart';
 
 // --- Feedback Data Model ---
-enum FeedbackStatus {
-  underReview,
-  cancel,
-  pending,
-}
+enum FeedbackStatus { underReview, cancel, pending }
 
 class FeedbackDetail {
   final String customerName;
@@ -55,7 +51,8 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       serviceName: "Spacious Family house",
       complainDate: "Date 20 June 2025",
       rating: 4.5,
-      imageUrl: "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?q=80&w=500",
+      imageUrl:
+          "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?q=80&w=500",
       comment: "That provider not response well. They are Rude",
       status: FeedbackStatus.underReview,
     ),
@@ -64,7 +61,8 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       serviceName: "Spacious Family house",
       complainDate: "Date 20 June 2025",
       rating: 4.5,
-      imageUrl: "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?q=80&w=500",
+      imageUrl:
+          "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?q=80&w=500",
       comment: "That provider not response well. They are Rude",
       status: FeedbackStatus.cancel,
     ),
@@ -73,7 +71,8 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       serviceName: "Spacious Family house",
       complainDate: "Date 20 June 2025",
       rating: 4.5,
-      imageUrl: "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?q=80&w=500",
+      imageUrl:
+          "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?q=80&w=500",
       comment: "That provider not response well. They are Rude",
       status: FeedbackStatus.pending,
     ),
@@ -81,16 +80,22 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
 
   Color _getFeedbackStatusColor(FeedbackStatus status) {
     switch (status) {
-      case FeedbackStatus.underReview: return underReviewColor;
-      case FeedbackStatus.cancel: return cancelColor;
-      case FeedbackStatus.pending: return pendingColor;
+      case FeedbackStatus.underReview:
+        return underReviewColor;
+      case FeedbackStatus.cancel:
+        return cancelColor;
+      case FeedbackStatus.pending:
+        return pendingColor;
     }
   }
 
   // --- Chota Badge Widget ---
   Widget _buildStatusBadge(String text, Color color) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), // Choti padding
+      padding: const EdgeInsets.symmetric(
+        horizontal: 8,
+        vertical: 3,
+      ), // Choti padding
       decoration: BoxDecoration(
         color: color,
         borderRadius: BorderRadius.circular(6),
@@ -129,7 +134,12 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(10),
         boxShadow: [
-          BoxShadow(color: Colors.grey.withOpacity(0.1), spreadRadius: 1, blurRadius: 5, offset: const Offset(0, 3)),
+          BoxShadow(
+            color: Colors.grey.withOpacity(0.1),
+            spreadRadius: 1,
+            blurRadius: 5,
+            offset: const Offset(0, 3),
+          ),
         ],
       ),
       child: TextField(
@@ -137,10 +147,16 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
           hintText: "Search Booking",
           prefixIcon: const Icon(Icons.menu, color: Colors.grey),
           suffixIcon: const Icon(Icons.search, color: Colors.grey),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: BorderSide.none,
+          ),
           filled: true,
           fillColor: Colors.grey.shade50,
-          contentPadding: const EdgeInsets.symmetric(vertical: 15, horizontal: 10),
+          contentPadding: const EdgeInsets.symmetric(
+            vertical: 15,
+            horizontal: 10,
+          ),
         ),
       ),
     );
@@ -151,7 +167,15 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     return Scaffold(
       backgroundColor: Colors.grey.shade50,
       appBar: AppBar(
-        title: const Text("FeedBack", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 28, color: Colors.black)),
+        automaticallyImplyLeading: false,
+        title: const Text(
+          "FeedBack",
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 28,
+            color: Colors.black,
+          ),
+        ),
         backgroundColor: Colors.white,
         elevation: 0,
         centerTitle: false,
@@ -168,7 +192,9 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                   itemBuilder: (context, index) {
                     return _FeedbackHoverCard(
                       detail: feedbacks[index],
-                      statusColor: _getFeedbackStatusColor(feedbacks[index].status),
+                      statusColor: _getFeedbackStatusColor(
+                        feedbacks[index].status,
+                      ),
                       tealShadow: tealGreenShadow,
                       ratingStars: _buildRatingStars(feedbacks[index].rating),
                       statusBadge: _buildStatusBadge(
@@ -225,7 +251,11 @@ class _FeedbackHoverCardState extends State<_FeedbackHoverCard> {
             width: 110, // Adjusted for smaller UI
             child: Text(
               label,
-              style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13, color: Colors.black87),
+              style: const TextStyle(
+                fontWeight: FontWeight.w500,
+                fontSize: 13,
+                color: Colors.black87,
+              ),
             ),
           ),
           const Text(": ", style: TextStyle(fontWeight: FontWeight.w500)),
@@ -243,13 +273,17 @@ class _FeedbackHoverCardState extends State<_FeedbackHoverCard> {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 250),
         margin: const EdgeInsets.only(bottom: 12),
-        transform: _isHovered ? (Matrix4.identity()..translate(0, -5, 0)) : Matrix4.identity(),
+        transform: _isHovered
+            ? (Matrix4.identity()..translate(0, -5, 0))
+            : Matrix4.identity(),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(15),
           boxShadow: [
             BoxShadow(
-              color: _isHovered ? widget.tealShadow.withOpacity(0.3) : Colors.black.withOpacity(0.05),
+              color: _isHovered
+                  ? widget.tealShadow.withOpacity(0.3)
+                  : Colors.black.withOpacity(0.05),
               blurRadius: _isHovered ? 10 : 4,
               offset: _isHovered ? const Offset(0, 5) : const Offset(0, 2),
             ),
@@ -260,11 +294,32 @@ class _FeedbackHoverCardState extends State<_FeedbackHoverCard> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text("Feedback Summary", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              const Text(
+                "Feedback Summary",
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
               const Divider(height: 15, thickness: 0.8),
-              _buildDetailRow("Customer Name", Text(widget.detail.customerName, style: const TextStyle(fontSize: 13))),
-              _buildDetailRow("Services", Text(widget.detail.serviceName, style: const TextStyle(fontSize: 13))),
-              _buildDetailRow("Complain Date", Text(widget.detail.complainDate, style: const TextStyle(fontSize: 13))),
+              _buildDetailRow(
+                "Customer Name",
+                Text(
+                  widget.detail.customerName,
+                  style: const TextStyle(fontSize: 13),
+                ),
+              ),
+              _buildDetailRow(
+                "Services",
+                Text(
+                  widget.detail.serviceName,
+                  style: const TextStyle(fontSize: 13),
+                ),
+              ),
+              _buildDetailRow(
+                "Complain Date",
+                Text(
+                  widget.detail.complainDate,
+                  style: const TextStyle(fontSize: 13),
+                ),
+              ),
               _buildDetailRow("Rating", widget.ratingStars),
               _buildDetailRow(
                 "Picture",
@@ -273,26 +328,41 @@ class _FeedbackHoverCardState extends State<_FeedbackHoverCard> {
                   child: Image.network(
                     widget.detail.imageUrl,
                     height: 45, // Choti image height
-                    width: 65,  // Choti image width
+                    width: 65, // Choti image width
                     fit: BoxFit.cover,
                     // SLOW RELOAD ANIMATION
-                    frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-                      if (wasSynchronouslyLoaded) return child;
-                      return AnimatedOpacity(
-                        opacity: frame == null ? 0 : 1,
-                        duration: const Duration(seconds: 1), // 1 sec slow fade
-                        curve: Curves.easeOut,
-                        child: child,
-                      );
-                    },
+                    frameBuilder:
+                        (context, child, frame, wasSynchronouslyLoaded) {
+                          if (wasSynchronouslyLoaded) return child;
+                          return AnimatedOpacity(
+                            opacity: frame == null ? 0 : 1,
+                            duration: const Duration(
+                              seconds: 1,
+                            ), // 1 sec slow fade
+                            curve: Curves.easeOut,
+                            child: child,
+                          );
+                        },
                     errorBuilder: (context, error, stackTrace) => Container(
-                      height: 45, width: 65, color: Colors.grey.shade200,
-                      child: const Icon(Icons.broken_image, size: 20, color: Colors.grey),
+                      height: 45,
+                      width: 65,
+                      color: Colors.grey.shade200,
+                      child: const Icon(
+                        Icons.broken_image,
+                        size: 20,
+                        color: Colors.grey,
+                      ),
                     ),
                   ),
                 ),
               ),
-              _buildDetailRow("Comment", Text(widget.detail.comment, style: const TextStyle(fontSize: 13))),
+              _buildDetailRow(
+                "Comment",
+                Text(
+                  widget.detail.comment,
+                  style: const TextStyle(fontSize: 13),
+                ),
+              ),
               _buildDetailRow("Status", widget.statusBadge),
             ],
           ),

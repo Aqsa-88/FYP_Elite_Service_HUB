@@ -58,20 +58,23 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
       // The overall background color of the screen (Scaffold) is now white
       backgroundColor: Colors.white,
 
-      appBar: AppBar(
-        // AppBar is transparent with no title or elevation
+       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
-        automaticallyImplyLeading: false, // No back button as per image
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black), // Back Arrow
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: const Text("Transaction History",style: TextStyle(fontWeight: FontWeight.bold, fontSize: 28, color: Colors.black)),
       ),
-      extendBodyBehindAppBar: true,
+      //extendBodyBehindAppBar: true,
 
       // Body content extends behind the transparent AppBar
       body: Column(
         children: [
           // This SizedBox creates space at the top, effectively pushing content down
           // to account for the transparent AppBar and the status bar.
-          const SizedBox(height: 50.0),
+          const SizedBox(height: 20.0),
 
           // Adjust this value as needed for proper spacing from the top
           Padding(
@@ -80,20 +83,7 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               // Align content to the left
               children: [
-                // "Transaction History" title in the body as per image
-                const Text(
-                  'Transaction History',
-                  style: TextStyle(
-                    fontSize: 34,
-                    // Large font size as per image
-                    fontWeight: FontWeight.bold,
-
-                    color: Colors.black, // Text color is black
-                  ),
-                ),
-                const SizedBox(height: 16.0),
-                // Space between title and search bar
-
+              
                 // Search Bar TextField
                 TextField(
                   decoration: InputDecoration(

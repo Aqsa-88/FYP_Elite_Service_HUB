@@ -11,7 +11,8 @@ List<Service> globalListings = [
     title: 'Event Photographer',
     price: '15000',
     priceType: 'Event',
-    imageUrl: "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?q=80&w=500",
+    imageUrl:
+        "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?q=80&w=500",
   ),
   Service(
     id: '2',
@@ -19,7 +20,8 @@ List<Service> globalListings = [
     title: 'Lahore to Multan',
     price: '15000',
     priceType: 'ticket',
-    imageUrl: "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?q=80&w=500",
+    imageUrl:
+        "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?q=80&w=500",
   ),
 ];
 
@@ -41,7 +43,8 @@ class ProviderDashboardScreen extends StatefulWidget {
   const ProviderDashboardScreen({super.key});
 
   @override
-  State<ProviderDashboardScreen> createState() => _ProviderDashboardScreenState();
+  State<ProviderDashboardScreen> createState() =>
+      _ProviderDashboardScreenState();
 }
 
 class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
@@ -63,7 +66,15 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text("Welcome", style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 24)),
+        automaticallyImplyLeading: false,
+        title: const Text(
+          "Welcome",
+          style: TextStyle(
+            color: Colors.black,
+            fontWeight: FontWeight.bold,
+            fontSize: 24,
+          ),
+        ),
         backgroundColor: Colors.white,
         elevation: 0,
         actions: [
@@ -82,14 +93,33 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Tiles
-                _buildCompactStatTile("My Listings", globalListings.length, '/details_services'),
-                _buildCompactStatTile("Booking Details", 5, '/booking_details_service'),
-                _buildCompactStatTile("Approve Services", 2, '/approve_services'),
-                _buildCompactStatTile("My Active Service", 5, '/my_active_service'),
+                _buildCompactStatTile(
+                  "My Listings",
+                  globalListings.length,
+                  '/details_services',
+                ),
+                _buildCompactStatTile(
+                  "Booking Details",
+                  5,
+                  '/booking_details_service',
+                ),
+                _buildCompactStatTile(
+                  "Approve Services",
+                  2,
+                  '/approve_services',
+                ),
+                _buildCompactStatTile(
+                  "My Active Service",
+                  5,
+                  '/my_active_service',
+                ),
                 _buildCompactStatTile("Payments", 5, '/transaction_history'),
 
                 const SizedBox(height: 20),
-                const Text("Summary Cards", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                const Text(
+                  "Summary Cards",
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
                 const SizedBox(height: 12),
 
                 // Horizontal Summary
@@ -101,7 +131,10 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                       _buildSummaryCard("👥 Unique Customers", "18"),
                       _buildSummaryCard("📦 Total Bookings", "25"),
                       _buildSummaryCard("💰 Total Earnings", "PKR 120,000"),
-                      _buildSummaryCard("🛠 Total Services", "${globalListings.length}"),
+                      _buildSummaryCard(
+                        "🛠 Total Services",
+                        "${globalListings.length}",
+                      ),
                     ],
                   ),
                 ),
@@ -110,16 +143,39 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                 _buildSectionHeader("My Listing", '/details_services'),
 
                 // DYNAMIC LISTING: Ab ye globalListings se data uthayega
-                ...globalListings.map((s) => _buildAnimatedImageCard(s, '/details_services')),
+                ...globalListings.map(
+                  (s) => _buildAnimatedImageCard(s, '/details_services'),
+                ),
 
                 const SizedBox(height: 15),
                 _buildSectionHeader("Approve Services", '/approve_services'),
-                _buildAnimatedStatusCard("Event Photographer", "Photography", "Pending Approval", Colors.orange, '/approve_services'),
-                _buildAnimatedStatusCard("Luxury Car Rental", "Car Rental", "Reject Approval", Colors.red, '/approve_services'),
+                _buildAnimatedStatusCard(
+                  "Event Photographer",
+                  "Photography",
+                  "Pending Approval",
+                  Colors.orange,
+                  '/approve_services',
+                ),
+                _buildAnimatedStatusCard(
+                  "Luxury Car Rental",
+                  "Car Rental",
+                  "Reject Approval",
+                  Colors.red,
+                  '/approve_services',
+                ),
 
                 const SizedBox(height: 15),
-                _buildSectionHeader("Transaction History", '/transaction_history'),
-                _buildAnimatedStatusCard("Luxury Car Rental", "Amount : PKR 75000", "Completed", Colors.green, '/transaction_history'),
+                _buildSectionHeader(
+                  "Transaction History",
+                  '/transaction_history',
+                ),
+                _buildAnimatedStatusCard(
+                  "Luxury Car Rental",
+                  "Amount : PKR 75000",
+                  "Completed",
+                  Colors.green,
+                  '/transaction_history',
+                ),
 
                 const SizedBox(height: 110),
               ],
@@ -128,7 +184,9 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
 
           // Add Button
           Positioned(
-            bottom: 20, left: 20, right: 20,
+            bottom: 20,
+            left: 20,
+            right: 20,
             child: _HoverWrapper(
               builder: (isHovered) => AnimatedScale(
                 scale: isHovered ? 1.02 : 1.0,
@@ -136,12 +194,21 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                 child: ElevatedButton.icon(
                   onPressed: () => _goTo('/add_services'),
                   icon: const Icon(Icons.add, color: Colors.white),
-                  label: const Text("Add New Services", style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+                  label: const Text(
+                    "Add New Services",
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: primaryTeal,
                     minimumSize: const Size(double.infinity, 55),
                     elevation: isHovered ? 12 : 5,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(15),
+                    ),
                   ),
                 ),
               ),
@@ -161,10 +228,16 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          Text(
+            title,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
           GestureDetector(
             onTap: () => _goTo(route),
-            child: const Text("See All", style: TextStyle(color: Colors.grey, fontWeight: FontWeight.w500)),
+            child: const Text(
+              "See All",
+              style: TextStyle(color: Colors.grey, fontWeight: FontWeight.w500),
+            ),
           ),
         ],
       ),
@@ -180,8 +253,17 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: isHovered ? primaryTeal : Colors.grey.shade200),
-          boxShadow: [BoxShadow(color: isHovered ? Colors.black12 : Colors.black.withOpacity(0.02), blurRadius: isHovered ? 12 : 5)],
+          border: Border.all(
+            color: isHovered ? primaryTeal : Colors.grey.shade200,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: isHovered
+                  ? Colors.black12
+                  : Colors.black.withOpacity(0.02),
+              blurRadius: isHovered ? 12 : 5,
+            ),
+          ],
         ),
         child: Row(
           children: [
@@ -189,7 +271,9 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
               borderRadius: BorderRadius.circular(10),
               child: Image.network(
                 s.imageUrl,
-                width: 80, height: 60, fit: BoxFit.cover,
+                width: 80,
+                height: 60,
+                fit: BoxFit.cover,
                 // Slow Loading Animation
                 frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
                   return AnimatedOpacity(
@@ -206,8 +290,17 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(s.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                  Text(s.formattedPrice, style: const TextStyle(color: Colors.blue, fontSize: 12)),
+                  Text(
+                    s.title,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                    ),
+                  ),
+                  Text(
+                    s.formattedPrice,
+                    style: const TextStyle(color: Colors.blue, fontSize: 12),
+                  ),
                 ],
               ),
             ),
@@ -218,7 +311,13 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
     );
   }
 
-  Widget _buildAnimatedStatusCard(String title, String sub, String status, Color statusColor, String route) {
+  Widget _buildAnimatedStatusCard(
+    String title,
+    String sub,
+    String status,
+    Color statusColor,
+    String route,
+  ) {
     return _HoverWrapper(
       builder: (isHovered) => AnimatedContainer(
         duration: const Duration(milliseconds: 200),
@@ -227,7 +326,11 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: isHovered ? primaryTeal.withOpacity(0.5) : Colors.grey.shade200),
+          border: Border.all(
+            color: isHovered
+                ? primaryTeal.withOpacity(0.5)
+                : Colors.grey.shade200,
+          ),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -235,9 +338,25 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                Text(sub, style: const TextStyle(fontSize: 12, color: Colors.black54)),
-                Text("Status : $status", style: TextStyle(fontSize: 12, color: statusColor, fontWeight: FontWeight.bold)),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                  ),
+                ),
+                Text(
+                  sub,
+                  style: const TextStyle(fontSize: 12, color: Colors.black54),
+                ),
+                Text(
+                  "Status : $status",
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: statusColor,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ],
             ),
             _viewDetailsButton(route),
@@ -252,20 +371,48 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
       onTap: () => _goTo(route),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(color: primaryTeal, borderRadius: BorderRadius.circular(8)),
-        child: const Text("view Details", style: TextStyle(color: Colors.white, fontSize: 10)),
+        decoration: BoxDecoration(
+          color: primaryTeal,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: const Text(
+          "view Details",
+          style: TextStyle(color: Colors.white, fontSize: 10),
+        ),
       ),
     );
   }
 
   Widget _buildCompactStatTile(String title, int count, String route) =>
-      _buildAnimatedStatusCard(title, "Quick access", "$count", primaryTeal, route);
+      _buildAnimatedStatusCard(
+        title,
+        "Quick access",
+        "$count",
+        primaryTeal,
+        route,
+      );
 
   Widget _buildSummaryCard(String title, String value) {
     return Container(
-      width: 150, margin: const EdgeInsets.only(right: 12), padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.shade200)),
-      child: Column(children: [Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11)), const SizedBox(height: 8), Text(value, style: const TextStyle(fontWeight: FontWeight.bold))]),
+      width: 150,
+      margin: const EdgeInsets.only(right: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        children: [
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 11),
+          ),
+          const SizedBox(height: 8),
+          Text(value, style: const TextStyle(fontWeight: FontWeight.bold)),
+        ],
+      ),
     );
   }
 
@@ -284,9 +431,18 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
       items: const [
         BottomNavigationBarItem(icon: Icon(Icons.home_filled), label: ""),
         BottomNavigationBarItem(icon: Icon(Icons.mail_outline), label: ""),
-        BottomNavigationBarItem(icon: Icon(Icons.notifications_none), label: ""),
+        BottomNavigationBarItem(
+          icon: Icon(Icons.notifications_none),
+          label: "",
+        ),
         BottomNavigationBarItem(icon: Icon(Icons.favorite_border), label: ""),
-        BottomNavigationBarItem(icon: CircleAvatar(radius: 12, child: Icon(Icons.person_2_outlined, size: 16)), label: ""),
+        BottomNavigationBarItem(
+          icon: CircleAvatar(
+            radius: 12,
+            child: Icon(Icons.person_2_outlined, size: 16),
+          ),
+          label: "",
+        ),
       ],
     );
   }
@@ -298,11 +454,14 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
 class _HoverWrapper extends StatefulWidget {
   final Widget Function(bool isHovered) builder;
   const _HoverWrapper({required this.builder});
-  @override State<_HoverWrapper> createState() => _HoverWrapperState();
+  @override
+  State<_HoverWrapper> createState() => _HoverWrapperState();
 }
+
 class _HoverWrapperState extends State<_HoverWrapper> {
   bool _isHovered = false;
-  @override Widget build(BuildContext context) {
+  @override
+  Widget build(BuildContext context) {
     return MouseRegion(
       onEnter: (_) => setState(() => _isHovered = true),
       onExit: (_) => setState(() => _isHovered = false),

@@ -1,85 +1,126 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:elite_services_hub/firebase_options.dart';
-import 'package:elite_services_hub/models/service.dart' as C;
+import 'package:elite_services_hub/models/service_model.dart' as m;
 
 // ---- PROVIDER SCREENS ----
-import 'Provider/Screens/provider_dashboard_screen.dart';
-import 'Provider/Screens/add_services_screen.dart';
-import 'Provider/Screens/transaction_history_screen.dart' as P;
-import 'Provider/Screens/profile_screen.dart' as P;
-import 'Provider/Screens/notification_screen.dart' as P;
-import 'Provider/Screens/feedback_screen.dart' as P;
-import 'Provider/Screens/My_Listing.dart';
-import 'Provider/Screens/message_screen.dart' hide ChatScreen;
-import 'Provider/Screens/my_active_service_screen.dart';
-import 'Provider/Screens/booking_details_screen.dart';
-import 'Provider/Screens/approve_services_screen.dart';
-import 'Provider/Screens/activation_ads_screen.dart';
-import 'Provider/Screens/payment_confirmation_screen.dart';
-import 'Provider/Screens/activation_service_screen.dart';
+import 'package:elite_services_hub/Provider/Screens/provider_dashboard_screen.dart';
+import 'package:elite_services_hub/Provider/Screens/add_services_screen.dart';
+import 'package:elite_services_hub/Provider/Screens/transaction_history_screen.dart' as prov;
+import 'package:elite_services_hub/Provider/Screens/profile_screen.dart' as prov;
+import 'package:elite_services_hub/Provider/Screens/notification_screen.dart' as prov;
+import 'package:elite_services_hub/Provider/Screens/feedback_screen.dart' as prov;
+import 'package:elite_services_hub/Provider/Screens/My_Listing.dart';
+import 'package:elite_services_hub/Provider/Screens/message_screen.dart';
+import 'package:elite_services_hub/Provider/Screens/my_active_service_screen.dart';
+import 'package:elite_services_hub/Provider/Screens/booking_details_screen.dart';
+import 'package:elite_services_hub/Provider/Screens/approve_services_screen.dart';
+import 'package:elite_services_hub/Provider/Screens/activation_ads_screen.dart';
+import 'package:elite_services_hub/Provider/Screens/payment_confirmation_screen.dart';
+import 'package:elite_services_hub/Provider/Screens/activation_service_screen.dart';
 
 // ---- CUSTOMER SCREENS ----
-import 'Customer/Screens/ProfileScreen.dart' as C;
-import 'Customer/Screens/FeedbackScreen.dart' as C;
-import 'Customer/Screens/NotificationScreen.dart' as C;
-import 'Customer/Screens/TransactionHistoryScreen.dart' as C;
-import 'Customer/Screens/ServiceDetailsScreen.dart' as C;
-import 'Customer/Screens/ActiveBookingScreen.dart';
-import 'Customer/Screens/PaymentScreen.dart';
-import 'Customer/Screens/MessageListScreen.dart';
-import 'Customer/Screens/ServicesListingScreen.dart';
-import 'Customer/Screens/CustomerDashboard.dart';
+import 'package:elite_services_hub/Customer/Screens/ProfileScreen.dart' as cust;
+import 'package:elite_services_hub/Customer/Screens/FeedbackScreen.dart' as cust;
+import 'package:elite_services_hub/Customer/Screens/NotificationScreen.dart' as cust;
+import 'package:elite_services_hub/Customer/Screens/TransactionHistoryScreen.dart' as cust;
+import 'package:elite_services_hub/Customer/Screens/ServiceDetailsScreen.dart' as cust;
+import 'package:elite_services_hub/Customer/Screens/ActiveBookingScreen.dart';
+import 'package:elite_services_hub/Customer/Screens/PaymentScreen.dart';
+import 'package:elite_services_hub/Customer/Screens/MessageListScreen.dart';
+import 'package:elite_services_hub/Customer/Screens/ServicesListingScreen.dart';
+import 'package:elite_services_hub/Customer/Screens/CustomerDashboard.dart';
 
 // ---- COMMON SCREENS ----
-import 'ChatScreen.dart' show ChatScreen;
-import 'HomeScreen.dart';
-import 'LoginPage.dart';
-import 'SignupPage.dart';
-import 'RoleSelection.dart';
-import 'SplashScreen.dart';
+import 'package:elite_services_hub/ChatScreen.dart';
+import 'package:elite_services_hub/HomeScreen.dart';
+import 'package:elite_services_hub/LoginPage.dart';
+import 'package:elite_services_hub/SignupPage.dart';
+import 'package:elite_services_hub/RoleSelection.dart';
+import 'package:elite_services_hub/SplashScreen.dart';
+
+import 'package:elite_services_hub/services/firestore_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // ✅ Initialize Firebase Safely
   try {
-    if (Firebase.apps.isEmpty) {
-      await Firebase.initializeApp(
-        options: DefaultFirebaseOptions.currentPlatform,
-      );
-    } else {
-      Firebase.app(); // Use existing app
-    }
-  } catch (e) {
-    debugPrint("Firebase Initialization Error: $e");
-  }
-
-  // ✅ Initialize App Check
-  try {
-    await FirebaseAppCheck.instance.activate(
-      androidProvider: AndroidProvider.debug,
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
     );
   } catch (e) {
-    debugPrint("AppCheck Initialization Error: $e");
+    if (e.toString().contains('duplicate-app')) {
+      debugPrint("Firebase already initialized.");
+    } else {
+      debugPrint("Firebase Initialization Error: $e");
+    }
   }
+
+  // ✅ Global Error Handling for better diagnostics
+  FlutterError.onError = (FlutterErrorDetails details) {
+    FlutterError.presentError(details);
+    debugPrint("Global Error: ${details.exception}");
+    if (details.stack != null) debugPrint("Stack: ${details.stack}");
+  };
 
   runApp(const MyApp());
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   const MyApp({super.key});
+
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
+  final FirestoreService _firestoreService = FirestoreService();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _setStatus(true);
+  }
+
+  @override
+  void dispose() {
+    _setStatus(false);
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _setStatus(true);
+    } else {
+      _setStatus(false);
+    }
+  }
+
+  void _setStatus(bool isOnline) {
+    if (FirebaseAuth.instance.currentUser != null) {
+      _firestoreService.updateUserStatus(isOnline);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: "Elite Services Hub",
       debugShowCheckedModeBanner: false,
-      // Define a basic theme to avoid null errors if standard widgets look for one
       theme: ThemeData(
         useMaterial3: true,
-        primarySwatch: Colors.teal,
+        primaryColor: const Color(0xFF00675B),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF00675B),
+          primary: const Color(0xFF00675B),
+        ),
         scaffoldBackgroundColor: Colors.white,
       ),
       initialRoute: '/',
@@ -96,10 +137,10 @@ class MyApp extends StatelessWidget {
         '/activation_ads': (context) => const ActivationAdsScreen(),
         '/my_active_service': (context) => MyActiveServiceScreen(),
         '/booking_details_service': (context) => const BookingDetailsScreen(),
-        '/feedback': (context) => const P.FeedbackScreen(),
-        '/notification': (context) => const P.NotificationScreen(),
-        '/profile': (context) => const P.ProfileScreen(),
-        '/transaction_history': (context) => const P.TransactionHistoryScreen(),
+        '/feedback': (context) => const prov.FeedbackScreen(),
+        '/notification': (context) => const prov.NotificationScreen(),
+        '/profile': (context) => const prov.ProfileScreen(),
+        '/transaction_history': (context) => const prov.TransactionHistoryScreen(),
         '/message': (context) => const MessageScreen(),
         '/active_service': (context) => const ActivationServiceScreen(),
 
@@ -117,18 +158,26 @@ class MyApp extends StatelessWidget {
         // Dynamic Route for Details
         '/DetailScreen': (context) {
           final args = ModalRoute.of(context)!.settings.arguments;
-          if (args is C.Service) {
-            return C.ServiceDetailsScreen(service: args);
+          if (args is m.ServiceModel) {
+            return cust.ServiceDetailsScreen(service: args);
           }
           return const Scaffold(body: Center(child: Text("Data Error")));
         },
 
-        '/ChatScreen': (context) =>
-            ChatScreen(providerName: '', providerCategory: ''),
-        '/TransationScreen': (context) => const C.TransactionHistoryScreen(),
-        '/Feedback': (context) => C.FeedbackScreen(transactionTitle: ''),
-        '/NotificationScreen': (context) => const C.NotificationScreen(),
-        '/ProfileScreen': (context) => const C.ProfileScreen(),
+        '/ChatScreen': (context) {
+          final args = ModalRoute.of(context)!.settings.arguments as Map<String, dynamic>?;
+          return ChatScreen(
+            receiverId: args?['receiverId'] ?? '',
+            receiverName: args?['receiverName'] ?? 'Chat',
+            receiverImage: args?['receiverImage'],
+            serviceId: args?['serviceId'],
+            serviceTitle: args?['serviceTitle'],
+          );
+        },
+        '/TransationScreen': (context) => const cust.TransactionHistoryScreen(),
+        '/Feedback': (context) => cust.FeedbackScreen(transactionTitle: ''),
+        '/NotificationScreen': (context) => const cust.NotificationScreen(),
+        '/ProfileScreen': (context) => const cust.ProfileScreen(),
       },
     );
   }

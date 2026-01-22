@@ -1,28 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'dart:convert';
+import '../../models/chat.dart';
+import '../../services/firestore_service.dart';
 import 'custom_nav_bar.dart';
 
-// --- Message Filter Categories ---
-enum MessageFilter { all, read, unread, pined }
-
-// --- Chat Data Model ---
-class ChatMessage {
-  final String serviceName;
-  final String lastMessage;
-  final String imagePath; // Changed from imageUrl to imagePath
-  final bool isUnread;
-  final bool isPinned;
-
-  const ChatMessage({
-    required this.serviceName,
-    required this.lastMessage,
-    required this.imagePath,
-    this.isUnread = false,
-    this.isPinned = false,
-  });
-}
-
 class MessageScreen extends StatefulWidget {
-  const MessageScreen({Key? key}) : super(key: key);
+  const MessageScreen({super.key});
 
   @override
   State<MessageScreen> createState() => _MessageScreenState();
@@ -30,49 +16,15 @@ class MessageScreen extends StatefulWidget {
 
 class _MessageScreenState extends State<MessageScreen> {
   int _selectedIndex = 1;
-  MessageFilter selectedFilter = MessageFilter.all;
-  final Color primaryColor = const Color(0xFFFB8C00);
-  final Color tealBorderColor = const Color(0xFF008080); // Teal Green Color
+  String _activeTab = 'All'; // All, Read, Unread, Pined
+  String? _selectedChatId; // For teal border effect
+  final TextEditingController _searchController = TextEditingController();
+  final FirestoreService _firestoreService = FirestoreService();
+  final Color primaryColor = const Color(0xFF00675B);
+  String get currentUserId => FirebaseAuth.instance.currentUser?.uid ?? '';
 
   void _onItemTapped(int index) {
     setState(() => _selectedIndex = index);
-  }
-
-  // --- Dummy Data with Asset Paths ---
-  // NOTE: Ensure these paths exist in your pubspec.yaml
-  final List<ChatMessage> allChats = const [
-    ChatMessage(
-      serviceName: "Spacious Family house",
-      lastMessage: "Hi, I have a question about the availability...",
-      imagePath: "assets/images/house.jpeg",
-      isUnread: true,
-    ),
-    ChatMessage(
-      serviceName: "Event Photographer",
-      lastMessage: "I've paid the advance. Please confirm the date.",
-      imagePath: "assets/images/Photographer.jpeg",
-      isUnread: false,
-    ),
-    ChatMessage(
-      serviceName: "Flight Booking (LHE-MUL)",
-      lastMessage: "Is this price for one way or return trip?",
-      imagePath: "assets/images/aroplan.jpeg",
-      isUnread: false,
-      isPinned: true,
-    ),
-  ];
-
-  List<ChatMessage> get filteredChats {
-    switch (selectedFilter) {
-      case MessageFilter.read:
-        return allChats.where((chat) => !chat.isUnread).toList();
-      case MessageFilter.unread:
-        return allChats.where((chat) => chat.isUnread).toList();
-      case MessageFilter.pined:
-        return allChats.where((chat) => chat.isPinned).toList();
-      default:
-        return allChats;
-    }
   }
 
   @override
@@ -80,42 +32,75 @@ class _MessageScreenState extends State<MessageScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        automaticallyImplyLeading: false,
         backgroundColor: Colors.white,
         elevation: 0,
-        title: const Text(
-          "Message",
-          style: TextStyle(
+        automaticallyImplyLeading: false,
+        title: Text(
+          'Message',
+          style: GoogleFonts.poppins(
             fontWeight: FontWeight.bold,
-            fontSize: 28,
+            fontSize: 32,
             color: Colors.black,
           ),
         ),
       ),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildSearchBar(),
-              _buildFilterRow(),
-              const Divider(height: 1, thickness: 1, color: Colors.black12),
-              Expanded(
-                child: ListView.builder(
-                  itemCount: filteredChats.length,
+      body: Column(
+        children: [
+          _buildSearchBar(),
+          _buildFilterTabs(),
+          Expanded(
+            child: StreamBuilder<List<ChatRoomModel>>(
+              stream: _firestoreService.getMyChats(),
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  debugPrint("Error in getMyChats: ${snapshot.error}");
+                  return Center(child: Text("Error: ${snapshot.error}"));
+                }
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                var chats = snapshot.data ?? [];
+                debugPrint("MessageScreen: Fetched ${chats.length} chats for user $currentUserId");
+                
+                // 1. Search Filtering
+                if (_searchController.text.isNotEmpty) {
+                  chats = chats.where((chat) {
+                    final name = _getOtherUserName(chat).toLowerCase();
+                    return name.contains(_searchController.text.toLowerCase());
+                  }).toList();
+                }
+
+                // 2. Tab Filtering
+                if (_activeTab == 'Unread') {
+                  chats = chats.where((chat) => (chat.unreadCount[currentUserId] ?? 0) > 0).toList();
+                } else if (_activeTab == 'Read') {
+                  chats = chats.where((chat) => (chat.unreadCount[currentUserId] ?? 0) == 0).toList();
+                } else if (_activeTab == 'Pined') {
+                  chats = chats.where((chat) => chat.pinnedBy[currentUserId] == true).toList();
+                }
+
+                // 3. Sorting (Pinned > Date)
+                chats.sort((a, b) {
+                  bool aPinned = a.pinnedBy[currentUserId] == true;
+                  bool bPinned = b.pinnedBy[currentUserId] == true;
+                  if (aPinned != bPinned) return aPinned ? -1 : 1;
+                  return b.lastMessageTime.compareTo(a.lastMessageTime);
+                });
+
+                if (chats.isEmpty) return const Center(child: Text("No messages found."));
+
+                return ListView.builder(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  itemCount: chats.length,
                   itemBuilder: (context, index) {
-                    // 💥 Hover Wrapper Added 💥
-                    return _ChatHoverCard(
-                      chat: filteredChats[index],
-                      tealColor: tealBorderColor,
-                    );
+                    return _buildChatTile(chats[index]);
                   },
-                ),
-              ),
-            ],
+                );
+              },
+            ),
           ),
-        ),
+        ],
       ),
       bottomNavigationBar: CustomNavBar(
         selectedIndex: _selectedIndex,
@@ -124,28 +109,56 @@ class _MessageScreenState extends State<MessageScreen> {
     );
   }
 
-  Widget _buildFilterRow() {
+  Widget _buildSearchBar() {
+    return Padding(
+      padding: const EdgeInsets.all(16.0),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(30),
+          boxShadow: [
+            BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 10, offset: const Offset(0, 4)),
+          ],
+        ),
+        child: TextField(
+          controller: _searchController,
+          onChanged: (val) => setState(() {}),
+          decoration: InputDecoration(
+            hintText: 'Search Services',
+            hintStyle: GoogleFonts.poppins(color: Colors.grey, fontSize: 14),
+            prefixIcon: const Icon(Icons.menu, color: Colors.grey),
+            suffixIcon: const Icon(Icons.search, color: Colors.grey),
+            border: InputBorder.none,
+            contentPadding: const EdgeInsets.symmetric(vertical: 15),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFilterTabs() {
+    final tabs = ['All', 'Read', 'Unread', 'Pined'];
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(vertical: 8.0),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
-        children: MessageFilter.values.map((filter) {
-          final String label = filter.toString().split('.').last;
-          final bool isSelected = selectedFilter == filter;
+        children: tabs.map((tab) {
+          final isSelected = _activeTab == tab;
           return GestureDetector(
-            onTap: () => setState(() => selectedFilter = filter),
+            onTap: () => setState(() => _activeTab = tab),
             child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 4),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              margin: const EdgeInsets.only(right: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
               decoration: BoxDecoration(
-                color: isSelected ? primaryColor : Colors.grey.shade200,
+                color: isSelected ? const Color(0xFF1B5E57) : Colors.white,
                 borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: const Color(0xFF1B5E57)),
               ),
               child: Text(
-                label[0].toUpperCase() + label.substring(1),
-                style: TextStyle(
-                  color: isSelected ? Colors.white : Colors.black87,
-                  fontWeight: FontWeight.bold,
+                tab,
+                style: GoogleFonts.poppins(
+                  color: isSelected ? Colors.white : const Color(0xFF1B5E57),
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ),
@@ -155,174 +168,192 @@ class _MessageScreenState extends State<MessageScreen> {
     );
   }
 
-  Widget _buildSearchBar() {
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 10),
+  String _getOtherUserName(ChatRoomModel chat) {
+    final otherUserId = chat.users.firstWhere((id) => id != currentUserId, orElse: () => '');
+    if (chat.userInfo != null && chat.userInfo![otherUserId] != null) {
+      return chat.userInfo![otherUserId]['name'] ?? 'User';
+    }
+    return 'User';
+  }
+
+  Widget _buildChatTile(ChatRoomModel chat) {
+    final otherUserId = chat.users.firstWhere((id) => id != currentUserId, orElse: () => '');
+    final name = _getOtherUserName(chat);
+    final isPinned = chat.pinnedBy[currentUserId] == true;
+    final unreadCount = chat.unreadCount[currentUserId] ?? 0;
+    final isSelected = _selectedChatId == chat.id;
+    debugPrint("Provider Chat ${chat.id}: unreadCount=$unreadCount for currentUserId=$currentUserId");
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 300),
+      margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
+        color: unreadCount > 0 ? const Color(0xFFCAEEEF).withOpacity(0.6) : Colors.white,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(
+          color: isSelected 
+              ? const Color(0xFF00675B) 
+              : (unreadCount > 0 ? Colors.orange.shade700.withOpacity(0.3) : Colors.transparent),
+          width: 2,
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
-            spreadRadius: 1,
-            blurRadius: 5,
-            offset: const Offset(0, 3),
+            color: unreadCount > 0 
+              ? const Color(0xFF00675B).withOpacity(0.15) 
+              : Colors.black.withOpacity(0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
-      child: TextField(
-        decoration: InputDecoration(
-          hintText: "Search Services",
-          prefixIcon: const Icon(Icons.menu, color: Colors.grey),
-          suffixIcon: const Icon(Icons.search, color: Colors.grey),
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(vertical: 15),
-        ),
-      ),
-    );
-  }
-}
-
-// 💥 NEW: Hoverable Chat Card Widget 💥
-class _ChatHoverCard extends StatefulWidget {
-  final ChatMessage chat;
-  final Color tealColor;
-
-  const _ChatHoverCard({required this.chat, required this.tealColor});
-
-  @override
-  State<_ChatHoverCard> createState() => _ChatHoverCardState();
-}
-
-class _ChatHoverCardState extends State<_ChatHoverCard> {
-  bool _isHovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
-      child: GestureDetector(
-        onTap: () {
-          Navigator.pushNamed(
-            context,
-            '/ChatScreen',
-            arguments: {
-              // 💥 'chat' ki jagah 'widget.chat' use karein 💥
-              'providerName': widget.chat.serviceName,
-              'providerCategory': 'Service Provider',
-              'imagePath': widget.chat.imagePath,
-            },
-          );
-        },
-
-        // onTap: () {
-        //   // Navigate to ChatScreen
-        //   Navigator.pushNamed(
-        //     context,
-        //     '/ChatScreen',
-        //     arguments: {
-        //       'providerName': widget.chat.serviceName,
-        //       'providerCategory': 'Service Chat',
-        //     },
-        //   );
-        // },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          margin: const EdgeInsets.symmetric(vertical: 4),
-          padding: const EdgeInsets.all(12),
-          // Move up effect
-          transform: _isHovered
-              ? (Matrix4.identity()..translate(0, -4, 0))
-              : Matrix4.identity(),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(15),
-            // Teal Green Border on Hover
-            border: Border.all(
-              color: _isHovered ? widget.tealColor : Colors.transparent,
-              width: 1.5,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: _isHovered
-                    ? widget.tealColor.withOpacity(0.1)
-                    : Colors.transparent,
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              Stack(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(30),
-                    // 💥 Using Image.asset 💥
-                    child: Image.asset(
-                      widget.chat.imagePath,
-                      height: 55,
-                      width: 55,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) => Container(
-                        height: 55,
-                        width: 55,
-                        color: Colors.grey.shade300,
-                        child: const Icon(Icons.person, color: Colors.white),
-                      ),
-                    ),
+      child: Stack(
+        children: [
+          if (unreadCount > 0)
+            Positioned(
+              left: 0,
+              top: 20,
+              bottom: 20,
+              child: Container(
+                width: 4,
+                decoration: BoxDecoration(
+                  color: primaryColor, // Updated color
+                  borderRadius: const BorderRadius.only(
+                    topRight: Radius.circular(4),
+                    bottomRight: Radius.circular(4),
                   ),
-                  if (widget.chat.isUnread)
-                    Positioned(
-                      right: 0,
-                      bottom: 0,
-                      child: Container(
-                        width: 12,
-                        height: 12,
-                        decoration: BoxDecoration(
-                          color: Colors.green,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 2),
+                ),
+              ),
+            ),
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(15),
+              onLongPress: () => _firestoreService.togglePinChat(chat.id, isPinned),
+              onTap: () async {
+                setState(() => _selectedChatId = chat.id);
+                await Future.delayed(const Duration(milliseconds: 200));
+                _firestoreService.markAsRead(chat.id);
+                if (mounted) {
+                  Navigator.pushNamed(context, '/ChatScreen', arguments: {
+                    'receiverId': otherUserId,
+                    'receiverName': name,
+                    'receiverImage': chat.serviceImage,
+                    'serviceId': chat.serviceId,
+                    'serviceTitle': chat.serviceTitle,
+                  });
+                }
+              },
+              child: ListTile(
+                contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            leading: SizedBox(
+              width: 60,
+              height: 60,
+              child: Stack(
+                children: [
+                  StreamBuilder<DocumentSnapshot>(
+                    stream: _firestoreService.getUserStatus(otherUserId),
+                    builder: (context, snapshot) {
+                      bool isOnline = false;
+                      String? currentProfileImage;
+                      try {
+                        final data = snapshot.data?.data() as Map<String, dynamic>?;
+                        isOnline = data?['isOnline'] ?? false;
+                        currentProfileImage = data?['profileImage'];
+                      } catch (_) {}
+                      
+                      // Priority: Live Profile Image > Chat Room Saved Image (Service)
+                      final displayImage = currentProfileImage ?? chat.serviceImage;
+
+                      return Stack(
+                        children: [
+                          CircleAvatar(
+                            radius: 28,
+                            backgroundColor: const Color(0xFFCAEEEF),
+                            backgroundImage: (displayImage != null && displayImage.isNotEmpty)
+                                ? MemoryImage(base64Decode(displayImage))
+                                : null,
+                            child: (displayImage == null || displayImage.isEmpty)
+                                ? const Icon(Icons.person, color: Color(0xFF00675B))
+                                : null,
+                          ),
+                          if (isOnline)
+                            Positioned(
+                              bottom: 2,
+                              right: 2,
+                              child: Container(
+                                width: 14,
+                                height: 14,
+                                decoration: BoxDecoration(
+                                  color: Colors.green,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: Colors.white, width: 2),
+                                ),
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        name,
+                        style: GoogleFonts.poppins(
+                          fontWeight: FontWeight.bold, 
+                          fontSize: 15,
+                          color: unreadCount > 0 ? const Color(0xFF00675B) : Colors.black,
                         ),
                       ),
                     ),
-                ],
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      widget.chat.serviceName,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      widget.chat.lastMessage,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.grey.shade600,
-                        fontWeight: widget.chat.isUnread
-                            ? FontWeight.bold
-                            : FontWeight.normal,
-                      ),
-                    ),
+                    if (isPinned) const Icon(Icons.push_pin, size: 16, color: Colors.orange),
                   ],
                 ),
-              ),
-              if (widget.chat.isPinned)
-                const Icon(Icons.push_pin, color: Colors.blueGrey, size: 18),
-            ],
+                if (chat.serviceTitle != null)
+                  Text(
+                    chat.serviceTitle!,
+                    style: GoogleFonts.poppins(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: const Color(0xFF00675B).withOpacity(0.7),
+                    ),
+                  ),
+              ],
+            ),
+            subtitle: Text(
+              chat.lastMessage,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.poppins(fontSize: 14, color: Colors.grey[600]),
+            ),
+            trailing: unreadCount > 0
+                ? Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.orange.shade700, 
+                      borderRadius: BorderRadius.circular(12),
+                      boxShadow: [
+                        BoxShadow(color: Colors.orange.withOpacity(0.3), blurRadius: 6, spreadRadius: 1)
+                      ]
+                    ),
+                    child: Text(
+                      '$unreadCount',
+                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                    ),
+                  )
+                : null,
           ),
         ),
       ),
-    );
+    ],
+  ),
+);
   }
 }

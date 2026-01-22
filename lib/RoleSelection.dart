@@ -140,101 +140,25 @@ class _SelectRolePageState extends State<SelectRolePage> {
                   const SizedBox(height: 30),
 
                   // Customer Box
-                  InkWell(
+                  _AnimatedRoleCard(
                     onTap: () => _handleRoleSelection('Customer'),
-                    borderRadius: BorderRadius.circular(20),
-                    child: Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFCAEEEF),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Image.asset(
-                            'assets/images/Shoppingbags.png',
-                             height: 60,
-                             width: 60,
-                             errorBuilder: (context, error, stackTrace) => const Icon(Icons.shopping_bag, size: 60, color: Colors.black54),
-                          ),
-                          const SizedBox(width: 20),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Customer',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.black,
-                                  ),
-                                ),
-                                const SizedBox(height: 5),
-                                Text(
-                                  'User Looking to Booking Services',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 14,
-                                    color: Colors.black87,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                    color: const Color(0xFFCAEEEF),
+                    title: 'Customer',
+                    subtitle: 'User Looking to Booking Services',
+                    imagePath: 'assets/images/Shoppingbags.png',
+                    iconData: Icons.shopping_bag,
                   ),
 
                   const SizedBox(height: 20),
 
                   // Service Provider Box
-                  InkWell(
+                  _AnimatedRoleCard(
                     onTap: () => _handleRoleSelection('ServiceProvider'),
-                    borderRadius: BorderRadius.circular(20),
-                    child: Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFCAEEEF),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                           Image.asset(
-                            'assets/images/User.png',
-                             height: 60, 
-                             width: 60,
-                             errorBuilder: (context, error, stackTrace) => const Icon(Icons.person, size: 60, color: Colors.black54),
-                          ),
-                          const SizedBox(width: 20),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Service Provider',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.black,
-                                  ),
-                                ),
-                                const SizedBox(height: 5),
-                                Text(
-                                  'User Offering Services',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 14,
-                                    color: Colors.black87,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                    color: const Color(0xFFCAEEEF),
+                    title: 'Service Provider',
+                    subtitle: 'User Offering Services',
+                    imagePath: 'assets/images/User.png',
+                    iconData: Icons.person,
                   ),
 
                   const SizedBox(height: 50),
@@ -255,6 +179,113 @@ class _SelectRolePageState extends State<SelectRolePage> {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _AnimatedRoleCard extends StatefulWidget {
+  final VoidCallback onTap;
+  final Color color;
+  final String title;
+  final String subtitle;
+  final String imagePath;
+  final IconData iconData;
+
+  const _AnimatedRoleCard({
+    required this.onTap,
+    required this.color,
+    required this.title,
+    required this.subtitle,
+    required this.imagePath,
+    required this.iconData,
+  });
+
+  @override
+  State<_AnimatedRoleCard> createState() => _AnimatedRoleCardState();
+}
+
+class _AnimatedRoleCardState extends State<_AnimatedRoleCard>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+  late Animation<double> _scaleAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 100));
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.98).animate(
+        CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTapDown: (_) => _controller.forward(),
+      onTapUp: (_) {
+        _controller.reverse();
+        widget.onTap();
+      },
+      onTapCancel: () => _controller.reverse(),
+      child: ScaleTransition(
+        scale: _scaleAnimation,
+        child: Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: widget.color,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.05),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Image.asset(
+                widget.imagePath,
+                height: 60,
+                width: 60,
+                errorBuilder: (context, error, stackTrace) =>
+                    Icon(widget.iconData, size: 60, color: Colors.black54),
+              ),
+              const SizedBox(width: 20),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.title,
+                      style: GoogleFonts.poppins(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.black,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      widget.subtitle,
+                      style: GoogleFonts.poppins(
+                        fontSize: 14,
+                        color: Colors.black87,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

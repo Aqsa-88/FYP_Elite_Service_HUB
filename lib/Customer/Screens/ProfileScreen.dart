@@ -1,7 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart'; // Add this to pubspec.yaml
+import 'package:image_picker/image_picker.dart';
 import 'dart:io';
-import 'user_custom_nav_bar.dart'; // Your custom nav bar import
+import 'dart:convert';
+import 'user_custom_nav_bar.dart'; 
+import 'package:firebase_auth/firebase_auth.dart';
+import '../../services/auth_service.dart';
+import '../../services/firestore_service.dart';
+import '../../widgets/animated_button.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({Key? key}) : super(key: key);
@@ -12,7 +18,9 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   int _selectedIndex = 4;
-  File? _profileImage; // Gallery image store karne ke liye
+  File? _profileImage;
+  final AuthService _authService = AuthService();
+  bool _isLoading = true;
 
   void _onItemTapped(int index) {
     setState(() => _selectedIndex = index);
@@ -29,38 +37,91 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _phoneController = TextEditingController();
 
-  final Color primaryColor = const Color(0xFF008080);
+  final Color primaryColor = const Color(0xFF00675B);
 
   @override
   void initState() {
     super.initState();
-    _nameController.text = _userName;
-    _emailController.text = _email;
-    _passwordController.text = _password;
-    _phoneController.text = _phoneNumber;
+    _fetchUserData();
   }
 
-  // --- Gallery Se Image Pick Karne Ka Function ---
-  Future<void> _pickImage() async {
-    final ImagePicker picker = ImagePicker();
-    final XFile? image = await picker.pickImage(source: ImageSource.gallery);
-    if (image != null) {
-      setState(() {
-        _profileImage = File(image.path);
-      });
+  Future<void> _fetchUserData() async {
+    setState(() => _isLoading = true);
+
+    try {
+      final User? user = _authService.currentUser;
+      if (user != null) {
+        final doc = await _authService.getUserDetails(user.uid);
+        if (doc != null) {
+          setState(() {
+            _userName = doc['name'] ?? "No Name";
+            _email = doc['email'] ?? user.email ?? "No Email";
+            _phoneNumber = doc['phone'] ?? "No Phone";
+            _profileImageUrl = doc['profileImage']; 
+            
+            _nameController.text = _userName;
+            _emailController.text = _email;
+            _phoneController.text = _phoneNumber;
+          });
+        }
+      }
+    } catch (e) {
+      debugPrint("Error fetching user data: $e");
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
-  void _saveProfile() {
-    setState(() {
-      _userName = _nameController.text;
-      _email = _emailController.text;
-      _password = _passwordController.text;
-      _phoneNumber = _phoneController.text;
-    });
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Profile Updated Successfully!"), backgroundColor: Colors.green),
-    );
+  final FirestoreService _firestoreService = FirestoreService();
+  String? _profileImageUrl; // Base64 string
+
+  Future<void> _pickImage() async {
+    final ImagePicker picker = ImagePicker();
+    try {
+      final XFile? image = await picker.pickImage(source: ImageSource.gallery, maxWidth: 512, maxHeight: 512, imageQuality: 70);
+      if (image != null) {
+        final bytes = await image.readAsBytes();
+        final base64String = base64Encode(bytes);
+        setState(() {
+           _profileImage = File(image.path);
+           _profileImageUrl = base64String;
+        });
+      }
+    } catch (e) {
+      debugPrint("Error picking image: $e");
+    }
+  }
+
+  void _saveProfile() async {
+    setState(() => _isLoading = true);
+    try {
+      await _firestoreService.updateUserProfile(
+        name: _nameController.text.trim(),
+        phone: _phoneController.text.trim(),
+        base64Image: _profileImageUrl,
+      );
+      
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Profile Updated Successfully!"), backgroundColor: Colors.green),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Error: $e"), backgroundColor: Colors.red),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _logout() async {
+    await _authService.signOut();
+    if (mounted) {
+      Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
+    }
   }
 
   @override
@@ -68,13 +129,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-          automaticallyImplyLeading: false,
-        title: const Text("Profile", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 28, color: Colors.black)),
+        automaticallyImplyLeading: false,
+        title: Text("Profile", style: GoogleFonts.poppins(fontWeight: FontWeight.bold, fontSize: 28, color: Colors.black)),
         backgroundColor: Colors.white,
         elevation: 0,
       ),
       body: SafeArea(
-        child: SingleChildScrollView(
+        child: _isLoading 
+          ? const Center(child: CircularProgressIndicator(color: Color(0xFF00675B)))
+          : SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 20.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -89,14 +152,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     child: CircleAvatar(
                       radius: 40,
                       backgroundColor: primaryColor.withOpacity(0.1),
-                      backgroundImage: _profileImage != null
-                          ? FileImage(_profileImage!)
-                          : const NetworkImage("https://placehold.co/100x100/008080/ffffff?text=User") as ImageProvider,
+                      backgroundImage: _profileImageUrl != null && _profileImageUrl!.isNotEmpty
+                          ? MemoryImage(base64Decode(_profileImageUrl!))
+                          : (_profileImage != null ? FileImage(_profileImage!) : null),
+                      child: (_profileImageUrl == null || _profileImageUrl!.isEmpty) && _profileImage == null
+                          ? const Icon(Icons.person, size: 40, color: Color(0xFF00675B))
+                          : null,
                     ),
                   ),
                   const SizedBox(width: 15),
                   Expanded(
-                    child: Text(_userName, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                    child: Text(_userName, style: GoogleFonts.poppins(fontSize: 20, fontWeight: FontWeight.bold)),
                   ),
                   // Dropdown Menu with Password and Phone
                   _buildProfileMenu(),
@@ -107,23 +173,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
               // --- Animated Input Fields ---
               _buildHoverField(_nameController, "User Name", Icons.person),
-              _buildHoverField(_emailController, "User@gmail.com", Icons.email, keyboard: TextInputType.emailAddress),
-              _buildHoverField(_passwordController, "Password", Icons.lock, isPassword: true),
+              _buildHoverField(_emailController, "Email", Icons.email, keyboard: TextInputType.emailAddress, enabled: false),
+              _buildHoverField(_passwordController, "Password", Icons.lock, isPassword: true, enabled: false),
               _buildHoverField(_phoneController, "Phone No", Icons.phone, keyboard: TextInputType.phone),
 
               const SizedBox(height: 40),
 
               Center(
-                child: SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8.0),
+                  child: AnimatedButton(
                     onPressed: _saveProfile,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: primaryColor,
-                      padding: const EdgeInsets.symmetric(vertical: 15),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                    child: const Text("Save Profile", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
+                    text: "Save Profile",
+                    color: primaryColor,
                   ),
                 ),
               ),
@@ -141,7 +203,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   // --- Input Field with Hover Effect ---
-  Widget _buildHoverField(TextEditingController controller, String label, IconData icon, {bool isPassword = false, TextInputType keyboard = TextInputType.text}) {
+  Widget _buildHoverField(TextEditingController controller, String label, IconData icon, {bool isPassword = false, TextInputType keyboard = TextInputType.text, bool enabled = true}) {
     return _HoverWrapper(
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8.0),
@@ -149,8 +211,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
           controller: controller,
           obscureText: isPassword,
           keyboardType: keyboard,
+          enabled: enabled,
+          style: GoogleFonts.poppins(),
           decoration: InputDecoration(
             labelText: label,
+            labelStyle: GoogleFonts.poppins(),
             prefixIcon: Icon(icon, color: primaryColor),
             filled: true,
             fillColor: Colors.white,
@@ -168,21 +233,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
       icon: const Icon(Icons.keyboard_arrow_down, color: Colors.black87, size: 30),
       onSelected: (value) {
         if (value == 'logout') {
-          // Logout Logic
+          _logout();
         }
       },
       itemBuilder: (BuildContext context) => [
-        PopupMenuItem(enabled: false, child: Text("Email: $_email", style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w500))),
-        PopupMenuItem(enabled: false, child: Text("Phone: $_phoneNumber", style: const TextStyle(color: Colors.black))),
-        PopupMenuItem(enabled: false, child: Text("Pass: $_password", style: const TextStyle(color: Colors.black))),
+        PopupMenuItem(enabled: false, child: Text("Email: $_email", style: GoogleFonts.poppins(color: Colors.black, fontWeight: FontWeight.w500))),
+        PopupMenuItem(enabled: false, child: Text("Phone: $_phoneNumber", style: GoogleFonts.poppins(color: Colors.black))),
+        PopupMenuItem(enabled: false, child: Text("Pass: $_password", style: GoogleFonts.poppins(color: Colors.black))),
         const PopupMenuDivider(),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: 'logout',
           child: Row(
             children: [
-              Icon(Icons.exit_to_app, color: Colors.red),
-              SizedBox(width: 8),
-              Text('Logout', style: TextStyle(color: Colors.red)),
+              const Icon(Icons.exit_to_app, color: Colors.red),
+              const SizedBox(width: 8),
+              Text('Logout', style: GoogleFonts.poppins(color: Colors.red)),
             ],
           ),
         ),

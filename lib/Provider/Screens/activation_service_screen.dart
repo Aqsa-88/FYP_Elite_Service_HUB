@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:elite_services_hub/widgets/animated_button.dart';
 
 class ServiceInfo {
   final String serviceName;
@@ -21,7 +22,7 @@ class ServiceInfo {
 class ActivationServiceScreen extends StatelessWidget {
   const ActivationServiceScreen({super.key});
 
-  final Color primaryColor = const Color(0xFF008080); // Teal
+  final Color primaryColor = const Color(0xFF00675B); // Teal
   final Color lightGreenBg = const Color(0xFFE0F2F1);
 
   @override
@@ -63,21 +64,14 @@ class ActivationServiceScreen extends StatelessWidget {
             ),
             const SizedBox(height: 40),
 
-            ElevatedButton(
+            AnimatedButton(
               onPressed: () {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text("Request sent to Admin!")),
                 );
               },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: primaryColor,
-                foregroundColor: Colors.white,
-                minimumSize: const Size(double.infinity, 50),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                elevation: 5,
-              ),
-              child: const Text("Request Admin Permission",
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              text: "Request Admin Permission",
+              color: primaryColor,
             ),
             const SizedBox(height: 20),
 

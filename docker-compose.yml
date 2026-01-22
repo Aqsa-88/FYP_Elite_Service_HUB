@@ -1,0 +1,12 @@
+version: '3.8'
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:80"
+    restart: always
+    environment:
+      - FLUTTER_WEB_CANVASKITURL=https://cdn.jsdelivr.net/npm/canvaskit-wasm@0.37.0/bin/

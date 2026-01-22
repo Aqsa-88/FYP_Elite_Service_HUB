@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
-import 'HomeScreen.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({Key? key}) : super(key: key);
@@ -23,15 +24,42 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
       vsync: this,
     )..repeat();
 
-    // 2. Navigation Logic (Exact 4 seconds)
-    // Navigator.pushReplacement use kiya hai taake user wapas Splash pe na aa sakay
-    Future.delayed(const Duration(seconds: 7), () {
-      if (mounted) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (context) => const HomeScreen()),
-        );
+    // 2. Navigation Logic (Auth & Role Check)
+    Timer(const Duration(seconds: 4), _checkAuthAndNavigate);
+  }
+
+  Future<void> _checkAuthAndNavigate() async {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (mounted) {
+      if (user != null) {
+        // User is logged in, check role
+        try {
+          final doc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+          if (doc.exists && doc.data() != null) {
+            final role = doc.data()!['role'];
+            if (role == 'Customer') {
+              Navigator.pushReplacementNamed(context, '/Customerdashboard');
+            } else if (role == 'Service Provider' || role == 'ServiceProvider') { 
+              // Handle both casing just in case
+              Navigator.pushReplacementNamed(context, '/home'); // Provider Dashboard
+            } else {
+               // Unknown role or incomplete setup
+               Navigator.pushReplacementNamed(context, '/homescreen');
+            }
+          } else {
+             // User doc missing
+             Navigator.pushReplacementNamed(context, '/homescreen');
+          }
+        } catch (e) {
+          debugPrint("Error fetching user role: $e");
+           Navigator.pushReplacementNamed(context, '/homescreen');
+        }
+      } else {
+        // Not logged in
+        Navigator.pushReplacementNamed(context, '/homescreen');
       }
-    });
+    }
   }
 
   @override
@@ -89,7 +117,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
             ),
           ),
 
-          // Bottom Loading
+          // Bottom Loading (Included as per new design request)
           const Positioned(
             bottom: 60,
             left: 0,

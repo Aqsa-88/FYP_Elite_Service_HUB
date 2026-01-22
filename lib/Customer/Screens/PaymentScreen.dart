@@ -1,4 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:elite_services_hub/widgets/animated_button.dart';
+import '../../models/service_model.dart';
+import '../../models/transaction_model.dart';
+import '../../services/firestore_service.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 class PaymentScreen extends StatefulWidget {
   const PaymentScreen({Key? key}) : super(key: key);
@@ -8,11 +15,109 @@ class PaymentScreen extends StatefulWidget {
 }
 
 class _PaymentScreenState extends State<PaymentScreen> {
-  // Payment method select karne ke liye state variable
+  final FirestoreService _firestoreService = FirestoreService();
   String _selectedMethod = 'Debit Card';
+  bool _isProcessing = false;
+
+  // Controllers for Card Details
+  final _cardNumberController = TextEditingController();
+  final _expiryController = TextEditingController();
+  final _cvvController = TextEditingController();
+  final _holderNameController = TextEditingController();
+
+  @override
+  void dispose() {
+    _cardNumberController.dispose();
+    _expiryController.dispose();
+    _cvvController.dispose();
+    _holderNameController.dispose();
+    super.dispose();
+  }
+
+  void _handlePayment(BuildContext context, String? bookingId, String title, String price) async {
+    setState(() => _isProcessing = true);
+
+    // Simulate Processing
+    await Future.delayed(const Duration(seconds: 3));
+    
+    try {
+      if (bookingId != null) {
+        await _firestoreService.updateBookingStatus(bookingId, 'Active');
+        
+        // Save Transaction
+        final user = FirebaseAuth.instance.currentUser;
+        if (user != null) {
+          await _firestoreService.saveTransaction(TransactionModel(
+            id: '', // Auto-generated
+            title: title,
+            amount: price,
+            timestamp: DateTime.now(),
+            status: 'Completed',
+            userId: user.uid,
+            bookingId: bookingId,
+          ));
+        }
+      }
+    } catch (e) {
+      debugPrint("Error updating booking status: $e");
+    }
+
+    if (mounted) {
+      setState(() => _isProcessing = false);
+      
+      // Show Success Dialog
+      _showSuccessDialog(context);
+    }
+  }
+
+  void _showSuccessDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.check_circle, color: Colors.green, size: 80),
+            const SizedBox(height: 20),
+            Text("Payment Successful!", style: GoogleFonts.poppins(fontSize: 20, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 10),
+            Text("Your booking for the service is now active.", textAlign: TextAlign.center, style: GoogleFonts.poppins(color: Colors.grey)),
+            const SizedBox(height: 25),
+            AnimatedButton(
+              onPressed: () {
+                Navigator.pop(context); // Close dialog
+                Navigator.pop(context); // Back to Active Bookings
+              },
+              text: "Done",
+              color: const Color(0xFF00675B),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final args = ModalRoute.of(context)!.settings.arguments;
+    
+    String title = 'Service';
+    String price = '0';
+    String? providerId;
+    String? bookingId;
+
+    if (args is ServiceModel) {
+      title = args.title;
+      price = args.price;
+      providerId = args.providerId;
+    } else if (args is Map<String, dynamic>) {
+      title = args['title']?.toString() ?? 'Service';
+      price = args['price']?.toString() ?? '0';
+      bookingId = args['bookingId']?.toString();
+    }
+
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -22,171 +127,159 @@ class _PaymentScreenState extends State<PaymentScreen> {
           icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text('Book And Pay', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+        title: Text('Payment Details', style: GoogleFonts.poppins(color: Colors.black, fontWeight: FontWeight.bold)),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 20.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              '',
-              style: TextStyle(
-                fontSize: 32,
-                fontWeight: FontWeight.bold,
-                color: Colors.black,
-              ),
-            ),
-            const SizedBox(height: 30),
-            
-            // --- Booking Summary Card ---
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(25),
-                border: Border.all(color: Colors.grey.shade200),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, 5),
-                  ),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Booking Summary for Spacious Family house',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                  ),
-                  const SizedBox(height: 15),
-                  _buildSummaryRow('Services:', 'Spacious Family house'),
-                  _buildSummaryRow('Price     :', 'PKR 75000/month'),
-                  _buildSummaryRow('Provider:', 'Services Provider Name'),
-                  const Divider(height: 30, thickness: 1),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: const [
-                      Text(
-                        'Total Amount :',
-                        style: TextStyle(color: Colors.blue, fontWeight: FontWeight.bold),
-                      ),
-                      Text(
-                        'PKR 75000',
-                        style: TextStyle(color: Colors.blue, fontWeight: FontWeight.bold),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            
-            const SizedBox(height: 30),
-            const Text(
-              'Select Payment Method',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 20),
-
-            // --- Payment Methods Grid ---
-            GridView.count(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: 2,
-              childAspectRatio: 2.2,
-              mainAxisSpacing: 15,
-              crossAxisSpacing: 15,
+      body: Stack(
+        children: [
+          SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 20.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildPaymentOption('Debit Card', Icons.credit_card),
-                _buildPaymentOption('Credit Card', Icons.credit_card),
-                _buildPaymentOption('PayPal', Icons.payment),
-                _buildPaymentOption('JazzCash', Icons.account_balance_wallet),
+                const SizedBox(height: 20),
+                
+                // --- Booking Summary Card ---
+                _buildSummaryCard(title, price, providerId),
+                
+                const SizedBox(height: 30),
+                Text('Select Payment Method', style: GoogleFonts.poppins(fontSize: 16, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 15),
+
+                // --- Payment Methods Grid ---
+                _buildPaymentMethods(),
+                
+                const SizedBox(height: 30),
+
+                // --- Card Details Form (Visible if Debit/Credit selected) ---
+                if (_selectedMethod == 'Debit Card' || _selectedMethod == 'Credit Card')
+                  _buildCardForm(),
+
+                const SizedBox(height: 40),
+
+                AnimatedButton(
+                  onPressed: () => _handlePayment(context, bookingId, title, price),
+                  text: _isProcessing ? 'Processing...' : 'Pay Now $price',
+                  color: const Color(0xFF00675B),
+                ),
+                const SizedBox(height: 30),
               ],
             ),
-            
-            const SizedBox(height: 60),
-
-            // --- Confirm Button ---
-            SizedBox(
-              width: double.infinity,
-              height: 55,
-              child: ElevatedButton(
-                onPressed: () {
-                  // Payment processing logic yahan aayegi
-                  print("Selected: $_selectedMethod");
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF328484), // Image wala Teal color
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                ),
-                child: const Text(
-                  'Confirm Booking \$ Pay',
-                  style: TextStyle(fontSize: 18, color: Colors.white),
-                ),
+          ),
+          if (_isProcessing)
+            Container(
+              color: Colors.black.withOpacity(0.3),
+              child: const Center(
+                child: CircularProgressIndicator(color: Color(0xFF00675B)),
               ),
             ),
-            const SizedBox(height: 20),
-          ],
-        ),
+        ],
       ),
     );
   }
 
-  // Summary ki rows banane ke liye helper function
-  Widget _buildSummaryRow(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
+  Widget _buildSummaryCard(String title, String price, String? providerId) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: const Color(0xFF00675B).withOpacity(0.05),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFF00675B).withOpacity(0.1)),
+      ),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 80,
-            child: Text(label, style: const TextStyle(fontWeight: FontWeight.w500)),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Service:', style: GoogleFonts.poppins(fontWeight: FontWeight.w500, color: Colors.grey[700])),
+              Text(title, style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
+            ],
           ),
-          Expanded(
-            child: Text(value, style: const TextStyle(color: Colors.black87)),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Payable Amount:', style: GoogleFonts.poppins(fontWeight: FontWeight.w500, color: Colors.grey[700])),
+              Text(price, style: GoogleFonts.poppins(fontWeight: FontWeight.bold, color: const Color(0xFF00675B), fontSize: 18)),
+            ],
           ),
         ],
       ),
     );
   }
 
-  // Payment Option Cards banane ke liye function
-  Widget _buildPaymentOption(String title, IconData icon) {
-    bool isSelected = _selectedMethod == title;
+  Widget _buildPaymentMethods() {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          _buildMethodChip('Debit Card', Icons.credit_card),
+          _buildMethodChip('Credit Card', Icons.credit_card),
+          _buildMethodChip('PayPal', Icons.account_balance_wallet),
+          _buildMethodChip('JazzCash', Icons.wallet),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMethodChip(String method, IconData icon) {
+    bool isSelected = _selectedMethod == method;
     return GestureDetector(
-      onTap: () => setState(() => _selectedMethod = title),
+      onTap: () => setState(() => _selectedMethod = method),
       child: Container(
+        margin: const EdgeInsets.only(right: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: isSelected ? const Color(0xFF00675B) : Colors.white,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isSelected ? Colors.orange : Colors.grey.shade300,
-            width: isSelected ? 2 : 1,
-          ),
+          border: Border.all(color: isSelected ? const Color(0xFF00675B) : Colors.grey[300]!),
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 10),
         child: Row(
           children: [
-            Icon(icon, size: 24, color: Colors.black87),
+            Icon(icon, color: isSelected ? Colors.white : Colors.black, size: 20),
             const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                title,
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-              ),
-            ),
-            Icon(
-              isSelected ? Icons.radio_button_checked : Icons.radio_button_off,
-              color: isSelected ? Colors.orange : Colors.grey,
-              size: 18,
-            ),
+            Text(method, style: GoogleFonts.poppins(color: isSelected ? Colors.white : Colors.black, fontWeight: FontWeight.w500)),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildCardForm() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Card Information', style: GoogleFonts.poppins(fontSize: 16, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 15),
+        _buildTextField(_holderNameController, 'Card Holder Name', Icons.person_outline),
+        const SizedBox(height: 15),
+        _buildTextField(_cardNumberController, 'Card Number', Icons.credit_card, keyboardType: TextInputType.number),
+        const SizedBox(height: 15),
+        Row(
+          children: [
+            Expanded(child: _buildTextField(_expiryController, 'MM/YY', Icons.calendar_today, keyboardType: TextInputType.datetime)),
+            const SizedBox(width: 15),
+            Expanded(child: _buildTextField(_cvvController, 'CVV', Icons.lock_outline, keyboardType: TextInputType.number, obscureText: true)),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTextField(TextEditingController controller, String hint, IconData icon, {TextInputType keyboardType = TextInputType.text, bool obscureText = false}) {
+    return TextField(
+      controller: controller,
+      keyboardType: keyboardType,
+      obscureText: obscureText,
+      style: GoogleFonts.poppins(),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: GoogleFonts.poppins(color: Colors.grey, fontSize: 14),
+        prefixIcon: Icon(icon, color: const Color(0xFF00675B), size: 20),
+        filled: true,
+        fillColor: Colors.grey[50],
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+        contentPadding: const EdgeInsets.symmetric(vertical: 16),
       ),
     );
   }

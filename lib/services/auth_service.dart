@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/widgets.dart';
+import 'firestore_service.dart';
 
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -21,15 +22,23 @@ class AuthService {
     required String role,
   }) async {
     try {
+      debugPrint("🔐 Starting signup process...");
+      debugPrint("📧 Email: $email");
+      debugPrint("👤 Name: $name");
+      debugPrint("📱 Phone: $phone");
+      debugPrint("🎭 Role: $role");
+
       // 1. Create User in Auth
+      debugPrint("🔥 Creating Firebase Auth user...");
       UserCredential userCredential =
           await _auth.createUserWithEmailAndPassword(
         email: email,
         password: password,
       );
+      debugPrint("✅ Firebase Auth user created: ${userCredential.user!.uid}");
 
       // 2. Save User Details in Firestore
-      // Using 'set' with merge:true is safer to avoid overwriting if doc exists (though rare in signup)
+      debugPrint("💾 Saving user details to Firestore...");
       await _firestore.collection('users').doc(userCredential.user!.uid).set({
         'uid': userCredential.user!.uid,
         'name': name,
@@ -38,9 +47,14 @@ class AuthService {
         'role': role,
         'createdAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
+      debugPrint("✅ User details saved successfully!");
+      
     } on FirebaseAuthException catch (e) {
+      debugPrint("❌ AuthService Signup Error - Code: ${e.code}");
+      debugPrint("❌ AuthService Signup Error - Message: ${e.message}");
       throw _handleAuthException(e);
     } catch (e) {
+      debugPrint("❌ AuthService Signup Unknown Error: $e");
       throw 'An unknown error occurred: $e';
     }
   }
@@ -51,13 +65,23 @@ class AuthService {
     required String password,
   }) async {
     try {
-      return await _auth.signInWithEmailAndPassword(
+      debugPrint("🔐 Starting login process...");
+      debugPrint("📧 Email: $email");
+      debugPrint("🔥 Attempting Firebase Auth sign in...");
+      
+      final result = await _auth.signInWithEmailAndPassword(
         email: email,
         password: password,
       );
+      
+      debugPrint("✅ Login successful! UID: ${result.user!.uid}");
+      return result;
     } on FirebaseAuthException catch (e) {
+      debugPrint("❌ Login Error - Code: ${e.code}");
+      debugPrint("❌ Login Error - Message: ${e.message}");
       throw _handleAuthException(e);
     } catch (e) {
+      debugPrint("❌ Login Unknown Error: $e");
       throw 'An unknown error occurred: $e';
     }
   }
@@ -77,6 +101,21 @@ class AuthService {
     }
   }
 
+  /// Get Full User Details from Firestore
+  Future<Map<String, dynamic>?> getUserDetails(String uid) async {
+    try {
+      DocumentSnapshot doc =
+          await _firestore.collection('users').doc(uid).get();
+      if (doc.exists && doc.data() != null) {
+        return doc.data() as Map<String, dynamic>?;
+      }
+      return null;
+    } catch (e) {
+      debugPrint("Error fetching user details: $e");
+      return null;
+    }
+  }
+
   /// Password Reset
   Future<void> sendPasswordResetEmail(String email) async {
     try {
@@ -88,6 +127,12 @@ class AuthService {
 
   /// Sign Out
   Future<void> signOut() async {
+    try {
+       // Set status to offline BEFORE signing out
+       await FirestoreService().updateUserStatus(false);
+    } catch (e) {
+      debugPrint("Error updating offline status: $e");
+    }
     await _auth.signOut();
   }
 

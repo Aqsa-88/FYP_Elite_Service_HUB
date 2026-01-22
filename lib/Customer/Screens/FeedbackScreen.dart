@@ -1,13 +1,18 @@
-// lib/screens/feedback_screen.dart
 import 'dart:io';
+import 'dart:convert'; // Added for base64
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart'; 
 import 'user_custom_nav_bar.dart'; 
+import '../../widgets/animated_button.dart';
+import '../../services/firestore_service.dart';
+import '../../models/feedback.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class FeedbackScreen extends StatefulWidget {
   final String transactionTitle;
+  final String? bookingId;
 
-  const FeedbackScreen({Key? key, required this.transactionTitle})
+  const FeedbackScreen({Key? key, required this.transactionTitle, this.bookingId})
       : super(key: key);
 
   @override
@@ -16,16 +21,20 @@ class FeedbackScreen extends StatefulWidget {
 
 class _FeedbackScreenState extends State<FeedbackScreen> {
   int _rating = 0;
+  int _selectedIndex = 3;
   final TextEditingController _commentController = TextEditingController();
   File? _imageFile;
   final ImagePicker _picker = ImagePicker();
-
-  // ✅ Image picking logic with error handling
+  final FirestoreService _firestoreService = FirestoreService();
+  bool _isSubmitting = false;
+  void _onItemTapped(int index) {
+    setState(() => _selectedIndex = index);
+  }
   Future<void> _pickImage() async {
     try {
       final XFile? pickedFile = await _picker.pickImage(
         source: ImageSource.gallery,
-        imageQuality: 80, // Quality optimized for mobile
+        imageQuality: 50, // Lower quality for base64 storage
       );
       if (pickedFile != null) {
         setState(() {
@@ -37,6 +46,68 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     }
   }
 
+  void _submitFeedback() async {
+    if (_rating == 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please select a rating')),
+      );
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+
+    try {
+      String providerId = '';
+      String serviceId = '';
+      String? imageBase64;
+
+      if (_imageFile != null) {
+        final bytes = await _imageFile!.readAsBytes();
+        imageBase64 = base64Encode(bytes);
+      }
+
+      if (widget.bookingId != null) {
+        final bookingDoc = await FirebaseFirestore.instance
+            .collection('bookings')
+            .doc(widget.bookingId)
+            .get();
+        
+        if (bookingDoc.exists) {
+          final data = bookingDoc.data()!;
+          providerId = data['providerId'] ?? '';
+          serviceId = data['serviceId'] ?? '';
+        }
+      }
+
+      final feedback = FeedbackModel(
+        id: '', // Auto-generated
+        rating: _rating.toDouble(),
+        comment: _commentController.text,
+        createdAt: DateTime.now(),
+        bookingId: widget.bookingId ?? '',
+        providerId: providerId,
+        serviceId: serviceId,
+        imageUrl: null,
+        imageBase64: imageBase64,
+      );
+
+      await _firestoreService.saveFeedback(feedback);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(backgroundColor: Color(0xFF328484), content: Text('Feedback Submitted! Provider notified.')),
+        );
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error: $e"), backgroundColor: Colors.red));
+      }
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
   @override
   void dispose() {
     _commentController.dispose();
@@ -45,38 +116,31 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const Color tealGreen = Color(0xFF328484); // ✅ Teal Green Theme
+    const Color tealGreen = Color(0xFF328484);
 
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(title: const Text("Feedback", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 34, color: Colors.black)),
+      appBar: AppBar(
+        title: const Text("Feedback", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 28, color: Colors.black)),
         backgroundColor: Colors.white,
         elevation: 0,
-        automaticallyImplyLeading: false,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black),
+          onPressed: () => Navigator.pop(context),
+        ),
       ),
-      extendBodyBehindAppBar: true,
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 16.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(height: 70.0),
-            const Text(
-              '',
-              style: TextStyle(
-                fontSize: 34,
-                fontWeight: FontWeight.bold,
-                color: Colors.black,
-              ),
-            ),
             const SizedBox(height: 16.0),
             Text(
-              'How would you rate this Service? [${widget.transactionTitle}]',
+              'How would you rate this Service?\n[${widget.transactionTitle}]',
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16.0),
             
-            // --- Star Rating ---
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: List.generate(5, (index) {
@@ -98,7 +162,6 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
             ),
             const SizedBox(height: 12.0),
             
-            // --- Comment Input ---
             TextField(
               controller: _commentController,
               maxLines: 4,
@@ -118,7 +181,6 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
             ),
             const SizedBox(height: 20.0),
 
-            // --- ✅ Add Picture Section with Hover/Ink Effect ---
             Material(
               color: Colors.transparent,
               child: InkWell(
@@ -140,7 +202,6 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                         style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
                       ),
                       const Spacer(),
-                      // Preview Box
                       Container(
                         width: 60,
                         height: 60,
@@ -161,47 +222,20 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
               ),
             ),
             
-            const Spacer(),
+            const SizedBox(height: 40.0),
 
-            // --- ✅ Teal Green Submit Button with Hover ---
-            Padding(
-              padding: const EdgeInsets.only(bottom: 20.0),
-              child: SizedBox(
-                width: double.infinity,
-                height: 55,
-                child: ElevatedButton(
-                  onPressed: () {
-                    if (_rating == 0) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Please select a rating')),
-                      );
-                      return;
-                    }
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(backgroundColor: tealGreen, content: Text('Feedback Submitted!')),
-                    );
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: tealGreen,
-                    foregroundColor: Colors.white,
-                    elevation: 2,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(15),
-                    ),
-                  ),
-                  child: const Text(
-                    'Submit Feedback',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ),
+            AnimatedButton(
+              onPressed: _isSubmitting ? () {} : _submitFeedback,
+              text: _isSubmitting ? 'Submitting...' : 'Submit Feedback',
+              color: tealGreen,
             ),
+            const SizedBox(height: 20.0),
           ],
         ),
       ),
       bottomNavigationBar: CustomNavBar(
-        selectedIndex: 3,
-        onItemTapped: (index) {},
+        selectedIndex: _selectedIndex,
+        onItemTapped: _onItemTapped,
       ),
     );
   }

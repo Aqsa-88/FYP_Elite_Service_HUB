@@ -1,102 +1,66 @@
 import 'package:flutter/material.dart';
+import 'dart:convert';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:elite_services_hub/widgets/animated_button.dart';
+import 'package:elite_services_hub/models/service_model.dart';
+import 'package:elite_services_hub/services/firestore_service.dart';
 
-// ---------------------------------------------------------
-// 1. PROVIDER LISTING MODEL
-// ---------------------------------------------------------
-class ProviderListing {
-  final String id; // Dashbord logic ke liye ID zaroori hai
-  final String category;
-  final String title;
-  final String price;
-  final String location;
-  final String hours;
-  final String description;
-  final String imageAsset;
-
-  const ProviderListing({
-    required this.id,
-    required this.category,
-    required this.title,
-    required this.price,
-    required this.location,
-    required this.hours,
-    required this.description,
-    required this.imageAsset,
-  });
-}
+// 1. PROVIDER LISTING MODEL - Replaced by ServiceModel from elite_services_hub/models/service_model.dart
 
 class MyListingScreen extends StatelessWidget {
   const MyListingScreen({super.key});
 
-  // --- Dummy Data (Different images for each service) ---
-  final List<ProviderListing> listings = const [
-    ProviderListing(
-      id: "101",
-      category: "Real State",
-      title: "Spacious Family House",
-      price: "PKR 75000/month",
-      location: "Lahore",
-      hours: "Mon-Fri, 10am-5pm",
-      description: "That is pedalous deal for special person that is amazing. So Come first and Buy it.",
-      imageAsset: 'https://images.unsplash.com/photo-1568605114967-8130f3a36994?q=80&w=500',
-    ),
-    ProviderListing(
-      id: "102",
-      category: "Photography",
-      title: "Event Photographer",
-      price: "PKR 15000/Event",
-      location: "Lahore",
-      hours: "Mon-Fri, 10am-5pm",
-      description: "That is pedalous deal for special person that is amazing. So Come first and Buy it.",
-      imageAsset: 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?q=80&w=500',
-    ),
-    ProviderListing(
-      id: "103",
-      category: "Flight Booking",
-      title: "Lahore to Multan",
-      price: "PKR 1500/ticket",
-      location: "Lahore",
-      hours: "Mon-Fri, 10am-6pm",
-      description: "That is pedalous deal for special person that is amazing. So Come first and Buy it.",
-      imageAsset: 'https://images.unsplash.com/photo-1436491865332-7a61a109c0f2?q=80&w=500',
-    ),
-  ];
+// --- Dummy Data Removed and replaced by real-time Firestore stream ---
 
-  final Color tealColor = const Color(0xFF1E5F5D);
+  final Color tealColor = const Color(0xFF00675B);
   final Color greyBg = const Color(0xFFF0F0F0);
 
   @override
   Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      return const Scaffold(body: Center(child: Text("Please Login")));
+    }
+
     return Scaffold(
       backgroundColor: Colors.white,
-        appBar: AppBar(
+      appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black), // Back Arrow
+          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text("My Listing",style: TextStyle(fontWeight: FontWeight.bold, fontSize: 28, color: Colors.black)),
+        title: const Text("My Listing", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 28, color: Colors.black)),
       ),
       body: Column(
         children: [
-          // Search Bar
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
             child: _buildSearchBar(),
           ),
-
-          // Listing Cards
           Expanded(
-            child: ListView.builder(
-              physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-              itemCount: listings.length,
-              itemBuilder: (context, index) {
-                // Humne card ko alag animated widget mein wrap kiya hai
-                return _AnimatedListingCard(
-                  listing: listings[index],
-                  tealColor: tealColor,
+            child: StreamBuilder<List<ServiceModel>>(
+              stream: FirestoreService().getProviderServices(user.uid),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final services = snapshot.data ?? [];
+                if (services.isEmpty) {
+                  return const Center(child: Text("No listings found."));
+                }
+
+                return ListView.builder(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+                  itemCount: services.length,
+                  itemBuilder: (context, index) {
+                    return _AnimatedListingCard(
+                      listing: services[index],
+                      tealColor: tealColor,
+                    );
+                  },
                 );
               },
             ),
@@ -127,7 +91,7 @@ class MyListingScreen extends StatelessWidget {
 // 2. ANIMATED LISTING CARD (Hover/Touch Move Logic)
 // ---------------------------------------------------------
 class _AnimatedListingCard extends StatefulWidget {
-  final ProviderListing listing;
+  final ServiceModel listing;
   final Color tealColor;
 
   const _AnimatedListingCard({required this.listing, required this.tealColor});
@@ -145,15 +109,15 @@ class _AnimatedListingCardState extends State<_AnimatedListingCard> {
       onEnter: (_) => setState(() => _isHovered = true),
       onExit: (_) => setState(() => _isHovered = false),
       child: GestureDetector(
-        onTapDown: (_) => setState(() => _isHovered = true),
-        onTapUp: (_) => setState(() => _isHovered = false),
-        onTapCancel: () => setState(() => _isHovered = false),
+        onTapDown: (_) { if (mounted) setState(() => _isHovered = true); },
+        onTapUp: (_) { if (mounted) setState(() => _isHovered = false); },
+        onTapCancel: () { if (mounted) setState(() => _isHovered = false); },
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 300),
           curve: Curves.easeInOut,
           // Hover hone par card thoda upar move (translate) hoga aur zoom feel dega
           transform: _isHovered
-              ? (Matrix4.identity()..translate(0, -5, 0)..scale(1.02))
+              ? (Matrix4.translationValues(0, -5, 0)..scale(1.02))
               : Matrix4.identity(),
           margin: const EdgeInsets.only(bottom: 20),
           child: Card(
@@ -164,7 +128,7 @@ class _AnimatedListingCardState extends State<_AnimatedListingCard> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(widget.listing.category, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  Text(widget.listing.categoryId, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 10),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -174,24 +138,7 @@ class _AnimatedListingCardState extends State<_AnimatedListingCard> {
                         borderRadius: BorderRadius.circular(8),
                         child: SizedBox(
                           width: 100, height: 100,
-                          child: Image.network(
-                            widget.listing.imageAsset,
-                            fit: BoxFit.cover,
-                            // Image loading animation (Slowly fade-in)
-                            frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-                              return AnimatedOpacity(
-                                opacity: frame == null ? 0 : 1,
-                                duration: const Duration(seconds: 2), // 2 seconds mein load hogi
-                                curve: Curves.easeIn,
-                                child: child,
-                              );
-                            },
-                            // Loading spinner jab tak image load nahi hoti
-                            loadingBuilder: (context, child, progress) {
-                              if (progress == null) return child;
-                              return Container(color: Colors.grey[200], child: const Center(child: CircularProgressIndicator(strokeWidth: 2)));
-                            },
-                          ),
+                          child: _buildListingImage(widget.listing),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -205,7 +152,7 @@ class _AnimatedListingCardState extends State<_AnimatedListingCard> {
                             Text(widget.listing.price, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: widget.tealColor)),
                             const SizedBox(height: 4),
                             _buildIconText(Icons.location_on, widget.listing.location),
-                            _buildIconText(Icons.schedule, widget.listing.hours),
+                            _buildIconText(Icons.schedule, "10am - 6pm"), // Fixed or derived from service
                           ],
                         ),
                       ),
@@ -214,22 +161,48 @@ class _AnimatedListingCardState extends State<_AnimatedListingCard> {
                   const SizedBox(height: 10),
                   Text(widget.listing.description, style: const TextStyle(fontSize: 13, color: Colors.black87), maxLines: 2, overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 15),
-                  // PROCEED BUTTON: Fixed Navigation Route
+                  // BUTTONS SECTION
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      // EDIT BUTTON
+                      AnimatedButton(
+                        onPressed: () {
+                          Navigator.pushNamed(context, '/add_services', arguments: widget.listing);
+                        },
+                        text: "Edit",
+                        color: Colors.orange.shade700,
+                        width: 100,
+                        height: 40,
+                        fontSize: 13,
+                      ),
+                      const SizedBox(width: 10),
+                      // DELETE BUTTON
+                      AnimatedButton(
+                        onPressed: () {
+                          _showDeleteDialog(context);
+                        },
+                        text: "Delete",
+                        color: Colors.red,
+                        width: 100,
+                        height: 40,
+                        fontSize: 13,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 15),
+                  // PROCEED BUTTON (Activation/Ads)
                   Align(
                     alignment: Alignment.center,
-                    child: ElevatedButton.icon(
+                    child: AnimatedButton(
                       onPressed: () {
-                        // FIX: Ab ye activation ads screen par le jayega
                         Navigator.pushNamed(context, '/activation_ads');
                       },
-                      icon: const Icon(Icons.payment, size: 18),
-                      label: const Text("Proceed to Payment", style: TextStyle(fontWeight: FontWeight.bold)),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: widget.tealColor,
-                        foregroundColor: Colors.white,
-                        minimumSize: const Size(200, 45),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
+                      text: "Proceed to Payment",
+                      color: widget.tealColor,
+                      width: 210,
+                      height: 40,
+                      fontSize: 13,
                     ),
                   ),
                 ],
@@ -241,6 +214,39 @@ class _AnimatedListingCardState extends State<_AnimatedListingCard> {
     );
   }
 
+  Widget _buildListingImage(ServiceModel listing) {
+    if (listing.imageBase64 != null && listing.imageBase64!.isNotEmpty) {
+      try {
+        return Image.memory(
+          base64Decode(listing.imageBase64!),
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) {
+            debugPrint("Error displaying base64 image: $error");
+            return Container(color: Colors.grey[200], child: const Icon(Icons.broken_image));
+          },
+        );
+      } catch (e) {
+        debugPrint("Base64 decoding error: $e");
+      }
+    }
+    
+    if (listing.imageUrl != null && listing.imageUrl!.isNotEmpty) {
+      return Image.network(
+        listing.imageUrl!,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => Container(
+          color: Colors.grey[200],
+          child: const Icon(Icons.broken_image),
+        ),
+      );
+    }
+
+    return Container(
+      color: Colors.grey[200],
+      child: const Center(child: Icon(Icons.image, size: 40, color: Colors.grey)),
+    );
+  }
+
   Widget _buildIconText(IconData icon, String text) {
     return Row(
       children: [
@@ -248,6 +254,26 @@ class _AnimatedListingCardState extends State<_AnimatedListingCard> {
         const SizedBox(width: 4),
         Text(text, style: const TextStyle(fontSize: 13, color: Colors.grey)),
       ],
+    );
+  }
+
+  void _showDeleteDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("Delete Service?"),
+        content: const Text("Are you sure you want to delete this listing?"),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text("No")),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(context);
+              await FirestoreService().deleteService(widget.listing.id);
+            },
+            child: const Text("Yes, Delete", style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -1,28 +1,11 @@
 import 'package:flutter/material.dart';
+import 'dart:convert';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart'; 
+import 'package:elite_services_hub/services/firestore_service.dart';
+import 'package:elite_services_hub/models/feedback.dart';
 import 'custom_nav_bar.dart';
-
-// --- Feedback Data Model ---
-enum FeedbackStatus { underReview, cancel, pending }
-
-class FeedbackDetail {
-  final String customerName;
-  final String serviceName;
-  final String complainDate;
-  final double rating;
-  final String imageUrl;
-  final String comment;
-  final FeedbackStatus status;
-
-  const FeedbackDetail({
-    required this.customerName,
-    required this.serviceName,
-    required this.complainDate,
-    required this.rating,
-    required this.imageUrl,
-    required this.comment,
-    required this.status,
-  });
-}
+import 'package:intl/intl.dart';
 
 class FeedbackScreen extends StatefulWidget {
   const FeedbackScreen({Key? key}) : super(key: key);
@@ -33,6 +16,8 @@ class FeedbackScreen extends StatefulWidget {
 
 class _FeedbackScreenState extends State<FeedbackScreen> {
   int _selectedIndex = 3;
+  final FirestoreService _firestoreService = FirestoreService();
+  final String currentUserId = FirebaseAuth.instance.currentUser?.uid ?? '';
 
   void _onItemTapped(int index) {
     setState(() {
@@ -43,59 +28,15 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   final Color underReviewColor = const Color(0xFF64B5F6);
   final Color cancelColor = const Color(0xFFE53935);
   final Color pendingColor = const Color(0xFF1E88E5);
-  final Color tealGreenShadow = const Color(0xFF008080);
+  final Color tealGreenShadow = const Color(0xFF00675B);
 
-  final List<FeedbackDetail> feedbacks = const [
-    FeedbackDetail(
-      customerName: "Ahmad ALI",
-      serviceName: "Spacious Family house",
-      complainDate: "Date 20 June 2025",
-      rating: 4.5,
-      imageUrl:
-          "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?q=80&w=500",
-      comment: "That provider not response well. They are Rude",
-      status: FeedbackStatus.underReview,
-    ),
-    FeedbackDetail(
-      customerName: "Ahmad ALI",
-      serviceName: "Spacious Family house",
-      complainDate: "Date 20 June 2025",
-      rating: 4.5,
-      imageUrl:
-          "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?q=80&w=500",
-      comment: "That provider not response well. They are Rude",
-      status: FeedbackStatus.cancel,
-    ),
-    FeedbackDetail(
-      customerName: "Ahmad ALI",
-      serviceName: "Spacious Family house",
-      complainDate: "Date 20 June 2025",
-      rating: 4.5,
-      imageUrl:
-          "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?q=80&w=500",
-      comment: "That provider not response well. They are Rude",
-      status: FeedbackStatus.pending,
-    ),
-  ];
+  Widget _buildStatusBadge(String text) {
+    Color color = pendingColor;
+    if (text.toLowerCase().contains('review')) color = underReviewColor;
+    if (text.toLowerCase().contains('cancel')) color = cancelColor;
 
-  Color _getFeedbackStatusColor(FeedbackStatus status) {
-    switch (status) {
-      case FeedbackStatus.underReview:
-        return underReviewColor;
-      case FeedbackStatus.cancel:
-        return cancelColor;
-      case FeedbackStatus.pending:
-        return pendingColor;
-    }
-  }
-
-  // --- Chota Badge Widget ---
-  Widget _buildStatusBadge(String text, Color color) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 8,
-        vertical: 3,
-      ), // Choti padding
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: color,
         borderRadius: BorderRadius.circular(6),
@@ -105,7 +46,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
         style: const TextStyle(
           color: Colors.white,
           fontWeight: FontWeight.bold,
-          fontSize: 11, // Chota font
+          fontSize: 11,
         ),
       ),
     );
@@ -144,7 +85,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       ),
       child: TextField(
         decoration: InputDecoration(
-          hintText: "Search Booking",
+          hintText: "Search Feedback",
           prefixIcon: const Icon(Icons.menu, color: Colors.grey),
           suffixIcon: const Icon(Icons.search, color: Colors.grey),
           border: OutlineInputBorder(
@@ -153,10 +94,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
           ),
           filled: true,
           fillColor: Colors.grey.shade50,
-          contentPadding: const EdgeInsets.symmetric(
-            vertical: 15,
-            horizontal: 10,
-          ),
+          contentPadding: const EdgeInsets.symmetric(vertical: 15, horizontal: 10),
         ),
       ),
     );
@@ -187,22 +125,36 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
             children: [
               _buildSearchBar(),
               Expanded(
-                child: ListView.builder(
-                  itemCount: feedbacks.length,
-                  itemBuilder: (context, index) {
-                    return _FeedbackHoverCard(
-                      detail: feedbacks[index],
-                      statusColor: _getFeedbackStatusColor(
-                        feedbacks[index].status,
-                      ),
-                      tealShadow: tealGreenShadow,
-                      ratingStars: _buildRatingStars(feedbacks[index].rating),
-                      statusBadge: _buildStatusBadge(
-                        feedbacks[index].status.toString().split('.').last,
-                        _getFeedbackStatusColor(feedbacks[index].status),
-                      ),
+                child: StreamBuilder<List<FeedbackModel>>(
+                  stream: _firestoreService.getFeedbacks(providerId: currentUserId),
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+
+                    if (snapshot.hasError) {
+                      debugPrint("Feedback Stream Error: ${snapshot.error}");
+                      return Center(child: Text("Error: ${snapshot.error}"));
+                    }
+
+                    final feedbacks = snapshot.data ?? [];
+
+                    if (feedbacks.isEmpty) {
+                      return const Center(child: Text("No feedback received yet."));
+                    }
+
+                    return ListView.builder(
+                      itemCount: feedbacks.length,
+                      itemBuilder: (context, index) {
+                        return _FeedbackHoverCard(
+                          feedback: feedbacks[index],
+                          tealShadow: tealGreenShadow,
+                          ratingStars: _buildRatingStars(feedbacks[index].rating),
+                          statusBadge: _buildStatusBadge('Pending'), // Default status as feedback logic is basic now
+                        );
+                      },
                     );
-                  },
+                  }
                 ),
               ),
             ],
@@ -218,15 +170,13 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
 }
 
 class _FeedbackHoverCard extends StatefulWidget {
-  final FeedbackDetail detail;
-  final Color statusColor;
+  final FeedbackModel feedback;
   final Color tealShadow;
   final Widget ratingStars;
   final Widget statusBadge;
 
   const _FeedbackHoverCard({
-    required this.detail,
-    required this.statusColor,
+    required this.feedback,
     required this.tealShadow,
     required this.ratingStars,
     required this.statusBadge,
@@ -236,10 +186,34 @@ class _FeedbackHoverCard extends StatefulWidget {
   State<_FeedbackHoverCard> createState() => _FeedbackHoverCardState();
 }
 
-class _HoverWrapperState {} // Not needed, logic in card
-
 class _FeedbackHoverCardState extends State<_FeedbackHoverCard> {
   bool _isHovered = false;
+  String _customerName = 'Loading...';
+  String _serviceTitle = 'Loading...';
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchDetails();
+  }
+
+  void _fetchDetails() async {
+    final FirestoreService firestoreService = FirestoreService();
+    
+    // Fetch Customer Name
+    final bookingDoc = await FirebaseFirestore.instance.collection('bookings').doc(widget.feedback.bookingId).get();
+    final userData = await firestoreService.getUserData(bookingDoc.data()?['userId'] ?? '');
+    
+    // Fetch Service Title
+    // bookingDoc already fetched above
+    
+    if (mounted) {
+      setState(() {
+        _customerName = userData?['name'] ?? 'Customer';
+        _serviceTitle = bookingDoc.data()?['title'] ?? 'Service';
+      });
+    }
+  }
 
   Widget _buildDetailRow(String label, Widget valueWidget) {
     return Padding(
@@ -248,7 +222,7 @@ class _FeedbackHoverCardState extends State<_FeedbackHoverCard> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 110, // Adjusted for smaller UI
+            width: 110,
             child: Text(
               label,
               style: const TextStyle(
@@ -267,6 +241,10 @@ class _FeedbackHoverCardState extends State<_FeedbackHoverCard> {
 
   @override
   Widget build(BuildContext context) {
+    final dateStr = widget.feedback.createdAt != null 
+        ? DateFormat('dd MMMM yyyy').format(widget.feedback.createdAt!)
+        : 'Unknown Date';
+
     return MouseRegion(
       onEnter: (_) => setState(() => _isHovered = true),
       onExit: (_) => setState(() => _isHovered = false),
@@ -301,65 +279,49 @@ class _FeedbackHoverCardState extends State<_FeedbackHoverCard> {
               const Divider(height: 15, thickness: 0.8),
               _buildDetailRow(
                 "Customer Name",
-                Text(
-                  widget.detail.customerName,
-                  style: const TextStyle(fontSize: 13),
-                ),
+                Text(_customerName, style: const TextStyle(fontSize: 13)),
               ),
               _buildDetailRow(
                 "Services",
-                Text(
-                  widget.detail.serviceName,
-                  style: const TextStyle(fontSize: 13),
-                ),
+                Text(_serviceTitle, style: const TextStyle(fontSize: 13)),
               ),
               _buildDetailRow(
-                "Complain Date",
-                Text(
-                  widget.detail.complainDate,
-                  style: const TextStyle(fontSize: 13),
-                ),
+                "Date",
+                Text(dateStr, style: const TextStyle(fontSize: 13)),
               ),
               _buildDetailRow("Rating", widget.ratingStars),
-              _buildDetailRow(
-                "Picture",
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(6.0),
-                  child: Image.network(
-                    widget.detail.imageUrl,
-                    height: 45, // Choti image height
-                    width: 65, // Choti image width
-                    fit: BoxFit.cover,
-                    // SLOW RELOAD ANIMATION
-                    frameBuilder:
-                        (context, child, frame, wasSynchronouslyLoaded) {
-                          if (wasSynchronouslyLoaded) return child;
-                          return AnimatedOpacity(
-                            opacity: frame == null ? 0 : 1,
-                            duration: const Duration(
-                              seconds: 1,
-                            ), // 1 sec slow fade
-                            curve: Curves.easeOut,
-                            child: child,
-                          );
-                        },
-                    errorBuilder: (context, error, stackTrace) => Container(
-                      height: 45,
-                      width: 65,
-                      color: Colors.grey.shade200,
-                      child: const Icon(
-                        Icons.broken_image,
-                        size: 20,
-                        color: Colors.grey,
-                      ),
-                    ),
+              
+              if (widget.feedback.imageBase64 != null || widget.feedback.imageUrl != null)
+                _buildDetailRow(
+                  "Picture",
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(6.0),
+                    child: widget.feedback.imageBase64 != null 
+                      ? Image.memory(
+                          base64Decode(widget.feedback.imageBase64!),
+                          height: 45,
+                          width: 65,
+                          fit: BoxFit.cover,
+                        )
+                      : Image.network(
+                          widget.feedback.imageUrl!,
+                          height: 45,
+                          width: 65,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) => Container(
+                            height: 45,
+                            width: 65,
+                            color: Colors.grey.shade200,
+                            child: const Icon(Icons.broken_image, size: 20, color: Colors.grey),
+                          ),
+                        ),
                   ),
                 ),
-              ),
+
               _buildDetailRow(
                 "Comment",
                 Text(
-                  widget.detail.comment,
+                  widget.feedback.comment,
                   style: const TextStyle(fontSize: 13),
                 ),
               ),

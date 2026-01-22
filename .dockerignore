@@ -1,0 +1,23 @@
+# .dockerignore
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+ios/
+android/
+linux/
+macos/
+windows/
+test/
+*.iml
+.vscode/
+.idea/
+.git/
+.gitignore
+Dockerfile
+docker-compose.yml
+nginx.conf
+README.md

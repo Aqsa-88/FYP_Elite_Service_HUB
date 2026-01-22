@@ -1,84 +1,40 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../services/firestore_service.dart';
+import 'package:intl/intl.dart';
 
-// --- Booking Data Model ---
-enum BookingStatus {
-  cancelled,
-  confirmed,
-  pending,
-}
-
-class BookingDetail {
-  final String customerName;
-  final String serviceName;
-  final String price;
-  final BookingStatus bookingStatus;
-  final String paymentStatus;
-  final String date;
-
-  const BookingDetail({
-    required this.customerName,
-    required this.serviceName,
-    required this.price,
-    required this.bookingStatus,
-    required this.paymentStatus,
-    required this.date,
-  });
-}
-
-class BookingDetailsScreen extends StatelessWidget {
+class BookingDetailsScreen extends StatefulWidget {
   const BookingDetailsScreen({Key? key}) : super(key: key);
 
+  @override
+  State<BookingDetailsScreen> createState() => _BookingDetailsScreenState();
+}
+
+class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
+  final FirestoreService _firestoreService = FirestoreService();
+
   // --- Theme Colors ---
-  final Color primaryColor = const Color(0xFF008080); // Teal
+  final Color primaryColor = const Color(0xFF00675B); // Teal
   final Color cancelledColor = const Color(0xFFE53935); // Red
   final Color confirmedColor = const Color(0xFF43A047); // Green
   final Color pendingColor = const Color(0xFFFB8C00); // Orange
-
-  // --- Dummy Data ---
-  final List<BookingDetail> bookings = const [
-    BookingDetail(
-      customerName: "Ahmad ALI",
-      serviceName: "Spacious Family house",
-      price: "PKR 75000/month",
-      bookingStatus: BookingStatus.cancelled,
-      paymentStatus: "Paid",
-      date: "Date 22 June 2025",
-    ),
-    BookingDetail(
-      customerName: "Ahmad ALI",
-      serviceName: "Spacious Family house",
-      price: "PKR 75000/month",
-      bookingStatus: BookingStatus.confirmed,
-      paymentStatus: "Paid",
-      date: "Date 22 June 2025",
-    ),
-    BookingDetail(
-      customerName: "Ahmad ALI",
-      serviceName: "Spacious Family house",
-      price: "PKR 75000/month",
-      bookingStatus: BookingStatus.pending,
-      paymentStatus: "Pending",
-      date: "Date 22 June 2025",
-    ),
-    BookingDetail(
-      customerName: "Ahmad ALI",
-      serviceName: "Spacious Family house",
-      price: "PKR 75000/month",
-      bookingStatus: BookingStatus.pending,
-      paymentStatus: "Pending",
-      date: "Date 20 June 2025",
-    ),
-  ];
+  final Color activeColor = const Color(0xFF2196F3); // Blue for Active/In Progress
 
   // --- Helper to get color based on Booking Status ---
-  Color _getBookingStatusColor(BookingStatus status) {
-    switch (status) {
-      case BookingStatus.cancelled:
+  Color _getBookingStatusColor(String status) {
+    switch (status.toLowerCase()) {
+      case 'cancelled':
         return cancelledColor;
-      case BookingStatus.confirmed:
+      case 'confirmed':
+      case 'completed':
         return confirmedColor;
-      case BookingStatus.pending:
+      case 'pending':
         return pendingColor;
+      case 'active':
+      case 'in_progress':
+        return activeColor;
+      default:
+        return Colors.grey;
     }
   }
 
@@ -91,7 +47,7 @@ class BookingDetailsScreen extends StatelessWidget {
         borderRadius: BorderRadius.circular(5),
       ),
       child: Text(
-        text,
+        text.toUpperCase(),
         style: const TextStyle(
           color: Colors.white,
           fontWeight: FontWeight.bold,
@@ -102,37 +58,13 @@ class BookingDetailsScreen extends StatelessWidget {
   }
 
   // --- Widget for a single booking card ---
-  Widget _buildBookingCard(BookingDetail detail) {
-    final statusColor = _getBookingStatusColor(detail.bookingStatus);
-
-    // Helper function for consistent detail rows
-    Widget _buildDetailRow(String label, Widget valueWidget, {Color? labelColor}) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 8.0),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 120, // Aligning labels
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontWeight: FontWeight.w500,
-                  fontSize: 15,
-                  color: labelColor ?? Colors.black87,
-                ),
-              ),
-            ),
-            const Text(
-              ": ",
-              style: TextStyle(fontWeight: FontWeight.w500),
-            ),
-            Expanded(
-              child: valueWidget,
-            ),
-          ],
-        ),
-      );
-    }
+  Widget _buildBookingCard(Map<String, dynamic> booking) {
+    final status = booking['bookingStatus'] ?? 'Pending';
+    final statusColor = _getBookingStatusColor(status);
+    final Timestamp? timestamp = booking['timestamp'];
+    final String dateStr = timestamp != null 
+        ? DateFormat('dd MMM yyyy, hh:mm a').format(timestamp.toDate()) 
+        : 'N/A';
 
     return Card(
       margin: const EdgeInsets.only(bottom: 15),
@@ -143,28 +75,46 @@ class BookingDetailsScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              "Booking Summary",
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: Colors.black87,
-              ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  "Booking Summary",
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black87,
+                  ),
+                ),
+                // Delete Button (Optional - logic to reject/delete)
+                // IconButton(icon: Icon(Icons.delete, color: Colors.red), onPressed: () {})
+              ],
             ),
             const Divider(height: 20, thickness: 1),
 
-            _buildDetailRow(
-              "Customer Name",
-              Text(detail.customerName, style: const TextStyle(fontSize: 15)),
+            // Customer Name Fetcher
+            FutureBuilder<DocumentSnapshot>(
+              future: FirebaseFirestore.instance.collection('users').doc(booking['userId']).get(),
+              builder: (context, snapshot) {
+                String customerName = "Loading...";
+                if (snapshot.hasData && snapshot.data!.exists) {
+                  customerName = snapshot.data!['name'] ?? "Unknown Customer";
+                }
+                return _buildDetailRow(
+                  "Customer Name",
+                  Text(customerName, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                );
+              },
             ),
+
             _buildDetailRow(
-              "Services",
-              Text(detail.serviceName, style: const TextStyle(fontSize: 15)),
+              "Service",
+              Text(booking['title'] ?? 'N/A', style: const TextStyle(fontSize: 15)),
             ),
             _buildDetailRow(
               "Price",
               Text(
-                detail.price,
+                booking['price'] ?? 'N/A',
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.bold,
@@ -174,21 +124,20 @@ class BookingDetailsScreen extends StatelessWidget {
             ),
             _buildDetailRow(
               "Booking Status",
-              _buildStatusBadge(
-                detail.bookingStatus.toString().split('.').last.toUpperCase(),
-                statusColor,
-              ),
+              _buildStatusBadge(status, statusColor),
             ),
+             // Assuming Payment is handled/confirmed if booking exists or is 'Confirmed'
+             // For now showing static 'Paid' if Confirmed, else 'Pending' or booking logic
             _buildDetailRow(
               "Payment Status",
               _buildStatusBadge(
-                detail.paymentStatus,
-                detail.paymentStatus == "Paid" ? confirmedColor : pendingColor,
+                status.toLowerCase() == 'confirmed' || status.toLowerCase() == 'active' ? "Paid" : "Pending",
+                 status.toLowerCase() == 'confirmed' || status.toLowerCase() == 'active' ? confirmedColor : pendingColor,
               ),
             ),
             _buildDetailRow(
               "Date",
-              Text(detail.date, style: const TextStyle(fontSize: 15)),
+              Text(dateStr, style: const TextStyle(fontSize: 15)),
             ),
           ],
         ),
@@ -196,35 +145,32 @@ class BookingDetailsScreen extends StatelessWidget {
     );
   }
 
-  // --- Search Bar Widget ---
-  Widget _buildSearchBar() {
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
-            spreadRadius: 1,
-            blurRadius: 5,
-            offset: const Offset(0, 3),
+  // Helper function for consistent detail rows
+  Widget _buildDetailRow(String label, Widget valueWidget) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8.0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 120, 
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontWeight: FontWeight.w500,
+                fontSize: 15,
+                color: Colors.black54,
+              ),
+            ),
+          ),
+          const Text(
+            ": ",
+            style: TextStyle(fontWeight: FontWeight.w500),
+          ),
+          Expanded(
+            child: valueWidget,
           ),
         ],
-      ),
-      child: TextField(
-        decoration: InputDecoration(
-          hintText: "Search Booking",
-          prefixIcon: const Icon(Icons.search, color: Colors.grey),
-          suffixIcon: const Icon(Icons.menu, color: Colors.grey),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide.none,
-          ),
-          filled: true,
-          fillColor: Colors.grey.shade50,
-          contentPadding: const EdgeInsets.symmetric(vertical: 15, horizontal: 10),
-        ),
       ),
     );
   }
@@ -237,26 +183,44 @@ class BookingDetailsScreen extends StatelessWidget {
         backgroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black), // Back Arrow
+          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text("Booking Details",style: TextStyle(fontWeight: FontWeight.bold, fontSize: 28, color: Colors.black)),
+        title: const Text("Booking Details", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 28, color: Colors.black)),
       ),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16.0),
-          child: Column(
-            children: [
-              _buildSearchBar(),
-              Expanded(
-                child: ListView.builder(
-                  itemCount: bookings.length,
-                  itemBuilder: (context, index) {
-                    return _buildBookingCard(bookings[index]);
-                  },
-                ),
-              ),
-            ],
+          child: StreamBuilder<List<Map<String, dynamic>>>(
+            stream: _firestoreService.getProviderBookings(),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
+
+              if (!snapshot.hasData || snapshot.data!.isEmpty) {
+                return Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.calendar_today_outlined, size: 80, color: Colors.grey[300]),
+                      const SizedBox(height: 16),
+                      Text("No bookings yet", style: TextStyle(fontSize: 18, color: Colors.grey[500])),
+                    ],
+                  ),
+                );
+              }
+
+              final bookings = snapshot.data!;
+
+              return ListView.builder(
+                padding: const EdgeInsets.only(top: 10, bottom: 20),
+                itemCount: bookings.length,
+                itemBuilder: (context, index) {
+                  return _buildBookingCard(bookings[index]);
+                },
+              );
+            },
           ),
         ),
       ),

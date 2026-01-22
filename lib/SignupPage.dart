@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:elite_services_hub/widgets/animated_button.dart';
 
 class SignupPage extends StatefulWidget {
   const SignupPage({super.key});
@@ -183,25 +184,10 @@ class _SignupPageState extends State<SignupPage> {
                     const SizedBox(height: 24.0),
 
                     // Signup Button
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFCAEEEF),
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        minimumSize: const Size.fromHeight(56),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(30),
-                        ),
-                        elevation: 0,
-                      ),
+                    AnimatedButton(
                       onPressed: _onSignupPressed,
-                      child: Text(
-                        'Sign Up',
-                        style: GoogleFonts.poppins(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.black,
-                        ),
-                      ),
+                      text: 'Sign Up',
+                      color: const Color(0xFF00675B),
                     ),
                     const SizedBox(height: 16.0),
 

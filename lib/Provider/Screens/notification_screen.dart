@@ -1,86 +1,33 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:google_fonts/google_fonts.dart';
+import '../../services/firestore_service.dart';
 import 'custom_nav_bar.dart';
 
-// --- Notification Data Model (Remains Same) ---
-enum NotificationType { booking, review, complaint }
-
-class AppNotification {
-  final String title;
-  final String message;
-  final NotificationType type;
-  final IconData icon;
-  final Color color;
-
-  const AppNotification({
-    required this.title,
-    required this.message,
-    required this.type,
-    required this.icon,
-    required this.color,
-  });
-}
-
 class NotificationScreen extends StatefulWidget {
-  const NotificationScreen({Key? key}) : super(key: key);
+  const NotificationScreen({super.key});
 
   @override
   State<NotificationScreen> createState() => _NotificationScreenState();
 }
 
 class _NotificationScreenState extends State<NotificationScreen> {
-  int _selectedIndex = 2;
-
-  void _onItemTapped(int index) {
-    setState(() => _selectedIndex = index);
-  }
-
-  final Color bookingColor = const Color(0xFF00C853);
-  final Color reviewColor = const Color(0xFFFB8C00);
-  final Color complaintColor = const Color(0xFFE53935);
-  final Color tealGreenShadow = const Color(
-    0xFF008080,
-  ); // Professional Teal Green Shadow
-
-  final List<AppNotification> notifications = const [
-    AppNotification(
-      title: "New Booking Today!",
-      message:
-          "You have received a new booking from Zain Malik. \nBooking ID: AAQS/1234\nService: Car Rental - Civic 2020\nEarnings: PKR 4800 (after 20% admin commission)\nCheck details in your dashboard.",
-      type: NotificationType.booking,
-      icon: Icons.check_circle,
-      color: Color(0xFFE0F2F1),
-    ),
-    AppNotification(
-      title: "New Review Received ✨",
-      message:
-          "Message: You've received a 5⭐ review from Zain Malik on your service 'Civic 2020 Rental'. \n\"Great service, car was clean!\"\nView it in your Ratings section.",
-      type: NotificationType.review,
-      icon: Icons.star,
-      color: Color(0xFFFFF3E0),
-    ),
-    AppNotification(
-      title: "New Complained Filed",
-      message:
-          "Complaint received from Zain Malik regarding \"Civic 2020 Rental\".\nReason: Late arrival\nCheck Complaints section to take action.",
-      type: NotificationType.complaint,
-      icon: Icons.warning,
-      color: Color(0xFFFBEFEF),
-    ),
-  ];
+  final int _selectedIndex = 2;
+  final FirestoreService _firestoreService = FirestoreService();
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey.shade50,
+      backgroundColor: Colors.white,
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
         automaticallyImplyLeading: false,
-        title: const Text(
+        title: Text(
           "Notification",
-          style: TextStyle(
+          style: GoogleFonts.poppins(
             fontWeight: FontWeight.bold,
-            fontSize: 28,
+            fontSize: 32,
             color: Colors.black,
           ),
         ),
@@ -91,17 +38,32 @@ class _NotificationScreenState extends State<NotificationScreen> {
           child: Column(
             children: [
               _buildSearchBar(),
+              const SizedBox(height: 10),
               Expanded(
-                child: ListView.builder(
-                  itemCount: notifications.length,
-                  itemBuilder: (context, index) {
-                    // 💥 Wrapped with the Hover Class 💥
-                    return _NotificationHoverCard(
-                      notification: notifications[index],
-                      bookingColor: bookingColor,
-                      reviewColor: reviewColor,
-                      complaintColor: complaintColor,
-                      tealShadow: tealGreenShadow,
+                child: StreamBuilder<QuerySnapshot>(
+                  stream: _firestoreService.getNotifications(),
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(child: CircularProgressIndicator(color: Color(0xFF00675B)));
+                    }
+                    final docs = snapshot.data?.docs ?? [];
+                    
+                    if (docs.isEmpty) {
+                      return Center(
+                        child: Text(
+                          "No messages found.",
+                          style: GoogleFonts.poppins(color: Colors.grey),
+                        ),
+                      );
+                    }
+
+                    return ListView.builder(
+                      itemCount: docs.length,
+                      itemBuilder: (context, index) {
+                        final doc = docs[index];
+                        final data = doc.data() as Map<String, dynamic>;
+                        return _buildNotificationCard(doc.id, data);
+                      },
                     );
                   },
                 ),
@@ -112,7 +74,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
       ),
       bottomNavigationBar: CustomNavBar(
         selectedIndex: _selectedIndex,
-        onItemTapped: _onItemTapped,
+        onItemTapped: (index) {},
       ),
     );
   }
@@ -122,140 +84,84 @@ class _NotificationScreenState extends State<NotificationScreen> {
       margin: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(30),
         boxShadow: [
           BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
-            spreadRadius: 1,
-            blurRadius: 5,
-            offset: const Offset(0, 3),
+            color: Colors.black.withOpacity(0.08),
+            blurRadius: 15,
+            offset: const Offset(0, 5),
           ),
         ],
       ),
       child: TextField(
         decoration: InputDecoration(
           hintText: "Search Booking",
-          prefixIcon: const Icon(Icons.menu, color: Colors.grey),
-          suffixIcon: const Icon(Icons.search, color: Colors.grey),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide.none,
-          ),
-          filled: true,
-          fillColor: Colors.grey.shade50,
-          contentPadding: const EdgeInsets.symmetric(
-            vertical: 15,
-            horizontal: 10,
-          ),
+          hintStyle: GoogleFonts.poppins(color: Colors.grey, fontSize: 14),
+          prefixIcon: const Icon(Icons.menu, color: Colors.black54),
+          suffixIcon: const Icon(Icons.search, color: Colors.black54),
+          border: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(vertical: 15, horizontal: 20),
         ),
       ),
     );
   }
-}
 
-// 💥 NEW: Hoverable Notification Card Class 💥
-class _NotificationHoverCard extends StatefulWidget {
-  final AppNotification notification;
-  final Color bookingColor;
-  final Color reviewColor;
-  final Color complaintColor;
-  final Color tealShadow;
+  Widget _buildNotificationCard(String id, Map<String, dynamic> data) {
+    final bool isRead = data['isRead'] ?? false;
+    final timestamp = (data['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now();
 
-  const _NotificationHoverCard({
-    required this.notification,
-    required this.bookingColor,
-    required this.reviewColor,
-    required this.complaintColor,
-    required this.tealShadow,
-  });
-
-  @override
-  State<_NotificationHoverCard> createState() => _NotificationHoverCardState();
-}
-
-class _NotificationHoverCardState extends State<_NotificationHoverCard> {
-  bool _isHovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    Color iconColor;
-    Color titleColor;
-
-    switch (widget.notification.type) {
-      case NotificationType.booking:
-        iconColor = widget.bookingColor;
-        titleColor = widget.bookingColor;
-        break;
-      case NotificationType.review:
-        iconColor = widget.reviewColor;
-        titleColor = widget.reviewColor;
-        break;
-      case NotificationType.complaint:
-        iconColor = widget.complaintColor;
-        titleColor = widget.complaintColor;
-        break;
-    }
-
-    return MouseRegion(
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
+    return InkWell(
+      onTap: () {
+        if (!isRead) _firestoreService.markNotificationAsRead(id);
+      },
+      child: Container(
         margin: const EdgeInsets.only(bottom: 15),
-        // Hover Lift Effect (Move up by 6 pixels)
-        transform: _isHovered
-            ? (Matrix4.identity()..translate(0, -6, 0))
-            : Matrix4.identity(),
+        padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: widget.notification.color,
-          borderRadius: BorderRadius.circular(15),
-          //border: Border.none, // Explicitly No border
+          color: isRead ? Colors.white : const Color(0xFFCAEEEF).withOpacity(0.3),
+          borderRadius: BorderRadius.circular(25),
+          border: Border.all(color: Colors.grey.withOpacity(0.1)),
           boxShadow: [
             BoxShadow(
-              color: _isHovered
-                  ? widget.tealShadow.withOpacity(
-                      0.4,
-                    ) // Teal Green Shadow on hover
-                  : Colors.black.withOpacity(0.05), // Normal subtle shadow
-              blurRadius: _isHovered ? 12 : 4,
-              offset: _isHovered ? const Offset(0, 6) : const Offset(0, 2),
+              color: Colors.black.withOpacity(0.02),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
             ),
           ],
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(widget.notification.icon, color: iconColor, size: 24),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      widget.notification.title,
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.bold,
-                        color: titleColor,
-                      ),
-                    ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  data['title'] ?? 'Notification',
+                  style: GoogleFonts.poppins(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                    color: Colors.black,
                   ),
-                ],
-              ),
-              const Divider(height: 20, thickness: 0.5),
-              Text(
-                widget.notification.message,
-                style: const TextStyle(
-                  fontSize: 14,
-                  color: Colors.black87,
-                  height: 1.5,
                 ),
+                Text(
+                  "${timestamp.hour}:${timestamp.minute}",
+                  style: GoogleFonts.poppins(fontSize: 12, color: Colors.grey),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              data['body'] ?? '',
+              style: GoogleFonts.poppins(
+                fontSize: 13,
+                color: Colors.black87,
+                height: 1.5,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
+

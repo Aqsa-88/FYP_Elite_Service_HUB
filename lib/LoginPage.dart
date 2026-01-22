@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'services/auth_service.dart'; // Import the new service
+import 'package:elite_services_hub/widgets/animated_button.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -278,8 +279,7 @@ class _LoginPageState extends State<LoginPage> {
                                     },
                                     child: Text('Cancel', style: GoogleFonts.poppins(color: Colors.black)),
                                   ),
-                                  ElevatedButton(
-                                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF00675B)),
+                                  AnimatedButton(
                                     onPressed: () async {
                                       String email = emailController.text.trim();
                                       if (email.isNotEmpty) {
@@ -300,7 +300,10 @@ class _LoginPageState extends State<LoginPage> {
                                         }
                                       }
                                     },
-                                    child: Text('Send', style: GoogleFonts.poppins(color: Colors.white)),
+                                    text: 'Send',
+                                    color: const Color(0xFF00675B),
+                                    height: 45,
+                                    fontSize: 16,
                                   ),
                                 ],
                               );
@@ -325,25 +328,9 @@ class _LoginPageState extends State<LoginPage> {
                   // Login Button
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 8.0),
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFCAEEEF),
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        minimumSize: const Size.fromHeight(56),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(30),
-                        ),
-                        elevation: 0,
-                      ),
-                      onPressed: _login,
-                      child: Text(
-                        'Login',
-                        style: GoogleFonts.poppins(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.black, 
-                        ),
-                      ),
+                    child: AnimatedButton(
+                      onPressed: _isLoading ? null : _login,
+                      text: 'Login',
                     ),
                   ),
 

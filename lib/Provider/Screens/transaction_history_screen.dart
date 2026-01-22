@@ -1,23 +1,8 @@
 import 'package:flutter/material.dart';
-
-// --- Transaction Data Model ---
-enum TransactionStatus { completed, pending, failed }
-
-class Transaction {
-  final String serviceName;
-  final String amount;
-  final String date;
-  final TransactionStatus status;
-  final String customerName;
-
-  const Transaction({
-    required this.serviceName,
-    required this.amount,
-    required this.date,
-    required this.status,
-    required this.customerName,
-  });
-}
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:intl/intl.dart';
+import 'package:elite_services_hub/services/firestore_service.dart';
+import 'package:elite_services_hub/models/transaction_model.dart';
 
 class TransactionHistoryScreen extends StatefulWidget {
   const TransactionHistoryScreen({super.key});
@@ -28,42 +13,14 @@ class TransactionHistoryScreen extends StatefulWidget {
 }
 
 class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
-  final Color primaryColor = const Color(0xFF008080);
+  final Color primaryColor = const Color(0xFF00675B);
   final Color secondaryColor = const Color(0xFFFB8C00);
-
-  final List<Transaction> transactions = const [
-    Transaction(
-      serviceName: "Spacious Family house",
-      amount: "PKR 75000",
-      date: "12-06-2025",
-      status: TransactionStatus.completed,
-      customerName: "Nayab Ahmad",
-    ),
-    Transaction(
-      serviceName: "Luxury Car Rental",
-      amount: "PKR 79000",
-      date: "12-06-2025",
-      status: TransactionStatus.pending,
-      customerName: "Nayab Ahmad",
-    ),
-    Transaction(
-      serviceName: "Event Photographer",
-      amount: "PKR 15000",
-      date: "12-06-2025",
-      status: TransactionStatus.completed,
-      customerName: "Nayab Ahmad",
-    ),
-    Transaction(
-      serviceName: "Interior Designing Project",
-      amount: "PKR 120000",
-      date: "11-06-2025",
-      status: TransactionStatus.failed,
-      customerName: "Ali Hassan",
-    ),
-  ];
 
   @override
   Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return const Scaffold(body: Center(child: Text("Please Login")));
+
     return Scaffold(
       backgroundColor: Colors.white,
          appBar: AppBar(
@@ -83,14 +40,27 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
             children: [
               _buildSearchBar(),
               Expanded(
-                child: ListView.builder(
-                  padding: const EdgeInsets.only(top: 8),
-                  itemCount: transactions.length,
-                  itemBuilder: (context, index) {
-                    // Yahan humne animated card widget use kiya hai
-                    return TransactionCardItem(
-                      transaction: transactions[index],
-                      secondaryColor: secondaryColor,
+                child: StreamBuilder<List<TransactionModel>>(
+                  stream: FirestoreService().getTransactions(),
+                  builder: (context, snapshot) {
+                     if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const Center(child: CircularProgressIndicator());
+                     }
+                     if (!snapshot.hasData || snapshot.data!.isEmpty) {
+                        return const Center(child: Text("No transactions found."));
+                     }
+
+                     final transactions = snapshot.data!;
+
+                    return ListView.builder(
+                      padding: const EdgeInsets.only(top: 8),
+                      itemCount: transactions.length,
+                      itemBuilder: (context, index) {
+                        return TransactionCardItem(
+                          transaction: transactions[index],
+                          secondaryColor: secondaryColor,
+                        );
+                      },
                     );
                   },
                 ),
@@ -142,7 +112,7 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
 // NEW: Animated Card Item with Hover Logic
 // ---------------------------------------------------------
 class TransactionCardItem extends StatefulWidget {
-  final Transaction transaction;
+  final TransactionModel transaction;
   final Color secondaryColor;
 
   const TransactionCardItem({
@@ -158,23 +128,20 @@ class TransactionCardItem extends StatefulWidget {
 class _TransactionCardItemState extends State<TransactionCardItem> {
   bool _isHovered = false;
 
-  Color _getStatusColor(TransactionStatus status) {
-    switch (status) {
-      case TransactionStatus.completed: return Colors.green;
-      case TransactionStatus.pending: return widget.secondaryColor;
-      case TransactionStatus.failed: return Colors.red;
+  Color _getStatusColor(String status) {
+    switch (status.toLowerCase()) {
+      case 'completed': return Colors.green;
+      case 'pending': return widget.secondaryColor;
+      case 'failed': return Colors.red;
+      default: return Colors.blue; 
     }
-  }
-
-  String _getStatusText(TransactionStatus status) {
-    return status.toString().split('.').last.substring(0, 1).toUpperCase() +
-        status.toString().split('.').last.substring(1);
   }
 
   @override
   Widget build(BuildContext context) {
     final statusColor = _getStatusColor(widget.transaction.status);
-    final statusText = _getStatusText(widget.transaction.status);
+    final statusText = widget.transaction.status;
+    final dateStr = DateFormat('dd-MM-yyyy').format(widget.transaction.timestamp);
 
     const labelStyle = TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: Colors.black87);
     const valueStyle = TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black);
@@ -189,7 +156,7 @@ class _TransactionCardItemState extends State<TransactionCardItem> {
         padding: const EdgeInsets.all(15),
         // SCALE AND LIFT EFFECT
         transform: _isHovered
-            ? (Matrix4.identity()..scale(1.03)..translate(0, -2))
+            ? (Matrix4.translationValues(0, -2, 0)..scale(1.03))
             : Matrix4.identity(),
         decoration: BoxDecoration(
           color: Colors.white,
@@ -209,19 +176,20 @@ class _TransactionCardItemState extends State<TransactionCardItem> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              widget.transaction.serviceName,
+              widget.transaction.title,
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black),
             ),
             const SizedBox(height: 10),
             _buildRow("Amount :", widget.transaction.amount, labelStyle, valueStyle),
-            _buildRow("Date :", widget.transaction.date, labelStyle, valueStyle),
+            _buildRow("Date :", dateStr, labelStyle, valueStyle),
             _buildRow(
                 "Status :",
                 statusText,
                 labelStyle.copyWith(color: Colors.green.shade700),
                 valueStyle.copyWith(color: statusColor)
             ),
-            _buildRow("Customer Name :", widget.transaction.customerName, labelStyle, valueStyle),
+            // Placeholder for Customer Name as it isn't in TransactionModel yet
+            _buildRow("Booking Ref :", widget.transaction.bookingId?.substring(0, 5) ?? 'N/A', labelStyle, valueStyle),
           ],
         ),
       ),

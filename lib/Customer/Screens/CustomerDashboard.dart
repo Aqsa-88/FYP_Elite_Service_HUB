@@ -1,13 +1,13 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:cloud_firestore/cloud_firestore.dart'; // Added for Timestamp
+import '../../models/service_model.dart';
+import '../../models/transaction_model.dart'; // Added for TransactionModel
+import '../../services/firestore_service.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
-import 'custom_nav_bar.dart';
-// import 'NavigationBar.dart';
-import 'ServicesListingScreen.dart'; // Make sure this path is correct
-
-// Assuming BottomNavBar is defined in a separate file, e.g., 'bottom_nav_bar.dart'
-// If it's in the same file as HomePage, you can remove this import.
-// For a multi-file project, ensure correct import:
-// import 'package:your_app_name/bottom_nav_bar.dart'; // Adjust path if needed
+import 'user_custom_nav_bar.dart';
+import 'ServicesListingScreen.dart';
 
 class CustomerDashboard extends StatefulWidget {
   const CustomerDashboard({super.key}); // Added Key and super call
@@ -20,10 +20,8 @@ class CustomerDashboard extends StatefulWidget {
 class _CustomerDashboard extends State<CustomerDashboard> {
   int _selectedIndex = 0;
 
-  void _onItemTapped(int index) {
-    setState(() {
-      _selectedIndex = index;
-    });
+ void _onItemTapped(int index) {
+    setState(() => _selectedIndex = index);
   }
   final PageController _controller = PageController();
   final List<String> banners = [
@@ -42,12 +40,19 @@ class _CustomerDashboard extends State<CustomerDashboard> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white, // Set Scaffold background to white
+      backgroundColor: Colors.white,
       appBar: AppBar(
-          automaticallyImplyLeading: false,
+        automaticallyImplyLeading: false,
         backgroundColor: Colors.white,
         elevation: 0,
-        title: const Text("WellCome", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 28, color: Colors.black)),
+        title: const Text(
+          "WellCome",
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 28,
+            color: Colors.black,
+          ),
+        ),
       ),
       body: SingleChildScrollView(
         child: Column(
@@ -344,6 +349,115 @@ class _CustomerDashboard extends State<CustomerDashboard> {
             ),
             const SizedBox(height: 30),
 
+            // 5.5 Featured Services Section (Live from Firestore)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Featured Services',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                  ),
+                  GestureDetector(
+                    onTap: () => Navigator.pushNamed(context, '/ListingScreen'),
+                    child: const Text(
+                      'See All',
+                      style: TextStyle(color: Color(0xFF00675B), fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 15),
+            SizedBox(
+              height: 200,
+              child: StreamBuilder<List<ServiceModel>>(
+                stream: FirestoreService().getAllServices(),
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  final services = snapshot.data ?? [];
+                  if (services.isEmpty) {
+                    return const Center(child: Text("No services available."));
+                  }
+                  return ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    itemCount: services.length,
+                    itemBuilder: (context, index) {
+                      final service = services[index];
+                      return GestureDetector(
+                        onTap: () {
+                          Navigator.pushNamed(
+                            context,
+                            '/DetailScreen',
+                            arguments: service,
+                          );
+                        },
+                        child: Container(
+                          width: 160,
+                          margin: const EdgeInsets.only(right: 15),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(15),
+                            color: Colors.white,
+                            border: Border.all(color: Colors.grey.shade300, width: 1.5), // Light gray border
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.grey.withOpacity(0.1),
+                                blurRadius: 8,
+                                spreadRadius: 1,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.all(8.0), // Padding around image
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(12), // Rounded corners for image
+                                  child: _buildServiceImage(service, double.infinity, 90),
+                                ),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 4),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      service.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      "PKR ${service.price}",
+                                      style: const TextStyle(
+                                        color: Color(0xFF00675B),
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 30),
+
             // 6. Active Booking Section
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16.0),
@@ -356,13 +470,13 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  TextButton(
-                    onPressed: () {
+                  GestureDetector(
+                    onTap: () {
                       Navigator.pushNamed(context, '/ActiveBooking');
                     },
                     child: const Text(
                       'See All',
-                      style: TextStyle(color: Colors.blueAccent),
+                      style: TextStyle(color: Color(0xFF00675B), fontWeight: FontWeight.bold),
                     ),
                   ),
                 ],
@@ -371,10 +485,37 @@ class _CustomerDashboard extends State<CustomerDashboard> {
             const SizedBox(height: 15),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16.0),
-              child: ActiveBookingCard(
-                imageUrl: 'assets/images/booking4.png',
-                title: 'Event Photographer',
-                price: 'PKR 15000/Event',
+              child: StreamBuilder<List<Map<String, dynamic>>>(
+                stream: FirestoreService().getBookings(),
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  final bookings = snapshot.data ?? [];
+                  if (bookings.isEmpty) {
+                    return const Center(child: Text("No active bookings."));
+                  }
+
+                  // Show only the FIRST (latest) booking
+                  final booking = bookings.first;
+                  final serviceImage = booking['serviceImage'] as String?;
+                  final title = booking['title'] ?? 'Service';
+                  final price = booking['price'] ?? '0';
+                  final status = booking['bookingStatus'] ?? 'Pending';
+                  final location = booking['location'] ?? 'Not specified';
+                  final createdAt = booking['createdAt'] != null 
+                      ? (booking['createdAt'] as Timestamp).toDate().toString().substring(0, 16)
+                      : 'N/A';
+
+                  return ActiveBookingCard(
+                    imageWidget: _buildBookingImage(serviceImage, 150, 100),
+                    title: title,
+                    price: "PKR $price",
+                    onViewDetails: () {
+                      _showBookingDetailsDialog(context, booking);
+                    },
+                  );
+                },
               ),
             ),
             const SizedBox(height: 10),
@@ -391,13 +532,13 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  TextButton(
-                    onPressed: () {
+                  GestureDetector(
+                    onTap: () {
                       Navigator.pushNamed(context, '/TransationScreen');
                     },
                     child: const Text(
                       'See All',
-                      style: TextStyle(color: Colors.blueAccent),
+                      style: TextStyle(color: Color(0xFF00675B), fontWeight: FontWeight.bold),
                     ),
                   ),
                 ],
@@ -405,77 +546,30 @@ class _CustomerDashboard extends State<CustomerDashboard> {
             ),
             const SizedBox(height: 5),
 
-            // Transaction History Card Example
-            Card(
-              color: Colors.white,
-              // Card itself is white
-              margin: const EdgeInsets.symmetric(
-                vertical: 8.0,
-                horizontal: 16.0,
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(15),
-                side: BorderSide(
-                  color: Colors.black.withOpacity(0.2), // 20% black outline
-                  width: 1.0,
-                ),
-              ),
-              elevation: 4,
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Spacious Family house',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
-                    ),
-                    const SizedBox(height: 2.0),
-                    Row(
-                      children: [
-                        const Text('Amount : '),
-                        const SizedBox(width: 94),
-                        Text(
-                          'PKR 75000',
-                          style: const TextStyle(fontWeight: FontWeight.normal),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 1.0),
-                    Row(
-                      children: [
-                        const Text('Date : '),
-                        const SizedBox(width: 114),
-                        Text(
-                          '12-06-2025',
-                          style: const TextStyle(fontWeight: FontWeight.normal),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 1.0),
-                    Row(
-                      children: [
-                        const Text(
-                          'Status : ',
-                          style: TextStyle(color: Colors.green),
-                        ),
-                        const SizedBox(width: 104),
-                        Text(
-                          'Completed',
-                          style: const TextStyle(
-                            color: Colors.green,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              child: StreamBuilder<List<TransactionModel>>(
+                stream: FirestoreService().getTransactions(),
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  final transactions = snapshot.data ?? [];
+                  if (transactions.isEmpty) {
+                    return const Center(child: Text("No transactions yet."));
+                  }
+
+                  // Show only the FIRST (latest) transaction
+                  final transaction = transactions.first;
+                  return TransactionHistoryCard(
+                    eventName: transaction.title,
+                    amount: "PKR ${transaction.amount}",
+                    status: transaction.status,
+                  );
+                },
               ),
             ),
+            const SizedBox(height: 20),
             const SizedBox(height: 10),
           ],
         ),
@@ -489,6 +583,154 @@ class _CustomerDashboard extends State<CustomerDashboard> {
       // Having another BottomNavBar here will cause issues.
       // bottomNavigationBar: BottomNaviBar(),
       // <--- REMOVE THIS LINE
+    );
+  }
+
+  Widget _buildServiceImage(ServiceModel service, double width, double height) {
+    if (service.imageBase64 != null && service.imageBase64!.isNotEmpty) {
+      try {
+        return Image.memory(
+          base64Decode(service.imageBase64!),
+          width: width,
+          height: height,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => _buildPlaceholder(width, height),
+        );
+      } catch (e) {
+        debugPrint("Image Decode Error: $e");
+      }
+    }
+    
+    if (service.imageUrl != null && service.imageUrl!.isNotEmpty) {
+      return service.imageUrl!.startsWith('http')
+          ? Image.network(
+              service.imageUrl!,
+              width: width,
+              height: height,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) => _buildPlaceholder(width, height),
+            )
+          : Image.asset(
+              service.imageUrl!,
+              width: width,
+              height: height,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) => _buildPlaceholder(width, height),
+            );
+    }
+
+    return _buildPlaceholder(width, height);
+  }
+
+  Widget _buildPlaceholder(double width, double height) {
+    return Container(
+      width: width,
+      height: height,
+      color: Colors.grey.shade200,
+      child: const Icon(Icons.image_not_supported, color: Colors.grey),
+    );
+  }
+
+  Widget _buildBookingImage(String? imageUrl, double width, double height) {
+    if (imageUrl == null || imageUrl.isEmpty) {
+      return Image.asset('assets/images/booking4.png', width: width, height: height, fit: BoxFit.cover);
+    }
+    
+    // Check if it's Base64
+    if (imageUrl.length > 100 && !imageUrl.startsWith('http')) {
+      try {
+        return Image.memory(
+          base64Decode(imageUrl),
+          width: width,
+          height: height,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => _buildPlaceholder(width, height),
+        );
+      } catch (e) {
+        debugPrint("Booking Image Decode Error: $e");
+      }
+    }
+
+    if (imageUrl.startsWith('http')) {
+      return Image.network(imageUrl, width: width, height: height, fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => _buildPlaceholder(width, height));
+    }
+
+    return Image.asset(imageUrl, width: width, height: height, fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => _buildPlaceholder(width, height));
+  }
+
+  void _showBookingDetailsDialog(BuildContext context, Map<String, dynamic> booking) {
+    final title = booking['title'] ?? 'Service';
+    final price = booking['price'] ?? '0';
+    final status = booking['bookingStatus'] ?? 'Pending';
+    final location = booking['location'] ?? 'Not specified';
+    final description = booking['description'] ?? 'No additional description.';
+    final createdAt = booking['createdAt'] != null 
+        ? (booking['createdAt'] as Timestamp).toDate().toString().substring(0, 16)
+        : 'N/A';
+        
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildDetailRow("Status", _buildStatusBadge(status), Icons.info_outline),
+            const SizedBox(height: 12),
+            _buildDetailRow("Price", Text("PKR $price", style: const TextStyle(fontWeight: FontWeight.bold)), Icons.payments_outlined),
+            const SizedBox(height: 12),
+            _buildDetailRow("Location", Text(location), Icons.location_on_outlined),
+            const SizedBox(height: 12),
+            _buildDetailRow("Date", Text(createdAt), Icons.calendar_today_outlined),
+            const Divider(height: 24),
+            const Text("Description:", style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 6),
+            Text(description, style: const TextStyle(color: Colors.black87)),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text("Close", style: TextStyle(color: Color(0xFF00675B), fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDetailRow(String label, Widget content, IconData icon) {
+    return Row(
+      children: [
+        Icon(icon, size: 20, color: const Color(0xFF00675B)),
+        const SizedBox(width: 10),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: const TextStyle(color: Colors.grey, fontSize: 11)),
+            content,
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStatusBadge(String status) {
+    Color color = status == 'Active' ? Colors.green : Colors.orange;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: color, width: 0.5),
+      ),
+      child: Text(
+        status,
+        style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 12),
+      ),
     );
   }
 }
@@ -741,19 +983,22 @@ class TransactionHistoryCard extends StatelessWidget {
         children: [
           Text(
             eventName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
           ),
           const SizedBox(height: 10),
-          Row(
+          Column(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Column(
+              Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
                     'Amount:',
                     style: TextStyle(color: Colors.grey, fontSize: 13),
                   ),
+                  SizedBox(width: 30),
                   Text(
                     amount,
                     style: const TextStyle(
@@ -764,12 +1009,15 @@ class TransactionHistoryCard extends StatelessWidget {
                 ],
               ),
               Column(
+                children: [
+                   Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   const Text(
                     'Status:',
                     style: TextStyle(color: Colors.grey, fontSize: 13),
                   ),
+                  SizedBox(width: 36),
                   Text(
                     status,
                     style: TextStyle(
@@ -782,6 +1030,9 @@ class TransactionHistoryCard extends StatelessWidget {
                   ),
                 ],
               ),
+                ],
+              ),
+             
             ],
           ),
         ],
@@ -791,15 +1042,17 @@ class TransactionHistoryCard extends StatelessWidget {
 }
 
 class ActiveBookingCard extends StatelessWidget {
-  final String imageUrl;
+  final Widget imageWidget;
   final String title;
   final String price;
+  final VoidCallback onViewDetails;
 
   const ActiveBookingCard({
     super.key,
-    required this.imageUrl,
+    required this.imageWidget,
     required this.title,
     required this.price,
+    required this.onViewDetails,
   });
 
   @override
@@ -824,12 +1077,7 @@ class ActiveBookingCard extends StatelessWidget {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
-            child: Image.asset(
-              imageUrl,
-              width: 150,
-              height: 100,
-              fit: BoxFit.cover,
-            ),
+            child: imageWidget,
           ),
           const SizedBox(width: 15),
           Expanded(
@@ -838,6 +1086,8 @@ class ActiveBookingCard extends StatelessWidget {
               children: [
                 Text(
                   title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 16,
@@ -852,20 +1102,23 @@ class ActiveBookingCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.bottomRight,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF2F8283),
-                      borderRadius: BorderRadius.circular(22),
-                    ),
-                    child: const Text(
-                      'View Details',
-                      style: TextStyle(color: Colors.white, fontSize: 12),
+                GestureDetector(
+                  onTap: onViewDetails,
+                  child: Align(
+                    alignment: Alignment.bottomRight,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF2F8283),
+                        borderRadius: BorderRadius.circular(22),
+                      ),
+                      child: const Text(
+                        'View Details',
+                        style: TextStyle(color: Colors.white, fontSize: 12),
+                      ),
                     ),
                   ),
                 ),

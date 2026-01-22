@@ -1,26 +1,8 @@
 import 'package:flutter/material.dart';
-
-// Service Status Enum
-enum ServiceStatus { pending, rejected, active }
-
-// Updated Model to support deletion and passing data
-class ProviderService {
-  final String title;
-  final String category;
-  final ServiceStatus status;
-  final String? rejectionReason;
-  final String price; // Adding fields for edit screen
-  final String location;
-
-  const ProviderService({
-    required this.title,
-    required this.category,
-    required this.status,
-    required this.price,
-    required this.location,
-    this.rejectionReason,
-  });
-}
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:elite_services_hub/widgets/animated_button.dart';
+import 'package:elite_services_hub/services/firestore_service.dart';
+import 'package:elite_services_hub/models/service_model.dart';
 
 class ApproveServicesScreen extends StatefulWidget {
   const ApproveServicesScreen({super.key});
@@ -30,38 +12,15 @@ class ApproveServicesScreen extends StatefulWidget {
 }
 
 class _ApproveServicesScreenState extends State<ApproveServicesScreen> {
-  final Color primaryColor = const Color(0xFF008080);
+  final Color primaryColor = const Color(0xFF00675B);
   final Color pendingColor = const Color(0xFFE6A700);
   final Color rejectedColor = Colors.red;
 
-  // Data List (List ko mutable banaya taake delete ho sake)
-  List<ProviderService> services = [
-    const ProviderService(
-      title: "Spacious Family house",
-      category: "Real State",
-      status: ServiceStatus.pending,
-      price: "75000",
-      location: "Lahore",
-    ),
-    const ProviderService(
-      title: "Event Photographer",
-      category: "Photography",
-      status: ServiceStatus.rejected,
-      rejectionReason: "Picture quality is Low",
-      price: "15000",
-      location: "Karachi",
-    ),
-    const ProviderService(
-      title: "Lahore to Multan",
-      category: "Flight Booking",
-      status: ServiceStatus.active,
-      price: "25000",
-      location: "All Pakistan",
-    ),
-  ];
-
   @override
   Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return const Scaffold(body: Center(child: Text("Please Login")));
+
     return Scaffold(
       backgroundColor: Colors.white,
         appBar: AppBar(
@@ -80,19 +39,36 @@ class _ApproveServicesScreenState extends State<ApproveServicesScreen> {
             child: _buildSearchBar(),
           ),
           Expanded(
-            child: ListView.builder(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0),
-              itemCount: services.length,
-              itemBuilder: (context, index) {
-                return _AnimatedServiceCard(
-                  service: services[index],
-                  primaryColor: primaryColor,
-                  pendingColor: pendingColor,
-                  rejectedColor: rejectedColor,
-                  onDelete: () {
-                    setState(() {
-                      services.removeAt(index);
-                    });
+            child: StreamBuilder<List<ServiceModel>>(
+              stream: FirestoreService().getProviderServices(user.uid),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (!snapshot.hasData || snapshot.data!.isEmpty) {
+                  return const Center(child: Text("No services found."));
+                }
+
+                final services = snapshot.data!;
+
+                return ListView.builder(
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                  itemCount: services.length,
+                  itemBuilder: (context, index) {
+                    return _AnimatedServiceCard(
+                      service: services[index],
+                      primaryColor: primaryColor,
+                      pendingColor: pendingColor,
+                      rejectedColor: rejectedColor,
+                      onDelete: () async {
+                         await FirestoreService().deleteService(services[index].id);
+                         if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text("Service Deleted Successfully"), backgroundColor: Colors.red),
+                            );
+                         }
+                      },
+                    );
                   },
                 );
               },
@@ -102,7 +78,23 @@ class _ApproveServicesScreenState extends State<ApproveServicesScreen> {
           Padding(
             padding: const EdgeInsets.all(16.0),
             child: ElevatedButton.icon(
-              onPressed: () => Navigator.pushNamed(context, '/message'),
+              onPressed: () async {
+                final adminUid = await FirestoreService().getAdminUid();
+                if (adminUid != null) {
+                  if (mounted) {
+                    Navigator.pushNamed(context, '/ChatScreen', arguments: {
+                      'receiverId': adminUid,
+                      'receiverName': 'Admin',
+                    });
+                  }
+                } else {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text("Admin account not found. Please try again later.")),
+                    );
+                  }
+                }
+              },
               icon: const Icon(Icons.chat_bubble_outline),
               label: const Text("Chat with Admin", style: TextStyle(fontWeight: FontWeight.bold)),
               style: ElevatedButton.styleFrom(
@@ -138,7 +130,7 @@ class _ApproveServicesScreenState extends State<ApproveServicesScreen> {
 // ANIMATED SERVICE CARD WITH HOVER & LOGIC
 // ---------------------------------------------------------
 class _AnimatedServiceCard extends StatefulWidget {
-  final ProviderService service;
+  final ServiceModel service;
   final Color primaryColor;
   final Color pendingColor;
   final Color rejectedColor;
@@ -164,19 +156,18 @@ class _AnimatedServiceCardState extends State<_AnimatedServiceCard> {
     Color statusColor;
     String statusText;
 
-    switch (widget.service.status) {
-      case ServiceStatus.pending:
-        statusColor = widget.pendingColor;
-        statusText = "Pending Approval";
-        break;
-      case ServiceStatus.rejected:
-        statusColor = widget.rejectedColor;
-        statusText = "Rejected";
-        break;
-      case ServiceStatus.active:
-        statusColor = widget.primaryColor;
-        statusText = "Active";
-        break;
+    // Map String status to UI properties
+    String status = widget.service.approvedStatus ?? 'Pending';
+    
+    if (status == 'Approved' || status == 'Active') {
+      statusColor = widget.primaryColor;
+      statusText = "Active";
+    } else if (status == 'Rejected') {
+      statusColor = widget.rejectedColor;
+      statusText = "Rejected";
+    } else {
+      statusColor = widget.pendingColor;
+      statusText = "Pending Approval";
     }
 
     return MouseRegion(
@@ -186,7 +177,7 @@ class _AnimatedServiceCardState extends State<_AnimatedServiceCard> {
         duration: const Duration(milliseconds: 200),
         margin: const EdgeInsets.only(bottom: 15),
         padding: const EdgeInsets.all(16),
-        transform: _isHovered ? (Matrix4.identity()..translate(0, -3, 0)) : Matrix4.identity(),
+        transform: _isHovered ? Matrix4.translationValues(0, -3, 0) : Matrix4.identity(),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(15),
@@ -204,7 +195,9 @@ class _AnimatedServiceCardState extends State<_AnimatedServiceCard> {
           children: [
             Text(widget.service.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             const SizedBox(height: 4),
-            Text("Category: ${widget.service.category}", style: TextStyle(color: Colors.grey.shade600)),
+            Text("Category: ${widget.service.categoryId}", style: TextStyle(color: Colors.grey.shade600)),
+             const SizedBox(height: 4),
+             Text("Price: PKR ${widget.service.price}", style: const TextStyle(fontWeight: FontWeight.w500)),
             const SizedBox(height: 8),
             Row(
               children: [
@@ -212,57 +205,45 @@ class _AnimatedServiceCardState extends State<_AnimatedServiceCard> {
                 Text(statusText, style: TextStyle(fontWeight: FontWeight.bold, color: statusColor)),
               ],
             ),
-            if (widget.service.status == ServiceStatus.rejected && widget.service.rejectionReason != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8.0),
-                child: Text("Reason: ${widget.service.rejectionReason}", style: TextStyle(color: widget.rejectedColor, fontSize: 13)),
-              ),
+            // Rejection reason is not currently in ServiceModel, so omitted for now as per instructions to use real data
             const Divider(height: 25),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                // Edit Button: Only shows if NOT active
-                if (widget.service.status != ServiceStatus.active)
-                  ElevatedButton(
+                // Edit Button: Only shows if NOT active (Approved)
+                if (status != 'Approved' && status != 'Active')
+                  AnimatedButton(
                     onPressed: () {
+                      // Navigate to AddServicesScreen with arguments for editing
                       Navigator.pushNamed(context, '/add_services', arguments: widget.service);
                     },
-                    style: ElevatedButton.styleFrom(backgroundColor: widget.primaryColor),
-                    child: const Text("Edit", style: TextStyle(color: Colors.white)),
+                    text: "Edit",
+                    color: widget.primaryColor,
+                    width: 80,
+                    height: 35,
+                    fontSize: 12,
                   ),
                 const SizedBox(width: 10),
                 // Delete Button
-                // --- Delete Button inside _AnimatedServiceCard ---
-                ElevatedButton(
+                AnimatedButton(
                   onPressed: () {
-                    // 1. Confirmation Dialog show karein
                     showDialog(
                       context: context,
                       builder: (BuildContext context) {
                         return AlertDialog(
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
                           title: const Text("Delete Service"),
-                          content: const Text("Kya aap waqai is service ko delete karna chahte hain?"),
+                          content: const Text("Are you sure you want to delete this service?"),
                           actions: [
-                            // No Button
                             TextButton(
                               onPressed: () => Navigator.pop(context),
                               child: const Text("No", style: TextStyle(color: Colors.grey)),
                             ),
-                            // Yes Button
                             ElevatedButton(
                               style: ElevatedButton.styleFrom(backgroundColor: widget.rejectedColor),
                               onPressed: () {
-                                Navigator.pop(context); // Dialog band karein
-                                widget.onDelete(); // Service delete karein
-
-                                // 2. Success Message show karein
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text("Your Service Deleted Successfully"),
-                                    backgroundColor: Colors.redAccent,
-                                  ),
-                                );
+                                Navigator.pop(context);
+                                widget.onDelete();
                               },
                               child: const Text("Yes, Delete", style: TextStyle(color: Colors.white)),
                             ),
@@ -271,11 +252,11 @@ class _AnimatedServiceCardState extends State<_AnimatedServiceCard> {
                       },
                     );
                   },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: widget.rejectedColor,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                  child: const Text("Delete", style: TextStyle(color: Colors.white)),
+                  text: "Delete",
+                  color: widget.rejectedColor,
+                  width: 80,
+                  height: 35,
+                  fontSize: 12,
                 ),
               ],
             ),

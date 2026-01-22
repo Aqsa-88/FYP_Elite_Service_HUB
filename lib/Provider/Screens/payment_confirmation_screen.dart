@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:elite_services_hub/widgets/animated_button.dart';
 
 // Payment Info Model for display
 class PaymentInfo {
@@ -23,7 +24,7 @@ class PaymentConfirmationScreen extends StatelessWidget {
   const PaymentConfirmationScreen({Key? key}) : super(key: key);
 
   // --- Theme Colors ---
-  final Color primaryColor = const Color(0xFF008080); // Teal
+  final Color primaryColor = const Color(0xFF00675B); // Teal
 
   // --- Dummy Data ---
   final PaymentInfo paymentData = const PaymentInfo(
@@ -170,33 +171,24 @@ class PaymentConfirmationScreen extends StatelessWidget {
       padding: const EdgeInsets.all(16.0),
       child: Row(
         children: [
-          // Pay & Activate Ad Button
+          // Pay & Activate Ad Button: Standardized Animated Button
           Expanded(
-            child: ElevatedButton(
+            child: AnimatedButton(
               onPressed: () {
                 // Action to proceed with payment and activation
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text("Proceeding to Payment Gateway...")),
                 );
               },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: primaryColor,
-                foregroundColor: Colors.white,
-                minimumSize: const Size(double.infinity, 50),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                elevation: 5,
-              ),
-              child: const Text(
-                "Pay & Activate Ad",
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
+              text: "Pay & Activate Ad",
+              color: primaryColor,
+              height: 50,
+              fontSize: 16,
             ),
           ),
           const SizedBox(width: 15),
 
-          // Cancel Button
+          // Cancel Button: Retains original style with theme primaryColor
           Expanded(
             child: ElevatedButton(
               onPressed: () {

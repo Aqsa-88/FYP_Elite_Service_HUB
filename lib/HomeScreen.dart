@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:elite_services_hub/widgets/animated_button.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -67,39 +68,18 @@ class HomeScreen extends StatelessWidget {
 
             const SizedBox(height: 50),
 
-            // --- Let's Start Button ---
+            // --- Let's Start Button: Standardized Animated Button ---
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20.0),
-              child: Container(
-                width: double.infinity,
+              child: AnimatedButton(
+                onPressed: () {
+                  Navigator.pushNamed(context, '/login');
+                  print('Navigating to Login Page!');
+                },
+                text: "Let's Start",
+                color: const Color(0xFF00675B),
                 height: 60,
-                decoration: BoxDecoration(
-                  color: Color(0xFF2f8283),
-                  borderRadius: BorderRadius.circular(15.0),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.2),
-                      spreadRadius: 2,
-                      blurRadius: 7,
-                      offset: Offset(0, 3),
-                    ),
-                  ],
-                ),
-                child: MaterialButton(
-                  onPressed: () {
-                    Navigator.pushNamed(context, '/login');
-                    print('Navigating to Login Page!');
-                  },
-                  child: const Text(
-                    'Let\'s Start',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.black87,
-                      fontFamily: 'Arizonia',
-                    ),
-                  ),
-                ),
+                fontSize: 22,
               ),
             ),
 

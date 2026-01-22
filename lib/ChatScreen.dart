@@ -1,17 +1,28 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'dart:convert';
+import 'dart:async';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../services/firestore_service.dart';
+import 'models/message.dart';
+import 'widgets/animated_button.dart';
 
 class ChatScreen extends StatefulWidget {
-  // Arguments through data receive karne ke liye
-  final String providerName;
-  final String providerCategory;
-  final String? imagePath;
+  final String receiverId;
+  final String receiverName;
+  final String? receiverImage;
+  final String? serviceId; // Optional: Link chat to a specific service
+  final String? serviceTitle; // Optional: Service Name for display
 
   const ChatScreen({
-    Key? key,
-    required this.providerName,
-    required this.providerCategory,
-    this.imagePath,
-  }) : super(key: key);
+    super.key,
+    required this.receiverId,
+    required this.receiverName,
+    this.receiverImage,
+    this.serviceId,
+    this.serviceTitle,
+  });
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -19,229 +30,360 @@ class ChatScreen extends StatefulWidget {
 
 class _ChatScreenState extends State<ChatScreen> {
   final TextEditingController _messageController = TextEditingController();
+  final FirestoreService _firestoreService = FirestoreService();
+  String? _chatRoomId;
   final ScrollController _scrollController = ScrollController();
-  bool _isWriting = false;
-  bool _isRecording = false;
+  StreamSubscription? _messageSubscription;
 
-  // Messages List
-  final List<Map<String, dynamic>> _messages = [
-    {'text': 'Hi! How can I help you today?', 'isMe': false, 'time': '10:00 AM', 'status': 'read'},
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _initChatRoom();
+  }
 
-  void _handleSend() {
-    if (_messageController.text.trim().isNotEmpty) {
-      final now = DateTime.now();
-      setState(() {
-        _messages.add({
-          'text': _messageController.text.trim(),
-          'isMe': true,
-          'time': "${now.hour}:${now.minute.toString().padLeft(2, '0')}",
-          'status': 'sent', // Initial status
+  @override
+  void dispose() {
+    _messageSubscription?.cancel();
+    _messageController.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _initChatRoom() async {
+    try {
+      final roomId = await _firestoreService.getChatRoomId(
+        widget.receiverId, 
+        widget.receiverName,
+        serviceId: widget.serviceId,
+        serviceTitle: widget.serviceTitle,
+        serviceImage: widget.receiverImage,
+      );
+      
+      if (mounted) {
+        setState(() {
+          _chatRoomId = roomId;
         });
-        _messageController.clear();
-        _isWriting = false;
-      });
+        
+        // ✅ Initial Mark as Read
+        _firestoreService.markAsRead(roomId);
 
-      // WhatsApp style logic: Sent se Delivered/Read change hona
-      _simulateStatusChange(_messages.length - 1);
-      _scrollToBottom();
+        // ✅ Live Mark as Read: Mark arriving messages as read while screen is open
+        _messageSubscription = _firestoreService.getMessages(roomId).listen((messages) {
+          if (mounted) {
+            final hasUnread = messages.any((m) => m.senderId == widget.receiverId && !m.isRead);
+            if (hasUnread) {
+              _firestoreService.markAsRead(roomId);
+            }
+          }
+        });
+      }
+    } catch (e) {
+      debugPrint("Error initializing chat: $e");
     }
   }
 
-  void _simulateStatusChange(int index) {
-    Future.delayed(const Duration(seconds: 1), () {
-      if (mounted) setState(() => _messages[index]['status'] = 'delivered');
-    });
-    Future.delayed(const Duration(seconds: 3), () {
-      if (mounted) setState(() => _messages[index]['status'] = 'read');
-    });
+  void _sendMessage() async {
+    debugPrint("Send button pressed");
+    final currentUser = FirebaseAuth.instance.currentUser;
+
+    if (_messageController.text.trim().isEmpty) return;
+    
+    if (_chatRoomId == null) {
+       try {
+         final roomId = await _firestoreService.getChatRoomId(
+            widget.receiverId, 
+            widget.receiverName,
+            serviceId: widget.serviceId, 
+            serviceTitle: widget.serviceTitle,
+            serviceImage: widget.receiverImage,
+         );
+         if (roomId.isNotEmpty) {
+            _chatRoomId = roomId;
+            _firestoreService.markAsRead(roomId);
+         } else {
+           return;
+         }
+       } catch (e) {
+         return;
+       }
+    }
+    
+    final text = _messageController.text.trim();
+    _messageController.clear();
+
+    try {
+      await _firestoreService.sendMessage(
+        _chatRoomId!, 
+        text, 
+        widget.receiverId, 
+        widget.receiverName
+      );
+      _firestoreService.markAsRead(_chatRoomId!);
+    } catch (e) {
+      debugPrint("Error sending message: $e");
+    }
   }
 
-  void _scrollToBottom() {
-    Future.delayed(const Duration(milliseconds: 100), () {
-      _scrollController.animateTo(0.0, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
-    });
+  void _showPermissionErrorDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("Firebase Permission Error"),
+        content: const Text(
+          "Your app cannot save messages because Firebase Security Rules are blocking it.\n\n"
+          "1. Go to Firebase Console > Firestore > Rules\n"
+          "2. Allow read/write access (request.auth != null)\n\n"
+          "I have created a file 'FIREBASE_RULES_FIX.md' in your project folder with the exact code."
+        ),
+        actions: [
+          TextButton(
+             onPressed: () => Navigator.pop(context),
+             child: const Text("OK"),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // WhatsApp Signature Background Color
-      backgroundColor: const Color(0xFFE5DDD5),
+      backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF075E54), // WhatsApp Green
-        leadingWidth: 80,
-        leading: InkWell(
-          onTap: () => Navigator.pop(context),
-          child: Row(
-            children: [
-              const SizedBox(width: 8),
-              const Icon(Icons.arrow_back, color: Colors.white, size: 22),
-              CircleAvatar(
-                radius: 18,
-                backgroundImage: widget.imagePath != null ? AssetImage(widget.imagePath!) : null,
-                child: widget.imagePath == null ? const Icon(Icons.person) : null,
-              ),
-            ],
-          ),
+        backgroundColor: Colors.white,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black),
+          onPressed: () => Navigator.pop(context),
         ),
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        title: Row(
           children: [
-            Text(widget.providerName, style: const TextStyle(fontSize: 16, color: Colors.white, fontWeight: FontWeight.bold)),
-            const Text("online", style: TextStyle(fontSize: 12, color: Colors.white70)),
+            StreamBuilder<DocumentSnapshot>(
+              stream: _firestoreService.getUserStatus(widget.receiverId),
+              builder: (context, snapshot) {
+                String? currentProfileImage;
+                if (snapshot.hasData && snapshot.data!.exists) {
+                   final data = snapshot.data!.data() as Map<String, dynamic>?;
+                   currentProfileImage = data?['profileImage'];
+                }
+                
+                // Priority: Live Profile Image > Navuated Receiver Image (Service Image) > Person Icon
+                final displayImage = currentProfileImage ?? widget.receiverImage;
+
+                return CircleAvatar(
+                  radius: 18,
+                  backgroundColor: const Color(0xFFCAEEEF),
+                  backgroundImage: _getProfileImage(displayImage),
+                  child: displayImage == null ? const Icon(Icons.person, color: Color(0xFF00675B), size: 18) : null,
+                );
+              }
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.receiverName,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.poppins(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black,
+                    ),
+                  ),
+                  StreamBuilder<DocumentSnapshot>(
+                    stream: _firestoreService.getUserStatus(widget.receiverId),
+                    builder: (context, snapshot) {
+                      bool isOnline = false;
+                      try {
+                        final data = snapshot.data?.data() as Map<String, dynamic>?;
+                        isOnline = data?['isOnline'] ?? false;
+                      } catch (_) {}
+                      
+                      return Text(
+                        isOnline ? 'Online' : 'Offline',
+                        style: GoogleFonts.poppins(
+                          fontSize: 12,
+                          color: isOnline ? Colors.green : Colors.grey,
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
       body: Column(
         children: [
           Expanded(
-            child: ListView.builder(
-              controller: _scrollController,
-              padding: const EdgeInsets.all(12),
-              reverse: true,
-              itemCount: _messages.length,
-              itemBuilder: (context, index) {
-                final msg = _messages[_messages.length - 1 - index];
-                return _buildChatBubble(msg);
-              },
-            ),
+            child: _chatRoomId == null
+                ? const Center(child: CircularProgressIndicator())
+                : StreamBuilder<List<MessageModel>>(
+                    stream: _firestoreService.getMessages(_chatRoomId!),
+                    builder: (context, snapshot) {
+                      if (snapshot.hasError) {
+                         return Center(child: Text("Error: ${snapshot.error}"));
+                      }
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+
+                      final messages = snapshot.data ?? [];
+                      if (messages.isEmpty) {
+                        return Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.chat_bubble_outline, size: 48, color: Colors.grey[300]),
+                              const SizedBox(height: 10),
+                              Text("Say Hello! 👋", style: GoogleFonts.poppins(color: Colors.grey)),
+                            ],
+                          ),
+                        );
+                      }
+
+                      final currentUser = FirebaseAuth.instance.currentUser;
+
+                      return ListView.builder(
+                        controller: _scrollController,
+                        padding: const EdgeInsets.all(16),
+                        reverse: true, // Show latest messages at the bottom
+                        itemCount: messages.length,
+                        itemBuilder: (context, index) {
+                          final message = messages[index];
+                          final isMe = message.senderId == currentUser?.uid;
+                          
+                          // Format Time
+                          final date = message.timestamp;
+                          final timeStr = "${date.hour}:${date.minute.toString().padLeft(2, '0')}";
+
+                          return _buildMessageBubble(message.text, isMe, timeStr); 
+                        },
+                      );
+                    },
+                  ),
           ),
-          if (_isRecording) _buildRecordingUI(),
-          _buildInputBar(),
+          _buildMessageInput(),
         ],
       ),
     );
   }
 
-  // Bubble with WhatsApp "Tail" Logic
-  Widget _buildChatBubble(Map<String, dynamic> msg) {
-    bool isMe = msg['isMe'];
+  Widget _buildMessageBubble(String text, bool isMe, String time) {
     return Align(
       alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
-        decoration: BoxDecoration(
-          color: isMe ? const Color(0xFFDCF8C6) : Colors.white,
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(12),
-            topRight: const Radius.circular(12),
-            bottomLeft: isMe ? const Radius.circular(12) : Radius.zero,
-            bottomRight: isMe ? Radius.zero : const Radius.circular(12),
-          ),
-          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 2)],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(msg['text'], style: const TextStyle(fontSize: 15, color: Colors.black)),
-            const SizedBox(height: 2),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(msg['time'], style: const TextStyle(fontSize: 10, color: Colors.black54)),
-                if (isMe) ...[
-                  const SizedBox(width: 4),
-                  _buildStatusIcon(msg['status']),
-                ]
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatusIcon(String status) {
-    if (status == 'sent') return const Icon(Icons.done, size: 14, color: Colors.grey);
-    if (status == 'delivered') return const Icon(Icons.done_all, size: 14, color: Colors.grey);
-    return const Icon(Icons.done_all, size: 14, color: Colors.blue); // Read
-  }
-
-  Widget _buildRecordingUI() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-      color: Colors.white,
-      child: Row(
-        children: const [
-          Icon(Icons.mic, color: Colors.red),
-          SizedBox(width: 10),
-          Text("Recording Audio...", style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildInputBar() {
-    return Container(
-      padding: const EdgeInsets.all(8),
-      color: Colors.white,
-      child: Row(
+      child: Column(
+        crossAxisAlignment: isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Container(
-              decoration: BoxDecoration(color: const Color(0xFFF0F0F0), borderRadius: BorderRadius.circular(25)),
-              child: Row(
-                children: [
-                  IconButton(icon: const Icon(Icons.emoji_emotions_outlined, color: Colors.grey), onPressed: () {}),
-                  Expanded(
-                    child: TextField(
-                      controller: _messageController,
-                      onChanged: (v) => setState(() => _isWriting = v.trim().isNotEmpty),
-                      decoration: const InputDecoration(hintText: "Message", border: InputBorder.none),
-                    ),
-                  ),
-                  IconButton(icon: const Icon(Icons.attach_file, color: Colors.grey), onPressed: _showAttachmentMenu),
-                ],
+          Container(
+            margin: const EdgeInsets.only(bottom: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
+            decoration: BoxDecoration(
+              color: isMe ? const Color(0xFF00675B) : const Color(0xFFCAEEEF),
+              borderRadius: BorderRadius.only(
+                topLeft: const Radius.circular(20),
+                topRight: const Radius.circular(20),
+                bottomLeft: Radius.circular(isMe ? 20 : 0),
+                bottomRight: Radius.circular(isMe ? 0 : 20),
+              ),
+            ),
+            child: Text(
+              text,
+              style: GoogleFonts.poppins(
+                color: isMe ? Colors.white : Colors.black87,
+                fontSize: 14,
               ),
             ),
           ),
-          const SizedBox(width: 5),
-          GestureDetector(
-            onLongPress: () => setState(() => _isRecording = true),
-            onLongPressUp: () => setState(() => _isRecording = false),
-            onTap: _isWriting ? _handleSend : null,
-            child: CircleAvatar(
-              radius: 24,
-              backgroundColor: const Color(0xFF128C7E),
-              child: Icon(_isWriting ? Icons.send : Icons.mic, color: Colors.white, size: 22),
+          if (time.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12, left: 4, right: 4),
+              child: Text(
+                time,
+                style: GoogleFonts.poppins(fontSize: 10, color: Colors.grey),
+              ),
             ),
-          ),
         ],
       ),
     );
   }
 
-  void _showAttachmentMenu() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (context) => Container(
-        height: 200,
-        margin: const EdgeInsets.all(15),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-        child: GridView.count(
-          crossAxisCount: 3,
-          padding: const EdgeInsets.all(20),
+  Widget _buildMessageInput() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            offset: const Offset(0, -2),
+            blurRadius: 10,
+          ),
+        ],
+      ),
+      child: SafeArea(
+        child: Row(
           children: [
-            _actionIcon(Icons.image, Colors.purple, "Gallery"),
-            _actionIcon(Icons.camera_alt, Colors.pink, "Camera"),
-            _actionIcon(Icons.insert_drive_file, Colors.indigo, "Document"),
+            Expanded(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: const Color(0xFFCAEEEF).withOpacity(0.5),
+                  borderRadius: BorderRadius.circular(30),
+                  border: Border.all(color: const Color(0xFF00675B).withOpacity(0.3)),
+                ),
+                child: TextField(
+                  controller: _messageController,
+                  style: GoogleFonts.poppins(fontSize: 14),
+                  decoration: InputDecoration(
+                    hintText: 'Type a message...',
+                    hintStyle: GoogleFonts.poppins(color: Colors.black45, fontSize: 14),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                    border: InputBorder.none,
+                    prefixIcon: const Icon(Icons.emoji_emotions_outlined, color: Colors.grey),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            GestureDetector(
+              onTap: _sendMessage,
+              child: Container(
+                width: 50,
+                height: 50,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF00675B),
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF00675B).withOpacity(0.3),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: const Icon(Icons.send, color: Colors.white, size: 24),
+              ),
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _actionIcon(IconData icon, Color color, String text) {
-    return Column(
-      children: [
-        CircleAvatar(radius: 25, backgroundColor: color, child: Icon(icon, color: Colors.white)),
-        const SizedBox(height: 5),
-        Text(text, style: const TextStyle(fontSize: 12)),
-      ],
-    );
+  ImageProvider? _getProfileImage(String? imageSource) {
+    if (imageSource == null || imageSource.isEmpty) return null;
+    try {
+      if (imageSource.length > 200 && !imageSource.startsWith('http')) {
+        return MemoryImage(base64Decode(imageSource));
+      }
+    } catch (_) {}
+    if (imageSource.startsWith('http')) {
+      return NetworkImage(imageSource);
+    }
+    return AssetImage(imageSource);
   }
 }

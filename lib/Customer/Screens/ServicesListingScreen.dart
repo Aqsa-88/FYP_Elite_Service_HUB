@@ -1,137 +1,92 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
-// import 'user_custom_nav_bar.dart'; 
-import 'package:elite_services_hub/models/service.dart';
-// 1. Service Model (File mein sirf ek baar)
+import 'package:google_fonts/google_fonts.dart';
+import '../../models/service_model.dart';
+import '../../widgets/animated_button.dart';
+import '../../services/firestore_service.dart';
 
 class ServicesListingScreen extends StatefulWidget {
-  const ServicesListingScreen({Key? key}) : super(key: key);
+  const ServicesListingScreen({super.key});
 
   @override
   State<ServicesListingScreen> createState() => _ServicesListingScreenState();
 }
 
 class _ServicesListingScreenState extends State<ServicesListingScreen> {
-  late List<bool> isSavedList;
-
-  // ✅ 5 New Services added (Total 7)
-  final List<Service> services = [
-    Service(
-      title: 'Spacious Family house',
-      price: 'PKR 75000/month',
-      location: 'Lahore',
-      rating: 4.8,
-      imagePath: 'assets/images/booking1.png',
-      contact: '03001234567',
-      accountNo: 'PK70MEZN00112233',
-      description: 'A beautiful 5-bedroom house with a garden and parking.',
-      timeRange: 'Available 24/7',
-    ),
-    Service(
-      title: 'Luxury Car Rental',
-      price: 'PKR 5000/Day',
-      location: 'Karachi',
-      rating: 4.6,
-      imagePath: 'assets/images/car.jpeg',
-      contact: '03001234567',
-      accountNo: 'PK70HBL00112233',
-      description: 'Rent the latest models of Civic, Corolla, or Sportage.',
-    ),
-    Service(
-      title: 'Home Deep Cleaning',
-      price: 'PKR 8000/Service',
-      location: 'Islamabad',
-      rating: 4.9,
-      imagePath: 'assets/images/booking4.png',
-      contact: '03112233445',
-      accountNo: 'PK12UBL00445566',
-      description: 'Professional deep cleaning for your house or office.',
-    ),
-    Service(
-      title: 'Expert Electrician',
-      price: 'PKR 1500/Visit',
-      location: 'Lahore',
-      rating: 4.7,
-      imagePath: 'assets/images/booking1.png',
-      contact: '03215566778',
-      accountNo: 'PK44BAHL00998877',
-      description: 'UPS repair, wiring, and all types of electrical work.',
-    ),
-    Service(
-      title: 'Professional Makeup Artist',
-      price: 'PKR 12000/Event',
-      location: 'Faisalabad',
-      rating: 5.0,
-      imagePath: 'assets/images/booking4.png',
-      contact: '03339988776',
-      accountNo: 'PK55HBL00112299',
-      description: 'Bridal and party makeup by certified professionals.',
-    ),
-    Service(
-      title: 'Catering & Food Service',
-      price: 'PKR 1200/Plate',
-      location: 'Multan',
-      rating: 4.5,
-      imagePath: 'assets/images/car.jpeg',
-      contact: '03451122334',
-      accountNo: 'PK88MEZN00776655',
-      description: 'Delicious Desi and Chinese food for your events.',
-    ),
-    Service(
-      title: 'Graphic Design Studio',
-      price: 'PKR 3000/Logo',
-      location: 'Remote',
-      rating: 4.9,
-      imagePath: 'assets/images/aroplan.jpeg',
-      contact: '03008877665',
-      accountNo: 'PK99UBL00332211',
-      description: 'Custom logos, branding, and social media designs.',
-    ),
-  ];
-
-  @override
-  void initState() {
-    super.initState();
-    isSavedList = List<bool>.filled(services.length, false);
-  }
+  final List<String> _categories = ['All', 'Houses', 'Cars', 'Photography', 'Cleaning', 'Repairs'];
+  int _selectedCategoryIndex = 0;
 
   @override
   Widget build(BuildContext context) {
-    const Color tealGreen = Color(0xFF328484);
-
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black, size: 20),
+          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text('Services', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+        title: Text(
+          'Services Listing',
+          style: GoogleFonts.poppins(
+            fontWeight: FontWeight.bold,
+            color: Colors.black,
+            fontSize: 20,
+          ),
+        ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.search, color: Colors.black),
+            onPressed: () {},
+          ),
+        ],
       ),
       body: Column(
         children: [
-          // Search Bar Section
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8),
-            child: TextField(
-              decoration: InputDecoration(
-                hintText: 'Search for services...',
-                prefixIcon: const Icon(Icons.search, color: tealGreen),
-                filled: true,
-                fillColor: Colors.grey[100],
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(30),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-            ),
-          ),
+          _buildCategoryFilter(),
           Expanded(
-            child: ListView.builder(
-              itemCount: services.length,
-              itemBuilder: (context, index) {
-                return _buildServiceCard(services[index], index, tealGreen);
+            child: StreamBuilder<List<ServiceModel>>(
+              stream: FirestoreService().getAllServices(),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final services = snapshot.data ?? [];
+                
+                // Optimized Filtering Logic
+                final filteredServices = _selectedCategoryIndex == 0
+                    ? services
+                    : services.where((service) {
+                        final category = _categories[_selectedCategoryIndex].toLowerCase();
+                        final serviceCategory = service.categoryId.toLowerCase();
+                        // Partial match for flexibility (e.g. Photography matches Photographer)
+                        return serviceCategory.contains(category) || category.contains(serviceCategory);
+                      }).toList();
+
+                if (filteredServices.isEmpty) {
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.search_off, size: 64, color: Colors.grey[300]),
+                        const SizedBox(height: 16),
+                        Text(
+                          "No services in '${_categories[_selectedCategoryIndex]}'",
+                          style: GoogleFonts.poppins(color: Colors.grey),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                return ListView.builder(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: filteredServices.length,
+                  itemBuilder: (context, index) {
+                    return _buildServiceCard(filteredServices[index]);
+                  },
+                );
               },
             ),
           ),
@@ -140,113 +95,218 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
     );
   }
 
-  Widget _buildServiceCard(Service service, int index, Color themeColor) {
-    return StatefulBuilder(
-      builder: (context, setStateInternal) {
-        double scale = 1.0;
-        return MouseRegion(
-          onEnter: (_) => setStateInternal(() => scale = 1.02),
-          onExit: (_) => setStateInternal(() => scale = 1.0),
-          child: AnimatedScale(
-            scale: scale,
-            duration: const Duration(milliseconds: 200),
-            child: GestureDetector(
-              // ✅ Poore Card par click karne se Detail Screen open hogi
-              onTap: () {
-                Navigator.pushNamed(context, '/DetailScreen', arguments: service);
-              },
-              child: Card(
-                color: Colors.white,
-                margin: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-                elevation: 3,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(15.0),
-                  side: BorderSide(color: Colors.black.withOpacity(0.05)),
+  Widget _buildCategoryFilter() {
+    return Container(
+      height: 50,
+      margin: const EdgeInsets.only(top: 8),
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        itemCount: _categories.length,
+        itemBuilder: (context, index) {
+          bool isSelected = _selectedCategoryIndex == index;
+          return GestureDetector(
+            onTap: () => setState(() => _selectedCategoryIndex = index),
+            child: Container(
+              margin: const EdgeInsets.only(right: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 0),
+              decoration: BoxDecoration(
+                color: isSelected ? const Color(0xFF00675B) : const Color(0xFFCAEEEF).withOpacity(0.5),
+                borderRadius: BorderRadius.circular(25),
+                border: Border.all(
+                  color: isSelected ? Colors.transparent : const Color(0xFF00675B).withOpacity(0.1),
                 ),
-                child: Padding(
-                  padding: const EdgeInsets.all(12.0),
-                  child: Row(
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                _categories[index],
+                style: GoogleFonts.poppins(
+                  fontSize: 14,
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                  color: isSelected ? Colors.white : const Color(0xFF00675B),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+
+  Widget _buildServiceCard(ServiceModel service) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(15),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+        border: Border.all(color: Colors.grey.shade100),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12.0),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Image Section
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: _buildServiceImage(service, 100, 100),
+            ),
+            const SizedBox(width: 16),
+            
+            // Details Section
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Title
+                  Text(
+                    service.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.poppins(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                      color: Colors.black87,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  
+                  // Price
+                  Text(
+                    'PKR ${service.price}',
+                    style: GoogleFonts.poppins(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                      color: Colors.blue, // As per screenshot
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  
+                  // Location
+                  Row(
                     children: [
-                      // ✅ Hero Animation for Image
-                      Hero(
-                        tag: 'service-${service.title}-$index',
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(12.0),
-                          child: Image.asset(
-                            service.imagePath,
-                            width: 90,
-                            height: 90,
-                            fit: BoxFit.cover,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
+                      const Icon(Icons.location_on, size: 12, color: Colors.black54),
+                      const SizedBox(width: 4),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              service.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              service.price,
-                              style: const TextStyle(color: Colors.blue, fontWeight: FontWeight.bold, fontSize: 14),
-                            ),
-                            const SizedBox(height: 4),
-                            Row(
-                              children: [
-                                const Icon(Icons.location_on, size: 14, color: Colors.grey),
-                                Text(service.location, style: const TextStyle(color: Colors.grey, fontSize: 12)),
-                                const Spacer(),
-                                const Icon(Icons.star, size: 14, color: Colors.amber),
-                                Text(' ${service.rating}', style: const TextStyle(fontSize: 12)),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                InkWell(
-                                  onTap: () {
-                                    setState(() {
-                                      isSavedList[index] = !isSavedList[index];
-                                    });
-                                  },
-                                  child: Icon(
-                                    isSavedList[index] ? Icons.bookmark : Icons.bookmark_border,
-                                    color: isSavedList[index] ? themeColor : Colors.grey,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                ElevatedButton(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: themeColor,
-                                    foregroundColor: Colors.white,
-                                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                                  ),
-                                  onPressed: () {
-                                    Navigator.pushNamed(context, '/DetailScreen', arguments: service);
-                                  },
-                                  child: const Text('View Details', style: TextStyle(fontSize: 11)),
-                                ),
-                              ],
-                            ),
-                          ],
+                        child: Text(
+                          service.location,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.poppins(
+                            fontSize: 11,
+                            color: Colors.black54,
+                          ),
                         ),
                       ),
                     ],
                   ),
-                ),
+                   const SizedBox(height: 4),
+
+                   // Rating
+                   Row(
+                    children: [
+                      const Icon(Icons.star, size: 12, color: Colors.amber),
+                      const SizedBox(width: 4),
+                      Text(
+                        service.rating.toString(),
+                        style: GoogleFonts.poppins(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.black87,
+                        ),
+                      ),
+                    ],
+                  ),
+                  
+                  const SizedBox(height: 8),
+
+                  // Actions (Bookmark + View Details)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      const Icon(Icons.bookmark_border, size: 20, color: Colors.black54),
+                      const SizedBox(width: 12),
+                      GestureDetector(
+                        onTap: () {
+                          Navigator.pushNamed(context, '/DetailScreen', arguments: service);
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF00675B),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            'view Details',
+                            style: GoogleFonts.poppins(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
-          ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildServiceImage(ServiceModel service, double width, double height) {
+    if (service.imageBase64 != null && service.imageBase64!.isNotEmpty) {
+      try {
+        return Image.memory(
+          base64Decode(service.imageBase64!),
+          width: width,
+          height: height,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => _buildPlaceholder(width, height),
         );
-      },
+      } catch (e) {
+        debugPrint("Image Decode Error: $e");
+      }
+    }
+    
+    if (service.imageUrl != null && service.imageUrl!.isNotEmpty) {
+      return service.imageUrl!.startsWith('http')
+          ? Image.network(
+              service.imageUrl!,
+              width: width,
+              height: height,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) => _buildPlaceholder(width, height),
+            )
+          : Image.asset(
+              service.imageUrl!,
+              width: width,
+              height: height,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) => _buildPlaceholder(width, height),
+            );
+    }
+
+    return _buildPlaceholder(width, height);
+  }
+
+  Widget _buildPlaceholder(double width, double height) {
+    return Container(
+      width: width,
+      height: height,
+      color: Colors.grey.shade200,
+      child: const Icon(Icons.image_not_supported, color: Colors.grey),
     );
   }
 }

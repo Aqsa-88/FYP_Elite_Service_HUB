@@ -1,13 +1,18 @@
 import 'dart:io';
+import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../../widgets/animated_button.dart';
+import '../../models/service_model.dart';
+import '../../services/firestore_service.dart';
 
 class AddServicesScreen extends StatefulWidget {
-  const AddServicesScreen({super.key});
+  final ServiceModel? existingService;
+  const AddServicesScreen({super.key, this.existingService});
 
   @override
   State<AddServicesScreen> createState() => _AddServicesScreenState();
@@ -33,6 +38,9 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
   final FocusNode _accountFocus = FocusNode();
   final FocusNode _categoryFocus = FocusNode();
   final FocusNode _priceTypeFocus = FocusNode();
+  final FocusNode _dateFocus = FocusNode();
+  final FocusNode _featureFocus = FocusNode();
+  final FocusNode _imageFocus = FocusNode();
 
   // Selected values
   String? _selectedCategory;
@@ -42,10 +50,12 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
   Uint8List? _pickedImageBytes;
 
   bool _isLoading = false;
+  ServiceModel? _editingService;
+  bool _isEditMode = false;
 
   // Colors
-  final Color tealColor = const Color(0xFF008080);
-  final Color focusColor = const Color(0xFF008080);
+  final Color tealColor = const Color(0xFF00675B);
+  final Color focusColor = const Color(0xFF00675B);
   final Color defaultBorderColor = Colors.grey.shade300;
 
   final List<String> categories = ['Car Rental', 'Visa Services', 'Tour Packages', 'Real Estate', 'House Rental', 'Flight Booking'];
@@ -63,24 +73,101 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
     super.initState();
     _priceController.addListener(_updateSummary);
     // Refresh UI on focus changes for animations
-    _titleFocus.addListener(() => setState(() {}));
-    _priceFocus.addListener(() => setState(() {}));
-    _locationFocus.addListener(() => setState(() {}));
-    _descriptionFocus.addListener(() => setState(() {}));
-    _accountFocus.addListener(() => setState(() {}));
-    _categoryFocus.addListener(() => setState(() {}));
-    _priceTypeFocus.addListener(() => setState(() {}));
+    _titleFocus.addListener(_refresh);
+    _priceFocus.addListener(_refresh);
+    _locationFocus.addListener(_refresh);
+    _descriptionFocus.addListener(_refresh);
+    _accountFocus.addListener(_refresh);
+    _categoryFocus.addListener(_refresh);
+    _priceTypeFocus.addListener(_refresh);
+    _dateFocus.addListener(_refresh);
+    _featureFocus.addListener(_refresh);
+    _imageFocus.addListener(_refresh);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Handle Arguments for Edit Mode
+    if (!_isEditMode) {
+      final args = ModalRoute.of(context)!.settings.arguments;
+      if (args is ServiceModel) {
+        _isEditMode = true;
+        _editingService = args;
+        _populateFields();
+      }
+    }
+  }
+
+  void _populateFields() {
+    if (_editingService == null) return;
+
+    _titleController.text = _editingService!.title;
+    _descriptionController.text = _editingService!.description;
+    _locationController.text = _editingService!.location;
+    _accountController.text = _editingService!.accountNumber ?? '';
+    _selectedCategory = categories.contains(_editingService!.categoryId) ? _editingService!.categoryId : categories.first;
+
+    // Parse Price and PriceType (Format: "Amount / Type")
+    try {
+      if (_editingService!.price.contains('/')) {
+        final parts = _editingService!.price.split('/');
+        _priceController.text = parts[0].trim();
+        final type = parts[1].trim();
+        _selectedPriceType = priceTypes.contains(type) ? type : priceTypes.first;
+      } else {
+        _priceController.text = _editingService!.price;
+        _selectedPriceType = priceTypes.first;
+      }
+    } catch (e) {
+      debugPrint("Error parsing price: $e");
+    }
+
+    // Handle Image
+    if (_editingService!.imageBase64 != null && _editingService!.imageBase64!.isNotEmpty) {
+      try {
+        _pickedImageBytes = base64Decode(_editingService!.imageBase64!);
+      } catch (e) {
+        debugPrint("Error decoding existing image: $e");
+      }
+    }
+  }
+
+  void _refresh() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
     _priceController.removeListener(_updateSummary);
+    _titleFocus.removeListener(_refresh);
+    _priceFocus.removeListener(_refresh);
+    _locationFocus.removeListener(_refresh);
+    _descriptionFocus.removeListener(_refresh);
+    _accountFocus.removeListener(_refresh);
+    _categoryFocus.removeListener(_refresh);
+    _priceTypeFocus.removeListener(_refresh);
+    _dateFocus.removeListener(_refresh);
+    _featureFocus.removeListener(_refresh);
+    _imageFocus.removeListener(_refresh);
+
     _titleController.dispose();
     _priceController.dispose();
     _locationController.dispose();
     _descriptionController.dispose();
     _accountController.dispose();
     _dateController.dispose();
+
+    _titleFocus.dispose();
+    _priceFocus.dispose();
+    _locationFocus.dispose();
+    _descriptionFocus.dispose();
+    _accountFocus.dispose();
+    _categoryFocus.dispose();
+    _priceTypeFocus.dispose();
+    _dateFocus.dispose();
+    _featureFocus.dispose();
+    _imageFocus.dispose();
     super.dispose();
   }
 
@@ -101,16 +188,41 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
     } catch (e) { return 0.0; }
   }
 
-  double get _totalSummaryPrice => _baseServicePrice + _boostPrice;
+  double get _totalSummaryPrice => serviceprice + _boostPrice;
 
   Future<void> _pickImage() async {
-    final XFile? pickedFile = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 70);
-    if (pickedFile != null) {
-      final bytes = await pickedFile.readAsBytes();
-      setState(() {
-        _pickedImageBytes = bytes;
-        _pickedImagePath = pickedFile.path;
-      });
+    final XFile? pickedFile = await _picker.pickImage(
+      source: ImageSource.gallery, 
+      imageQuality: 60, // Reduced for faster uploads
+    );
+
+    if (pickedFile == null) return;
+
+    try {
+      if (kIsWeb) {
+        // WEB: Use bytes directly, no file path
+        final bytes = await pickedFile.readAsBytes();
+        setState(() {
+          _pickedImageBytes = bytes;
+          _pickedImagePath = null; // Web doesn't use file paths
+        });
+        debugPrint("📸 [WEB] Image picked - Size: ${bytes.lengthInBytes / 1024} KB");
+      } else {
+        // MOBILE / DESKTOP: Use file path
+        final bytes = await pickedFile.readAsBytes();
+        setState(() {
+          _pickedImageBytes = bytes;
+          _pickedImagePath = pickedFile.path;
+        });
+        debugPrint("📸 [MOBILE] Image picked - Size: ${bytes.lengthInBytes / 1024} KB - Path: ${pickedFile.path}");
+      }
+    } catch (e) {
+      debugPrint("❌ Error picking image: $e");
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error picking image: $e')),
+        );
+      }
     }
   }
 
@@ -127,44 +239,58 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
   }
 
   Future<void> _submitToFirebase() async {
-    if (!_formKey.currentState!.validate() || _selectedCategory == null || _selectedPriceType == null || _pickedImagePath == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please complete all fields and select an image.')));
+    // If NOT edit mode, image is mandatory. If edit mode, image is optional (keep existing).
+    bool hasImage = _pickedImageBytes != null || (_isEditMode && (_editingService?.imageBase64?.isNotEmpty ?? false));
+
+    if (!_formKey.currentState!.validate() || _selectedCategory == null || _selectedPriceType == null || !hasImage) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please complete all fields and ensure an image is selected.')));
       return;
     }
 
     setState(() => _isLoading = true);
     try {
-      String fileName = 'services/${DateTime.now().millisecondsSinceEpoch}.jpg';
-      Reference storageRef = FirebaseStorage.instance.ref().child(fileName);
-      UploadTask uploadTask = storageRef.putFile(File(_pickedImagePath!), SettableMetadata(contentType: 'image/jpeg'));
-      TaskSnapshot snapshot = await uploadTask;
-      String downloadUrl = await snapshot.ref.getDownloadURL();
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) throw Exception("User not logged in");
 
-      String providerId = FirebaseAuth.instance.currentUser!.uid;
+      debugPrint("🚀 Starting service upload...");
+      debugPrint("👤 User UID: ${user.uid}");
+      debugPrint("🖼️ Image bytes: ${_pickedImageBytes!.lengthInBytes} bytes (${_pickedImageBytes!.lengthInBytes / 1024} KB)");
+      debugPrint("📱 Platform: ${kIsWeb ? 'WEB' : defaultTargetPlatform.toString()}");
 
-      await FirebaseFirestore.instance.collection('Services').add({
-        'providerId': providerId,
-        'status': 'pending', // Pending approval
-        'isApproved': false,
-        'title': _titleController.text.trim(),
-        'description': _descriptionController.text.trim(),
-        'price': _priceController.text.trim(),
-        'priceType': _selectedPriceType,
-        'location': _locationController.text.trim(),
-        'account': _accountController.text.trim(),
-        'date': _dateController.text.trim(),
-        'category': _selectedCategory,
-        'imageUrl': downloadUrl,
-        'boostDays': _selectedFeature ?? "0",
-        'boostCharge': _boostPrice,
-        'totalPrice': _totalSummaryPrice,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
+      final service = ServiceModel(
+        id: _isEditMode ? _editingService!.id : '', // Use existing ID if editing
+        title: _titleController.text.trim(),
+        description: _descriptionController.text.trim(),
+        price: "${_priceController.text.trim()} / $_selectedPriceType",
+        location: _locationController.text.trim(),
+        categoryId: _selectedCategory!,
+        providerId: user.uid,
+        isActive: _isEditMode ? _editingService!.isActive : true,
+        createdDate: _isEditMode ? _editingService!.createdDate : DateTime.now(),
+        imageUrl: _isEditMode ? _editingService!.imageUrl : null,
+        imageBase64: _isEditMode ? _editingService!.imageBase64 : null,
+        rating: _isEditMode ? _editingService!.rating : 4.5,
+        accountNumber: _accountController.text.trim(),
+      );
 
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Service added Successfully!')));
-      Navigator.pop(context);
+      if (_isEditMode) {
+        debugPrint("🔄 Calling FirestoreService.updateService...");
+        await FirestoreService().updateService(service, _pickedImageBytes);
+      } else {
+        debugPrint("📦 Calling FirestoreService.addService...");
+        await FirestoreService().addService(service, _pickedImageBytes!);
+      }
+      debugPrint("✅ Service upload completed successfully!");
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_isEditMode ? 'Service Updated Successfully!' : 'Service added Successfully!')));
+        Navigator.pop(context, true); // Return true to trigger refresh
+      }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+      debugPrint("❌ Failed to upload service: $e");
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+      }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -174,14 +300,12 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-       appBar: AppBar(
+      appBar: AppBar(
+        title: Text(_isEditMode ? "Edit Service" : "Add Services", style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.black)),
+        centerTitle: true,
         backgroundColor: Colors.white,
         elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black), // Back Arrow
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: const Text("Add Services",style: TextStyle(fontWeight: FontWeight.bold, fontSize: 28, color: Colors.black)),
+        iconTheme: const IconThemeData(color: Colors.black),
       ),
       body: Form(
         key: _formKey,
@@ -221,6 +345,13 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
               ),
               const SizedBox(height: 15),
 
+              _buildLabel("Account Number"),
+              _buildHoverInput(
+                focusNode: _accountFocus,
+                child: _buildTextField(controller: _accountController, hintText: "Enter Account Number", focusNode: _accountFocus, keyboardType: TextInputType.number),
+              ),
+              const SizedBox(height: 15),
+
               _buildLabel("Location"),
               _buildHoverInput(focusNode: _locationFocus, child: _buildTextField(controller: _locationController, hintText: "Enter Location", focusNode: _locationFocus)),
               const SizedBox(height: 15),
@@ -233,11 +364,24 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
               const SizedBox(height: 20),
 
               _buildLabel("Select Date"),
-              _buildHoverInput(focusNode: FocusNode(), child: _buildDateField()), // Date picker hover
+              _buildHoverInput(focusNode: _dateFocus, child: _buildDateField()), // Date picker hover
               const SizedBox(height: 20),
 
               _buildLabel("Feature This Ad (Optional)"),
-              _buildHoverInput(focusNode: FocusNode(), child: Column(children: featureOptions.map((opt) => CheckboxListTile(title: Text("${opt['label']} (PKR ${opt['price']})"), value: _selectedFeature == opt['value'], onChanged: (val) => setState(() => _selectedFeature = val! ? opt['value'] : null), activeColor: tealColor)).toList())),
+              _buildHoverInput(
+                focusNode: _featureFocus,
+                child: Column(
+                  children: featureOptions.map((opt) => CheckboxListTile(
+                    title: Text("${opt['label']} (PKR ${opt['price']})"),
+                    value: _selectedFeature == opt['value'],
+                    onChanged: (val) {
+                      _featureFocus.requestFocus();
+                      setState(() => _selectedFeature = val! ? opt['value'] : null);
+                    },
+                    activeColor: tealColor,
+                  )).toList(),
+                ),
+              ),
               const SizedBox(height: 20),
 
               _buildSummaryBox(),
@@ -245,11 +389,11 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
 
               _isLoading
                   ? const Center(child: CircularProgressIndicator())
-                  : ElevatedButton(
-                onPressed: _submitToFirebase,
-                style: ElevatedButton.styleFrom(backgroundColor: tealColor, minimumSize: const Size(double.infinity, 55), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                child: const Text("Upload Service", style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-              ),
+                  : AnimatedButton(
+                      onPressed: _submitToFirebase,
+                      text: _isEditMode ? "Update Service" : "Upload Service",
+                      color: tealColor,
+                    ),
               const SizedBox(height: 40),
             ],
           ),
@@ -292,16 +436,31 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
   Widget _buildDateField() => TextFormField(
     controller: _dateController,
     readOnly: true,
-    onTap: () => _selectDate(context),
+    focusNode: _dateFocus,
+    onTap: () {
+      try {
+        _dateFocus.requestFocus();
+        _selectDate(context);
+      } catch (e) {
+        debugPrint("DatePicker Error: $e");
+      }
+    },
     decoration: const InputDecoration(hintText: "dd/mm/yyyy", border: InputBorder.none, contentPadding: EdgeInsets.all(16), suffixIcon: Icon(Icons.calendar_today, size: 20)),
   );
 
   Widget _buildAddPictureSection() {
     bool hasImg = _pickedImageBytes != null;
     return GestureDetector(
-      onTap: _pickImage,
+      onTap: () {
+        try {
+          _imageFocus.requestFocus();
+          _pickImage();
+        } catch (e) {
+          debugPrint("ImagePicker Error: $e");
+        }
+      },
       child: _HoverContainer(
-        focusNode: FocusNode(),
+        focusNode: _imageFocus,
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.all(16),
@@ -324,10 +483,11 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
       decoration: BoxDecoration(color: tealColor.withOpacity(0.05), borderRadius: BorderRadius.circular(15), border: Border.all(color: tealColor.withOpacity(0.1))),
       child: Column(
         children: [
-          _summaryRow("Service Fee", "PKR $serviceprice"),
+          _summaryRow("Service Price", "PKR ${_baseServicePrice.toInt()}"),
+          _summaryRow("Fixed Service Fee", "PKR $serviceprice"),
           _summaryRow("Boost Charge", "PKR ${_boostPrice.toInt()}", isRed: true),
           const Divider(),
-          _summaryRow("Grand Total", "PKR ${_totalSummaryPrice.toInt()}", isBold: true),
+          _summaryRow("Total Payment", "PKR ${_totalSummaryPrice.toInt()}", isBold: true),
         ],
       ),
     );
@@ -356,7 +516,8 @@ class _HoverContainerState extends State<_HoverContainer> {
 
   @override
   Widget build(BuildContext context) {
-    bool isActive = _isHovered || widget.focusNode.hasFocus;
+    bool isDesktop = kIsWeb || defaultTargetPlatform == TargetPlatform.windows || defaultTargetPlatform == TargetPlatform.macOS || defaultTargetPlatform == TargetPlatform.linux;
+    bool isActive = (isDesktop && _isHovered) || widget.focusNode.hasFocus;
 
     return MouseRegion(
       onEnter: (_) => setState(() => _isHovered = true),
@@ -367,7 +528,7 @@ class _HoverContainerState extends State<_HoverContainer> {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: isActive ? const Color(0xFF008080) : Colors.grey.shade300, width: isActive ? 1.5 : 1.0),
+          border: Border.all(color: isActive ? const Color(0xFF00675B) : Colors.grey.shade300, width: isActive ? 1.5 : 1.0),
           boxShadow: [
             BoxShadow(
               color: isActive ? Colors.black.withOpacity(0.08) : Colors.black.withOpacity(0.03),
@@ -376,8 +537,8 @@ class _HoverContainerState extends State<_HoverContainer> {
             )
           ],
         ),
-        // Hover/Focus par card thoda upar uthega
-        transform: isActive ? (Matrix4.identity()..translate(0, -2, 0)) : Matrix4.identity(),
+        // Hover animation (translate) only on Desktop to avoid InputConnection issues on mobile
+        transform: (isDesktop && isActive) ? (Matrix4.identity()..translate(0, -2, 0)) : Matrix4.identity(),
         child: widget.child,
       ),
     );

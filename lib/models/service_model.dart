@@ -1,0 +1,93 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+class ServiceModel {
+  final String id;
+  final String title;
+  final String description;
+  final String price;
+  final String location;
+  final String? approvedStatus;
+  final bool isActive;
+  final DateTime? createdDate;
+  final String categoryId;
+  final String providerId;
+  final String? unitId;
+  final String? availableDays;
+  final int? minimumHr;
+  final String? imageUrl;
+  final String? imageBase64; // Base64 encoded image data
+  final double rating;
+  final String? timeRange;
+  final String? accountNumber;
+
+  ServiceModel({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.price,
+    required this.location,
+    this.approvedStatus,
+    this.isActive = true,
+    this.createdDate,
+    required this.categoryId,
+    required this.providerId,
+    this.unitId,
+    this.availableDays,
+    this.minimumHr,
+    this.imageUrl,
+    this.imageBase64,
+    this.rating = 4.5,
+    this.timeRange,
+    this.accountNumber,
+  });
+
+  factory ServiceModel.fromJson(Map<String, dynamic> json) {
+    DateTime? parseDate(dynamic date) {
+      if (date == null) return null;
+      if (date is Timestamp) return date.toDate();
+      if (date is String) return DateTime.tryParse(date);
+      return null;
+    }
+
+    return ServiceModel(
+      id: json['service_id']?.toString() ?? json['id']?.toString() ?? '',
+      title: json['title'] ?? '',
+      description: json['description'] ?? '',
+      price: json['price']?.toString() ?? '',
+      location: json['location'] ?? '',
+      approvedStatus: json['approved_status']?.toString() ?? json['approvedStatus']?.toString(),
+      isActive: json['is_active'] ?? json['isActive'] ?? true,
+      createdDate: parseDate(json['created_date'] ?? json['createdDate']),
+      categoryId: json['category_id']?.toString() ?? json['categoryId']?.toString() ?? '',
+      providerId: json['provider_id']?.toString() ?? json['providerId']?.toString() ?? '',
+      unitId: json['unit_id']?.toString() ?? json['unitId']?.toString(),
+      availableDays: json['available_days'] ?? json['availableDays'],
+      minimumHr: json['minimum_hr'] ?? json['minimumHr'],
+      imageUrl: json['image_url'] ?? json['imageUrl'] ?? json['imagePath'],
+      imageBase64: json['image_base64'] ?? json['imageBase64'],
+      rating: double.tryParse(json['rating']?.toString() ?? '4.5') ?? 4.5,
+      timeRange: json['timeRange'] ?? json['time_range'],
+      accountNumber: json['account_number'] ?? json['accountNumber'],
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'service_id': id,
+    'title': title,
+    'description': description,
+    'price': price,
+    'location': location,
+    'approved_status': approvedStatus,
+    'is_active': isActive,
+    'created_date': createdDate?.toIso8601String(),
+    'category_id': categoryId,
+    'provider_id': providerId,
+    'unit_id': unitId,
+    'available_days': availableDays,
+    'minimum_hr': minimumHr,
+    'image_url': imageUrl,
+    'rating': rating,
+    'time_range': timeRange,
+    'account_number': accountNumber,
+  };
+}

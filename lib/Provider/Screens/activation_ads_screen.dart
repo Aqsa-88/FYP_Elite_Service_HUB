@@ -308,23 +308,28 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
         // Go Back Button
         Padding(
           padding: const EdgeInsets.all(16.0),
-          child: ElevatedButton(
-            onPressed: () {
-              // Action to go back to Home/Dashboard
-              Navigator.of(context).pop();
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: primaryColor,
-              foregroundColor: Colors.white,
-              minimumSize: const Size(double.infinity, 50),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 320),
+              child: ElevatedButton(
+                onPressed: () {
+                  // Action to go back to Home/Dashboard
+                  Navigator.of(context).pop();
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: primaryColor,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(double.infinity, 44),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  elevation: 3,
+                ),
+                child: const Text(
+                  "Go Back to Home Screen",
+                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
+                ),
               ),
-              elevation: 5,
-            ),
-            child: const Text(
-              "Go Back to Home Screen",
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
           ),
         ),
@@ -411,11 +416,11 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
               },
               text: "Pay & Activate Ad",
               color: primaryColor,
-              height: 50,
-              fontSize: 16,
+              height: 44,
+              fontSize: 14,
             ),
           ),
-          const SizedBox(width: 15),
+          const SizedBox(width: 12),
 
           // Cancel Button: Retains original style with theme primaryColor
           Expanded(
@@ -426,16 +431,16 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.white,
                 foregroundColor: primaryColor,
-                minimumSize: const Size(double.infinity, 50),
+                minimumSize: const Size(double.infinity, 44),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  side: BorderSide(color: primaryColor, width: 2),
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(color: primaryColor, width: 1.5),
                 ),
                 elevation: 0,
               ),
               child: const Text(
                 "Cancel",
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
               ),
             ),
           ),

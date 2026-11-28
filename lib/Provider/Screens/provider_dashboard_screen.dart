@@ -235,14 +235,20 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
 
                   // Add Button
                   Positioned(
-                    bottom: 20,
+                    bottom: 16,
                     left: 20,
                     right: 20,
-                    child: AnimatedButton(
-                      onPressed: () => _goTo('/add_services'),
-                      text: "Add New Services",
-                      color: primaryTeal,
-                      height: 55,
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 300),
+                        child: AnimatedButton(
+                          onPressed: () => _goTo('/add_services'),
+                          text: "Add New Services",
+                          color: primaryTeal,
+                          height: 44,
+                          fontSize: 14.5,
+                        ),
+                      ),
                     ),
                   ),
                 ],

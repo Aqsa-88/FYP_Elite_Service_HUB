@@ -302,8 +302,9 @@ class _LoginPageState extends State<LoginPage> {
                                     },
                                     text: 'Send',
                                     color: const Color(0xFF00675B),
-                                    height: 45,
-                                    fontSize: 16,
+                                    width: 96,
+                                    height: 38,
+                                    fontSize: 14,
                                   ),
                                 ],
                               );
@@ -328,9 +329,14 @@ class _LoginPageState extends State<LoginPage> {
                   // Login Button
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 8.0),
-                    child: AnimatedButton(
-                      onPressed: _isLoading ? null : _login,
-                      text: 'Login',
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 320),
+                        child: AnimatedButton(
+                          onPressed: _isLoading ? null : _login,
+                          text: 'Login',
+                        ),
+                      ),
                     ),
                   ),
 

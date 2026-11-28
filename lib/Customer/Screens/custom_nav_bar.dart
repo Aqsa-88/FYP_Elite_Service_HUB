@@ -12,7 +12,7 @@ class CustomNavBar extends StatelessWidget {
     required this.onItemTapped,
   });
 
-  // روٹس کی ترتیب: [Home, Inbox, Alerts, Favorites, Profile]
+  // Routes order: [Home, Inbox, Alerts, Favorites, Profile]
   final List<String> _routes = const [
     '/Customerdashboard', // 0
     '/MessageListScreen', // 1
@@ -23,112 +23,112 @@ class CustomNavBar extends StatelessWidget {
 
   void _navigateToRoute(BuildContext context, int index) {
     onItemTapped(index);
-    // PushReplacementNamed استعمال کریں تاکہ Navigation Stack صاف رہے۔
     Navigator.pushReplacementNamed(context, _routes[index]);
   }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      // 💥 یہاں تبدیلی کی گئی ہے 💥
-      decoration: BoxDecoration(
-        color: Colors.white,
-        // ✅ بارڈر ریڈیئس (Corner Radius) شامل کیا گیا
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(20),
-          topRight: Radius.circular(20),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            spreadRadius: 0,
-            blurRadius: 10,
-            offset: const Offset(0, -3), // Shadow اوپر کی طرف
+    final FirestoreService firestoreService = FirestoreService();
+
+    return SafeArea(
+      top: false,
+      child: Center(
+        heightFactor: 1.0,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: Container(
+            height: 52,
+            margin: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.10),
+                  spreadRadius: 0,
+                  blurRadius: 12,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(24),
+              child: BottomNavigationBar(
+                backgroundColor: Colors.transparent,
+                elevation: 0,
+                iconSize: 21,
+                selectedFontSize: 0,
+                unselectedFontSize: 0,
+                items: <BottomNavigationBarItem>[
+                  BottomNavigationBarItem(
+                    icon: Icon(selectedIndex == 0 ? Icons.home : Icons.home_outlined),
+                    label: 'Home',
+                  ),
+                  BottomNavigationBarItem(
+                    icon: StreamBuilder<int>(
+                      stream: firestoreService.getTotalUnreadMessagesCount(),
+                      builder: (context, snapshot) {
+                        int totalUnread = snapshot.data ?? 0;
+                        return _buildBadgeIcon(
+                          selectedIndex == 1 ? Icons.email : Icons.mail_outline,
+                          totalUnread,
+                          Colors.redAccent,
+                        );
+                      },
+                    ),
+                    label: 'Inbox',
+                  ),
+                  BottomNavigationBarItem(
+                    icon: StreamBuilder<QuerySnapshot>(
+                      stream: firestoreService.getNotifications(),
+                      builder: (context, snapshot) {
+                        int unreadNotifications = 0;
+                        if (snapshot.hasData) {
+                          unreadNotifications = snapshot.data!.docs
+                              .where((doc) => (doc.data() as Map<String, dynamic>)['isRead'] == false)
+                              .length;
+                        }
+                        return _buildBadgeIcon(
+                          selectedIndex == 2 ? Icons.notifications : Icons.notifications_none,
+                          unreadNotifications,
+                          Colors.orange.shade700,
+                        );
+                      },
+                    ),
+                    label: 'Alerts',
+                  ),
+                  BottomNavigationBarItem(
+                    icon: Icon(selectedIndex == 3 ? Icons.favorite : Icons.favorite_border),
+                    label: 'Favorites',
+                  ),
+                  BottomNavigationBarItem(
+                    icon: Container(
+                      padding: selectedIndex == 4 ? const EdgeInsets.all(1.5) : EdgeInsets.zero,
+                      decoration: BoxDecoration(
+                        border: selectedIndex == 4
+                            ? Border.all(color: const Color(0xFF00675B), width: 1.5)
+                            : null,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const CircleAvatar(
+                        radius: 10.5,
+                        backgroundColor: Colors.grey,
+                        child: Icon(Icons.person, color: Colors.white, size: 14),
+                      ),
+                    ),
+                    label: 'Profile',
+                  ),
+                ],
+                currentIndex: selectedIndex,
+                selectedItemColor: const Color(0xFF00675B),
+                unselectedItemColor: Colors.grey.shade600,
+                showSelectedLabels: false,
+                showUnselectedLabels: false,
+                type: BottomNavigationBarType.fixed,
+                onTap: (index) => _navigateToRoute(context, index),
+              ),
+            ),
           ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(20),
-          topRight: Radius.circular(20),
-        ),
-        child: BottomNavigationBar(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          items: <BottomNavigationBarItem>[
-            // Home (Index 0)
-            BottomNavigationBarItem(
-              icon: Icon(selectedIndex == 0 ? Icons.home : Icons.home_outlined),
-              label: 'Home',
-            ),
-            // Inbox/Message (Index 1)
-            BottomNavigationBarItem(
-              icon: StreamBuilder<int>(
-                stream: FirestoreService().getTotalUnreadMessagesCount(),
-                builder: (context, snapshot) {
-                  int totalUnread = snapshot.data ?? 0;
-                  return _buildBadgeIcon(
-                    selectedIndex == 1 ? Icons.email : Icons.mail_outline,
-                    totalUnread,
-                    Colors.redAccent,
-                  );
-                },
-              ),
-              label: 'Inbox',
-            ),
-            // Notifications/Alerts (Index 2)
-            BottomNavigationBarItem(
-              icon: StreamBuilder<QuerySnapshot>(
-                stream: FirestoreService().getNotifications(),
-                builder: (context, snapshot) {
-                  int unreadNotifications = 0;
-                  if (snapshot.hasData) {
-                    unreadNotifications = snapshot.data!.docs
-                        .where((doc) => (doc.data() as Map<String, dynamic>)['isRead'] == false)
-                        .length;
-                  }
-                  return _buildBadgeIcon(
-                    selectedIndex == 2 ? Icons.notifications : Icons.notifications_none,
-                    unreadNotifications,
-                    Colors.orange.shade700,
-                  );
-                },
-              ),
-              label: 'Alerts',
-            ),
-            // Favorites/Feedback (Index 3)
-            BottomNavigationBarItem(
-              icon: Icon(selectedIndex == 3 ? Icons.favorite : Icons.favorite_border),
-              label: 'Favorites',
-            ),
-            // Profile Picture (Index 4)
-            BottomNavigationBarItem(
-              icon: Container(
-                padding: selectedIndex == 4 ? const EdgeInsets.all(1) : EdgeInsets.zero,
-                decoration: BoxDecoration(
-                  border: selectedIndex == 4
-                      ? Border.all(color: const Color(0xFF00675B), width: 2)
-                      : null,
-                  shape: BoxShape.circle,
-                ),
-                child: const CircleAvatar(
-                  radius: 12,
-                  backgroundColor: Colors.grey,
-                  child: Icon(Icons.person, color: Colors.white, size: 16),
-                ),
-              ),
-              label: 'Profile',
-            ),
-          ],
-          currentIndex: selectedIndex,
-          selectedItemColor: const Color(0xFF00675B),
-          unselectedItemColor: Colors.grey.shade600,
-          showSelectedLabels: false,
-          showUnselectedLabels: false,
-          type: BottomNavigationBarType.fixed,
-          onTap: (index) {
-            _navigateToRoute(context, index);
-          },
         ),
       ),
     );
@@ -136,32 +136,30 @@ class CustomNavBar extends StatelessWidget {
 
   Widget _buildBadgeIcon(IconData icon, int count, Color badgeColor) {
     return SizedBox(
-      width: 36,
-      height: 36,
+      width: 26,
+      height: 24,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          Positioned.fill(
-            child: Icon(icon, size: 28),
-          ),
+          Center(child: Icon(icon, size: 21)),
           if (count > 0)
             Positioned(
-              right: -4,
+              right: -5,
               top: -4,
               child: Container(
-                padding: const EdgeInsets.all(4),
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                 decoration: BoxDecoration(
                   color: badgeColor,
                   shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 1.5),
+                  border: Border.all(color: Colors.white, width: 1.2),
                   boxShadow: [
-                    BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 4, spreadRadius: 1)
+                    BoxShadow(color: Colors.black.withOpacity(0.18), blurRadius: 3),
                   ],
                 ),
-                constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+                constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
                 child: Text(
                   '$count',
-                  style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                  style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
                   textAlign: TextAlign.center,
                   overflow: TextOverflow.visible,
                 ),

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'dart:convert';
 import '../../services/firestore_service.dart';
-import '../../models/chat.dart';
 
 class CustomNavBar extends StatelessWidget {
   final int selectedIndex;
@@ -14,9 +13,9 @@ class CustomNavBar extends StatelessWidget {
     required this.onItemTapped,
   });
 
-  // روٹس کی ترتیب: [Home, Inbox, Alerts, Favorites, Profile]
+  // Routes order: [Home, Inbox, Alerts, Favorites, Profile]
   final List<String> _routes = const [
-   '/home', // 0
+    '/home', // 0
     '/message', // 1
     '/notification', // 2
     '/feedback', // 3
@@ -32,180 +31,156 @@ class CustomNavBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final FirestoreService firestoreService = FirestoreService();
 
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF1B5E57),
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(20),
-          topRight: Radius.circular(20),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            spreadRadius: 0,
-            blurRadius: 10,
-            offset: const Offset(0, -3), // Shadow اوپر کی طرف
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(20),
-          topRight: Radius.circular(20),
-        ),
-        child: BottomNavigationBar(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          items: <BottomNavigationBarItem>[
-            // Home (Index 0)
-            BottomNavigationBarItem(
-              icon: Icon(selectedIndex == 0 ? Icons.home : Icons.home_outlined),
-              label: 'Home',
+    return SafeArea(
+      top: false,
+      child: Center(
+        heightFactor: 1.0,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: Container(
+            height: 52,
+            margin: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFF1B5E57),
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.14),
+                  spreadRadius: 0,
+                  blurRadius: 12,
+                  offset: const Offset(0, 3),
+                ),
+              ],
             ),
-            // Inbox/Message (Index 1)
-            BottomNavigationBarItem(
-              icon: StreamBuilder<int>(
-                stream: firestoreService.getTotalUnreadMessagesCount(),
-                builder: (context, snapshot) {
-                  int totalUnread = snapshot.data ?? 0;
-                  return SizedBox(
-                    width: 36,
-                    height: 36,
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Positioned.fill(
-                          child: Icon(selectedIndex == 1 ? Icons.email : Icons.mail_outline, size: 28),
-                        ),
-                        if (totalUnread > 0)
-                          Positioned(
-                            right: -4,
-                            top: -4,
-                            child: Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: BoxDecoration(
-                                color: Colors.orange.shade700,
-                                shape: BoxShape.circle,
-                                border: Border.all(color: const Color(0xFF1B5E57), width: 1.5),
-                                boxShadow: [
-                                  BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 4, spreadRadius: 1)
-                                ],
-                              ),
-                              constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
-                              child: Text(
-                                '$totalUnread',
-                                style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
-                                textAlign: TextAlign.center,
-                                overflow: TextOverflow.visible,
-                              ),
-                            ),
-                          ),
-                      ],
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(24),
+              child: BottomNavigationBar(
+                backgroundColor: Colors.transparent,
+                elevation: 0,
+                iconSize: 21,
+                selectedFontSize: 0,
+                unselectedFontSize: 0,
+                items: <BottomNavigationBarItem>[
+                  BottomNavigationBarItem(
+                    icon: Icon(selectedIndex == 0 ? Icons.home : Icons.home_outlined),
+                    label: 'Home',
+                  ),
+                  BottomNavigationBarItem(
+                    icon: StreamBuilder<int>(
+                      stream: firestoreService.getTotalUnreadMessagesCount(),
+                      builder: (context, snapshot) {
+                        int totalUnread = snapshot.data ?? 0;
+                        return _buildBadgeIcon(
+                          selectedIndex == 1 ? Icons.email : Icons.mail_outline,
+                          totalUnread,
+                        );
+                      },
                     ),
-                  );
-                },
-              ),
-              label: 'Inbox',
-            ),
-            // Notifications/Alerts (Index 2)
-            BottomNavigationBarItem(
-              icon: StreamBuilder<QuerySnapshot>(
-                stream: firestoreService.getNotifications(),
-                builder: (context, snapshot) {
-                  int unreadNotifications = 0;
-                  if (snapshot.hasData) {
-                    unreadNotifications = snapshot.data!.docs
-                        .where((doc) => (doc.data() as Map<String, dynamic>)['isRead'] == false)
-                        .length;
-                  }
-                  return SizedBox(
-                    width: 36,
-                    height: 36,
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Positioned.fill(
-                          child: Icon(selectedIndex == 2 ? Icons.notifications : Icons.notifications_none, size: 28),
-                        ),
-                        if (unreadNotifications > 0)
-                          Positioned(
-                            right: -4,
-                            top: -4,
-                            child: Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: BoxDecoration(
-                                color: Colors.orange.shade700, 
-                                shape: BoxShape.circle,
-                                border: Border.all(color: const Color(0xFF1B5E57), width: 1.5),
-                                boxShadow: [
-                                  BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 4, spreadRadius: 1)
-                                ],
-                              ),
-                              constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
-                              child: Text(
-                                '$unreadNotifications',
-                                style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
-                                textAlign: TextAlign.center,
-                              ),
-                            ),
-                          ),
-                      ],
+                    label: 'Inbox',
+                  ),
+                  BottomNavigationBarItem(
+                    icon: StreamBuilder<QuerySnapshot>(
+                      stream: firestoreService.getNotifications(),
+                      builder: (context, snapshot) {
+                        int unreadNotifications = 0;
+                        if (snapshot.hasData) {
+                          unreadNotifications = snapshot.data!.docs
+                              .where((doc) => (doc.data() as Map<String, dynamic>)['isRead'] == false)
+                              .length;
+                        }
+                        return _buildBadgeIcon(
+                          selectedIndex == 2 ? Icons.notifications : Icons.notifications_none,
+                          unreadNotifications,
+                        );
+                      },
                     ),
-                  );
-                },
-              ),
-              label: 'Alerts',
-            ),
-            // Favorites/Feedback (Index 3)
-            BottomNavigationBarItem(
-              icon: Icon(selectedIndex == 3 ? Icons.favorite : Icons.favorite_border),
-              label: 'Favorites',
-            ),
-            // Profile Picture (Index 4)
-            BottomNavigationBarItem(
-              icon: StreamBuilder<DocumentSnapshot>(
-                stream: firestoreService.getUserStream(),
-                builder: (context, snapshot) {
-                  String? profileImage;
-                  if (snapshot.hasData && snapshot.data!.exists) {
-                     final data = snapshot.data!.data() as Map<String, dynamic>?;
-                     profileImage = data?['profileImage'];
-                  }
+                    label: 'Alerts',
+                  ),
+                  BottomNavigationBarItem(
+                    icon: Icon(selectedIndex == 3 ? Icons.favorite : Icons.favorite_border),
+                    label: 'Favorites',
+                  ),
+                  BottomNavigationBarItem(
+                    icon: StreamBuilder<DocumentSnapshot>(
+                      stream: firestoreService.getUserStream(),
+                      builder: (context, snapshot) {
+                        String? profileImage;
+                        if (snapshot.hasData && snapshot.data!.exists) {
+                          final data = snapshot.data!.data() as Map<String, dynamic>?;
+                          profileImage = data?['profileImage'];
+                        }
 
-                  return Container(
-                    padding: selectedIndex == 4 ? const EdgeInsets.all(1) : EdgeInsets.zero,
-                    decoration: BoxDecoration(
-                      border: selectedIndex == 4
-                          ? Border.all(color: Colors.white, width: 2)
-                          : null,
-                      shape: BoxShape.circle,
+                        return Container(
+                          padding: selectedIndex == 4 ? const EdgeInsets.all(1.5) : EdgeInsets.zero,
+                          decoration: BoxDecoration(
+                            border: selectedIndex == 4
+                                ? Border.all(color: Colors.white, width: 1.5)
+                                : null,
+                            shape: BoxShape.circle,
+                          ),
+                          child: CircleAvatar(
+                            radius: 10.5,
+                            backgroundColor: Colors.white.withOpacity(0.2),
+                            backgroundImage: profileImage != null && profileImage.isNotEmpty
+                                ? MemoryImage(base64Decode(profileImage))
+                                : null,
+                            child: profileImage == null || profileImage.isEmpty
+                                ? const Icon(Icons.person, color: Colors.white, size: 14)
+                                : null,
+                          ),
+                        );
+                      },
                     ),
-                    child: CircleAvatar(
-                      radius: 12,
-                      backgroundColor: Colors.white.withOpacity(0.2),
-                      backgroundImage: profileImage != null && profileImage.isNotEmpty
-                          ? MemoryImage(base64Decode(profileImage))
-                          : null,
-                      child: profileImage == null || profileImage.isEmpty
-                          ? const Icon(Icons.person, color: Colors.white, size: 16)
-                          : null,
-                    ),
-                  );
-                }
+                    label: 'Profile',
+                  ),
+                ],
+                currentIndex: selectedIndex,
+                selectedItemColor: Colors.white,
+                unselectedItemColor: Colors.white.withOpacity(0.65),
+                showSelectedLabels: false,
+                showUnselectedLabels: false,
+                type: BottomNavigationBarType.fixed,
+                onTap: (index) => _navigateToRoute(context, index),
               ),
-              label: 'Profile',
             ),
-          ],
-          currentIndex: selectedIndex,
-          selectedItemColor: Colors.white,
-          unselectedItemColor: Colors.white.withOpacity(0.7),
-          showSelectedLabels: false,
-          showUnselectedLabels: false,
-          type: BottomNavigationBarType.fixed,
-          onTap: (index) {
-            _navigateToRoute(context, index);
-          },
+          ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildBadgeIcon(IconData icon, int count) {
+    return SizedBox(
+      width: 26,
+      height: 24,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Center(child: Icon(icon, size: 21)),
+          if (count > 0)
+            Positioned(
+              right: -5,
+              top: -4,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                decoration: BoxDecoration(
+                  color: Colors.orange.shade700,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: const Color(0xFF1B5E57), width: 1.2),
+                  boxShadow: [
+                    BoxShadow(color: Colors.black.withOpacity(0.18), blurRadius: 3),
+                  ],
+                ),
+                constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                child: Text(
+                  '$count',
+                  style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.visible,
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

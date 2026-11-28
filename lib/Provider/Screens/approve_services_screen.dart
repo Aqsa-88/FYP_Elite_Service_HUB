@@ -77,31 +77,36 @@ class _ApproveServicesScreenState extends State<ApproveServicesScreen> {
           // Chat with Admin Button
           Padding(
             padding: const EdgeInsets.all(16.0),
-            child: ElevatedButton.icon(
-              onPressed: () async {
-                final adminUid = await FirestoreService().getAdminUid();
-                if (adminUid != null) {
-                  if (mounted) {
-                    Navigator.pushNamed(context, '/ChatScreen', arguments: {
-                      'receiverId': adminUid,
-                      'receiverName': 'Admin',
-                    });
-                  }
-                } else {
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text("Admin account not found. Please try again later.")),
-                    );
-                  }
-                }
-              },
-              icon: const Icon(Icons.chat_bubble_outline),
-              label: const Text("Chat with Admin", style: TextStyle(fontWeight: FontWeight.bold)),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: primaryColor,
-                foregroundColor: Colors.white,
-                minimumSize: const Size(double.infinity, 55),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 320),
+                child: ElevatedButton.icon(
+                  onPressed: () async {
+                    final adminUid = await FirestoreService().getAdminUid();
+                    if (adminUid != null) {
+                      if (mounted) {
+                        Navigator.pushNamed(context, '/ChatScreen', arguments: {
+                          'receiverId': adminUid,
+                          'receiverName': 'Admin',
+                        });
+                      }
+                    } else {
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text("Admin account not found. Please try again later.")),
+                        );
+                      }
+                    }
+                  },
+                  icon: const Icon(Icons.chat_bubble_outline, size: 18),
+                  label: const Text("Chat with Admin", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: primaryColor,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(double.infinity, 44),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                ),
               ),
             ),
           ),

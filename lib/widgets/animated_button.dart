@@ -20,10 +20,10 @@ class AnimatedButton extends StatefulWidget {
     this.color = const Color(0xFF00675B), // Teal Green default
     this.textColor = Colors.white,
     this.width,
-    this.height = 56,
-    this.fontSize = 18,
+    this.height = 44,
+    this.fontSize = 14.5,
     this.fontWeight = FontWeight.w600,
-    this.borderRadius = 30.0,
+    this.borderRadius = 14.0,
     this.padding,
   });
 
@@ -80,7 +80,7 @@ class _AnimatedButtonState extends State<AnimatedButton>
         child: Container(
           width: widget.width,
           height: widget.height,
-          padding: widget.padding,
+          padding: widget.padding ?? const EdgeInsets.symmetric(horizontal: 18),
           decoration: BoxDecoration(
             color: widget.onPressed == null ? Colors.grey : widget.color,
             borderRadius: BorderRadius.circular(widget.borderRadius),
@@ -88,9 +88,9 @@ class _AnimatedButtonState extends State<AnimatedButton>
                 ? []
                 : [
                     BoxShadow(
-                      color: widget.color.withOpacity(0.3),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
+                      color: widget.color.withOpacity(0.22),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
                     ),
                   ],
           ),

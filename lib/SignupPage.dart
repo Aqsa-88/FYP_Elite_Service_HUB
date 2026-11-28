@@ -184,10 +184,15 @@ class _SignupPageState extends State<SignupPage> {
                     const SizedBox(height: 24.0),
 
                     // Signup Button
-                    AnimatedButton(
-                      onPressed: _onSignupPressed,
-                      text: 'Sign Up',
-                      color: const Color(0xFF00675B),
+                    Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 320),
+                        child: AnimatedButton(
+                          onPressed: _onSignupPressed,
+                          text: 'Sign Up',
+                          color: const Color(0xFF00675B),
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 16.0),
 

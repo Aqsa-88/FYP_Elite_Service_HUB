@@ -71,15 +71,20 @@ class HomeScreen extends StatelessWidget {
             // --- Let's Start Button: Standardized Animated Button ---
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20.0),
-              child: AnimatedButton(
-                onPressed: () {
-                  Navigator.pushNamed(context, '/login');
-                  print('Navigating to Login Page!');
-                },
-                text: "Let's Start",
-                color: const Color(0xFF00675B),
-                height: 60,
-                fontSize: 22,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 280),
+                  child: AnimatedButton(
+                    onPressed: () {
+                      Navigator.pushNamed(context, '/login');
+                      print('Navigating to Login Page!');
+                    },
+                    text: "Let's Start",
+                    color: const Color(0xFF00675B),
+                    height: 44,
+                    fontSize: 15,
+                  ),
+                ),
               ),
             ),
 

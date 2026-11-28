@@ -37,12 +37,16 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
         try {
           final doc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
           if (doc.exists && doc.data() != null) {
-            final role = doc.data()!['role'];
-            if (role == 'Customer') {
+            final role = (doc.data()!['role'] ?? '').toString().trim().toLowerCase();
+            if (role == 'customer') {
               Navigator.pushReplacementNamed(context, '/Customerdashboard');
-            } else if (role == 'Service Provider' || role == 'ServiceProvider') { 
-              // Handle both casing just in case
+            } else if (role == 'service provider' || role == 'serviceprovider') {
               Navigator.pushReplacementNamed(context, '/home'); // Provider Dashboard
+            } else if (role == 'admin') {
+              await FirebaseAuth.instance.signOut();
+              if (mounted) {
+                Navigator.pushReplacementNamed(context, '/login');
+              }
             } else {
                // Unknown role or incomplete setup
                Navigator.pushReplacementNamed(context, '/homescreen');

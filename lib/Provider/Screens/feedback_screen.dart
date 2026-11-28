@@ -17,7 +17,15 @@ class FeedbackScreen extends StatefulWidget {
 class _FeedbackScreenState extends State<FeedbackScreen> {
   int _selectedIndex = 3;
   final FirestoreService _firestoreService = FirestoreService();
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
   final String currentUserId = FirebaseAuth.instance.currentUser?.uid ?? '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   void _onItemTapped(int index) {
     setState(() {
@@ -84,6 +92,8 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
         ],
       ),
       child: TextField(
+        controller: _searchController,
+        onChanged: (value) => setState(() => _searchQuery = value.trim().toLowerCase()),
         decoration: InputDecoration(
           hintText: "Search Feedback",
           prefixIcon: const Icon(Icons.menu, color: Colors.grey),
@@ -137,7 +147,12 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                       return Center(child: Text("Error: ${snapshot.error}"));
                     }
 
-                    final feedbacks = snapshot.data ?? [];
+                    final allFeedbacks = snapshot.data ?? [];
+                    final feedbacks = _searchQuery.isEmpty
+                        ? allFeedbacks
+                        : allFeedbacks
+                            .where((f) => f.comment.toLowerCase().contains(_searchQuery))
+                            .toList();
 
                     if (feedbacks.isEmpty) {
                       return const Center(child: Text("No feedback received yet."));
@@ -199,18 +214,37 @@ class _FeedbackHoverCardState extends State<_FeedbackHoverCard> {
 
   void _fetchDetails() async {
     final FirestoreService firestoreService = FirestoreService();
-    
-    // Fetch Customer Name
-    final bookingDoc = await FirebaseFirestore.instance.collection('bookings').doc(widget.feedback.bookingId).get();
-    final userData = await firestoreService.getUserData(bookingDoc.data()?['userId'] ?? '');
-    
-    // Fetch Service Title
-    // bookingDoc already fetched above
-    
+    String customerName = 'Customer';
+    String serviceTitle = 'Service';
+
+    if (widget.feedback.bookingId.trim().isNotEmpty) {
+      final bookingDoc = await FirebaseFirestore.instance
+          .collection('bookings')
+          .doc(widget.feedback.bookingId)
+          .get();
+      if (bookingDoc.exists) {
+        final data = bookingDoc.data();
+        serviceTitle = data?['title'] ?? 'Service';
+        final userId = data?['userId']?.toString() ?? '';
+        if (userId.isNotEmpty) {
+          final userData = await firestoreService.getUserData(userId);
+          customerName = userData?['name'] ?? 'Customer';
+        }
+      }
+    } else if (widget.feedback.serviceId.trim().isNotEmpty) {
+      final serviceDoc = await FirebaseFirestore.instance
+          .collection('Services')
+          .doc(widget.feedback.serviceId)
+          .get();
+      if (serviceDoc.exists) {
+        serviceTitle = serviceDoc.data()?['title'] ?? 'Service';
+      }
+    }
+
     if (mounted) {
       setState(() {
-        _customerName = userData?['name'] ?? 'Customer';
-        _serviceTitle = bookingDoc.data()?['title'] ?? 'Service';
+        _customerName = customerName;
+        _serviceTitle = serviceTitle;
       });
     }
   }

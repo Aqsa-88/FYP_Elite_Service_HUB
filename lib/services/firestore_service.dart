@@ -640,41 +640,42 @@ class FirestoreService {
     final userData = await getUserData(user?.uid ?? '');
     final customerName = userData?['name'] ?? 'A Customer';
 
-    // 3. Notify the provider
-    await sendNotification(
-      feedback.providerId,
-      "New Feedback Received!",
-      "$customerName has given feedback on '${feedback.comment.length > 20 ? feedback.comment.substring(0, 20) + '...' : feedback.comment}'",
-      "feedback",
-      {'feedbackId': feedbackRef.id, 'serviceId': feedback.serviceId},
-    );
+    // 3. Notify the provider (only when feedback targets a valid provider)
+    if (feedback.providerId.trim().isNotEmpty) {
+      await sendNotification(
+        feedback.providerId,
+        "New Feedback Received!",
+        "$customerName has given feedback on '${feedback.comment.length > 20 ? feedback.comment.substring(0, 20) + '...' : feedback.comment}'",
+        "feedback",
+        {'feedbackId': feedbackRef.id, 'serviceId': feedback.serviceId},
+      );
+    }
   }
 
   /// Stream feedbacks for a provider or all (for admin/customer view)
   Stream<List<FeedbackModel>> getFeedbacks({String? providerId}) {
-    Query query = _firestore.collection('feedbacks').orderBy('created_at', descending: true);
-    
-    if (providerId != null) {
+    Query query = _firestore.collection('feedbacks');
+
+    if (providerId != null && providerId.trim().isNotEmpty) {
       query = query.where('provider_id', isEqualTo: providerId);
     }
 
     return query.snapshots().map((snapshot) {
       debugPrint("Firestore: getFeedbacks found ${snapshot.docs.length} docs (Provider: $providerId)");
-      return snapshot.docs.map((doc) {
+      final list = snapshot.docs.map((doc) {
         try {
           return FeedbackModel.fromJson(doc.data() as Map<String, dynamic>);
         } catch (e) {
           debugPrint("Error parsing feedback doc ${doc.id}: $e");
-          // Return a dummy or handle it. map() expects a value. 
-          // Since we can't easily filter nulls in this chain without changing return type to List<FeedbackModel?> and then filtering,
-          // we might just rethrow or return a 'valid' empty object if possible, or filter.
-          // Let's change the structure slightly to filter.
           return null;
         }
       })
       .where((item) => item != null)
       .cast<FeedbackModel>()
       .toList();
+      // Sort in-memory to avoid composite index requirements
+      list.sort((a, b) => (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0)));
+      return list;
     });
   }
 }

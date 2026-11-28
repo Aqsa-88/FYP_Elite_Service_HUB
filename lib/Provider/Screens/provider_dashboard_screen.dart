@@ -60,10 +60,6 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
     setState(() {
       _selectedIndex = index;
     });
-    if (index == 1) _goTo('/message');
-    if (index == 2) _goTo('/notification');
-    if (index == 3) _goTo('/feedback');
-    if (index == 4) _goTo('/profile');
   }
 
   final Color primaryTeal = const Color(0xFF00675B);

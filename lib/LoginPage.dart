@@ -45,15 +45,25 @@ class _LoginPageState extends State<LoginPage> {
       String? role = await _authService.getUserRole(userCredential.user!.uid);
 
       if (mounted) {
-        if (role == 'Customer') {
+        final normalizedRole = role?.trim().toLowerCase();
+        if (normalizedRole == 'customer') {
           Navigator.pushNamedAndRemoveUntil(
               context, '/Customerdashboard', (route) => false);
-        } else if (role != null) {
-          // Service Provider (or any other valid role)
-           Navigator.pushNamedAndRemoveUntil(
+        } else if (normalizedRole == 'serviceprovider' ||
+            normalizedRole == 'service provider') {
+          Navigator.pushNamedAndRemoveUntil(
               context, '/home', (route) => false);
+        } else if (normalizedRole == 'admin') {
+          await _authService.signOut();
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Admin accounts use the Web Admin Panel.'),
+              ),
+            );
+          }
         } else {
-           ScaffoldMessenger.of(context).showSnackBar(
+          ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('User role not found. Please contact support.')),
           );
         }

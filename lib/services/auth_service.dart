@@ -37,16 +37,23 @@ class AuthService {
       );
       debugPrint("✅ Firebase Auth user created: ${userCredential.user!.uid}");
 
-      // 2. Save User Details in Firestore
+      // 2. Save User Details in Firestore (rollback Auth user if Firestore write fails)
       debugPrint("💾 Saving user details to Firestore...");
-      await _firestore.collection('users').doc(userCredential.user!.uid).set({
-        'uid': userCredential.user!.uid,
-        'name': name,
-        'email': email,
-        'phone': phone,
-        'role': role,
-        'createdAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+      try {
+        await _firestore.collection('users').doc(userCredential.user!.uid).set({
+          'uid': userCredential.user!.uid,
+          'name': name,
+          'email': email,
+          'phone': phone,
+          'role': role,
+          'createdAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      } catch (firestoreError) {
+        try {
+          await userCredential.user?.delete();
+        } catch (_) {}
+        rethrow;
+      }
       debugPrint("✅ User details saved successfully!");
       
     } on FirebaseAuthException catch (e) {

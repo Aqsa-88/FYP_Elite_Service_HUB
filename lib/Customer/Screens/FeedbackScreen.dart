@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:typed_data';
 import 'dart:convert'; // Added for base64
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart'; 
@@ -23,7 +23,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   int _rating = 0;
   int _selectedIndex = 3;
   final TextEditingController _commentController = TextEditingController();
-  File? _imageFile;
+  Uint8List? _imageBytes;
   final ImagePicker _picker = ImagePicker();
   final FirestoreService _firestoreService = FirestoreService();
   bool _isSubmitting = false;
@@ -37,9 +37,12 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
         imageQuality: 50, // Lower quality for base64 storage
       );
       if (pickedFile != null) {
-        setState(() {
-          _imageFile = File(pickedFile.path);
-        });
+        final bytes = await pickedFile.readAsBytes();
+        if (mounted) {
+          setState(() {
+            _imageBytes = bytes;
+          });
+        }
       }
     } catch (e) {
       debugPrint("Error picking image: $e");
@@ -61,12 +64,11 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       String serviceId = '';
       String? imageBase64;
 
-      if (_imageFile != null) {
-        final bytes = await _imageFile!.readAsBytes();
-        imageBase64 = base64Encode(bytes);
+      if (_imageBytes != null) {
+        imageBase64 = base64Encode(_imageBytes!);
       }
 
-      if (widget.bookingId != null) {
+      if (widget.bookingId != null && widget.bookingId!.trim().isNotEmpty) {
         final bookingDoc = await FirebaseFirestore.instance
             .collection('bookings')
             .doc(widget.bookingId)
@@ -95,9 +97,25 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(backgroundColor: Color(0xFF328484), content: Text('Feedback Submitted! Provider notified.')),
+          SnackBar(
+            backgroundColor: const Color(0xFF328484),
+            content: Text(
+              providerId.isNotEmpty
+                  ? 'Feedback Submitted! Provider notified.'
+                  : 'Feedback Submitted! Thank you.',
+            ),
+          ),
         );
-        Navigator.pop(context);
+        if (Navigator.canPop(context)) {
+          Navigator.pop(context);
+        } else {
+          setState(() {
+            _rating = 0;
+            _commentController.clear();
+            _imageBytes = null;
+          });
+          Navigator.pushReplacementNamed(context, '/Customerdashboard');
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -136,7 +154,9 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
           children: [
             const SizedBox(height: 16.0),
             Text(
-              'How would you rate this Service?\n[${widget.transactionTitle}]',
+              widget.transactionTitle.trim().isNotEmpty
+                  ? 'How would you rate this Service?\n[${widget.transactionTitle}]'
+                  : 'How would you rate our Service?',
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16.0),
@@ -208,11 +228,11 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(8),
                           color: Colors.grey[200],
-                          image: _imageFile != null
-                              ? DecorationImage(image: FileImage(_imageFile!), fit: BoxFit.cover)
+                          image: _imageBytes != null
+                              ? DecorationImage(image: MemoryImage(_imageBytes!), fit: BoxFit.cover)
                               : null,
                         ),
-                        child: _imageFile == null 
+                        child: _imageBytes == null 
                           ? const Icon(Icons.camera_alt, color: Colors.grey) 
                           : null,
                       ),
@@ -222,12 +242,17 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
               ),
             ),
             
-            const SizedBox(height: 40.0),
+            const SizedBox(height: 30.0),
 
-            AnimatedButton(
-              onPressed: _isSubmitting ? () {} : _submitFeedback,
-              text: _isSubmitting ? 'Submitting...' : 'Submit Feedback',
-              color: tealGreen,
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 320),
+                child: AnimatedButton(
+                  onPressed: _isSubmitting ? () {} : _submitFeedback,
+                  text: _isSubmitting ? 'Submitting...' : 'Submit Feedback',
+                  color: tealGreen,
+                ),
+              ),
             ),
             const SizedBox(height: 20.0),
           ],

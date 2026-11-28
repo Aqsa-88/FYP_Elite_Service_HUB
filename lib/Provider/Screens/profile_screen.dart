@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'dart:io';
 import 'dart:convert';
 import 'custom_nav_bar.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -18,7 +17,6 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   int _selectedIndex = 4;
-  File? _profileImage;
   final AuthService _authService = AuthService();
   bool _isLoading = true;
 
@@ -83,7 +81,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         final bytes = await image.readAsBytes();
         final base64String = base64Encode(bytes);
         setState(() {
-           _profileImage = File(image.path);
            _profileImageUrl = base64String;
         });
       }
@@ -161,8 +158,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             backgroundColor: primaryColor.withOpacity(0.1),
                             backgroundImage: _profileImageUrl != null && _profileImageUrl!.isNotEmpty
                                 ? MemoryImage(base64Decode(_profileImageUrl!))
-                                : (_profileImage != null ? FileImage(_profileImage!) : null),
-                            child: (_profileImageUrl == null || _profileImageUrl!.isEmpty) && _profileImage == null
+                                : null,
+                            child: _profileImageUrl == null || _profileImageUrl!.isEmpty
                                 ? const Icon(Icons.person, size: 40, color: Color(0xFF00675B))
                                 : null,
                           ),

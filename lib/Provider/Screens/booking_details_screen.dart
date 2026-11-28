@@ -176,6 +176,61 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
               "Date",
               Text(dateStr, style: const TextStyle(fontSize: 15)),
             ),
+            if (booking['scheduledDate'] != null)
+              _buildDetailRow(
+                "Scheduled",
+                Text(
+                  "${booking['scheduledDate']} ${booking['scheduledTime'] ?? ''}",
+                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: primaryColor),
+                ),
+              ),
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                if (status.toLowerCase() == 'pending') ...[
+                  OutlinedButton(
+                    onPressed: () async {
+                      await _firestoreService.updateBookingStatus(booking['id'], 'Cancelled');
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text("Booking declined."), backgroundColor: Colors.red),
+                        );
+                      }
+                    },
+                    style: OutlinedButton.styleFrom(foregroundColor: cancelledColor),
+                    child: const Text("Decline"),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    onPressed: () async {
+                      await _firestoreService.updateBookingStatus(booking['id'], 'Confirmed');
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text("Booking accepted!"), backgroundColor: Colors.green),
+                        );
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(backgroundColor: primaryColor),
+                    child: const Text("Accept", style: TextStyle(color: Colors.white)),
+                  ),
+                ] else if (status.toLowerCase() == 'active' || status.toLowerCase() == 'confirmed') ...[
+                  ElevatedButton.icon(
+                    onPressed: () async {
+                      await _firestoreService.updateBookingStatus(booking['id'], 'Completed');
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text("Booking marked Completed!"), backgroundColor: Colors.green),
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.check_circle_outline, size: 16, color: Colors.white),
+                    label: const Text("Mark Completed", style: TextStyle(color: Colors.white)),
+                    style: ElevatedButton.styleFrom(backgroundColor: confirmedColor),
+                  ),
+                ],
+              ],
+            ),
           ],
         ),
       ),

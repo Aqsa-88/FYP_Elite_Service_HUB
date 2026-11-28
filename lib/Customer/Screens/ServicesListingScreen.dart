@@ -16,6 +16,7 @@ class ServicesListingScreen extends StatefulWidget {
 class _ServicesListingScreenState extends State<ServicesListingScreen> {
   final List<String> _categories = [
     'All',
+    'Saved',
     'Real Estate',
     'Car Rental',
     'House Rental',
@@ -26,9 +27,16 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
     'Tour Packages',
   ];
   int _selectedCategoryIndex = 0;
+  String _sortBy = 'Default'; // Default | PriceLow | PriceHigh | Rating
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   bool _showSearch = false;
+  final FirestoreService _firestoreService = FirestoreService();
+
+  double _extractPrice(String price) {
+    final match = RegExp(r'[\d.]+').firstMatch(price.replaceAll(',', ''));
+    return double.tryParse(match?.group(0) ?? '0') ?? 0;
+  }
 
   @override
   void initState() {
@@ -109,53 +117,97 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                   ),
                 ),
               _buildCategoryFilter(),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Sort by:',
+                      style: GoogleFonts.poppins(fontSize: 12.5, color: Colors.grey.shade700, fontWeight: FontWeight.w500),
+                    ),
+                    DropdownButton<String>(
+                      value: _sortBy,
+                      underline: const SizedBox.shrink(),
+                      style: GoogleFonts.poppins(fontSize: 12.5, color: const Color(0xFF00675B), fontWeight: FontWeight.w600),
+                      items: const [
+                        DropdownMenuItem(value: 'Default', child: Text('Default')),
+                        DropdownMenuItem(value: 'PriceLow', child: Text('Price: Low to High')),
+                        DropdownMenuItem(value: 'PriceHigh', child: Text('Price: High to Low')),
+                        DropdownMenuItem(value: 'Rating', child: Text('Top Rated')),
+                      ],
+                      onChanged: (val) {
+                        if (val != null) setState(() => _sortBy = val);
+                      },
+                    ),
+                  ],
+                ),
+              ),
               Expanded(
-                child: StreamBuilder<List<ServiceModel>>(
-                  stream: FirestoreService().getAllServices(),
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState == ConnectionState.waiting) {
-                      return const Center(child: CircularProgressIndicator());
-                    }
-                    final services = snapshot.data ?? [];
-                    
-                    // Category + Search Filtering Logic
-                    final filteredServices = services.where((service) {
-                      bool matchesCategory = true;
-                      if (_selectedCategoryIndex != 0) {
-                        final category = _categories[_selectedCategoryIndex].toLowerCase();
-                        final serviceCategory = service.categoryId.toLowerCase();
-                        matchesCategory = serviceCategory.contains(category) ||
-                            category.contains(serviceCategory) ||
-                            (category.contains('photo') && serviceCategory.contains('photo'));
-                      }
-                      final matchesSearch = _searchQuery.isEmpty ||
-                          service.title.toLowerCase().contains(_searchQuery) ||
-                          service.categoryId.toLowerCase().contains(_searchQuery) ||
-                          service.location.toLowerCase().contains(_searchQuery);
-                      return matchesCategory && matchesSearch;
-                    }).toList();
+                child: StreamBuilder<List<String>>(
+                  stream: _firestoreService.getFavoritesStream(),
+                  builder: (context, favSnap) {
+                    final favoriteIds = favSnap.data ?? [];
+                    return StreamBuilder<List<ServiceModel>>(
+                      stream: _firestoreService.getAllServices(),
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState == ConnectionState.waiting) {
+                          return const Center(child: CircularProgressIndicator());
+                        }
+                        final services = snapshot.data ?? [];
 
-                    if (filteredServices.isEmpty) {
-                      return Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.search_off, size: 64, color: Colors.grey[300]),
-                            const SizedBox(height: 16),
-                            Text(
-                              "No services in '${_categories[_selectedCategoryIndex]}'",
-                              style: GoogleFonts.poppins(color: Colors.grey),
+                        // Category + Saved + Search Filtering Logic
+                        final selectedLabel = _categories[_selectedCategoryIndex];
+                        final filteredServices = services.where((service) {
+                          bool matchesCategory = true;
+                          if (selectedLabel == 'Saved') {
+                            matchesCategory = favoriteIds.contains(service.id);
+                          } else if (_selectedCategoryIndex != 0) {
+                            final category = selectedLabel.toLowerCase();
+                            final serviceCategory = service.categoryId.toLowerCase();
+                            matchesCategory = serviceCategory.contains(category) ||
+                                category.contains(serviceCategory) ||
+                                (category.contains('photo') && serviceCategory.contains('photo'));
+                          }
+                          final matchesSearch = _searchQuery.isEmpty ||
+                              service.title.toLowerCase().contains(_searchQuery) ||
+                              service.categoryId.toLowerCase().contains(_searchQuery) ||
+                              service.location.toLowerCase().contains(_searchQuery);
+                          return matchesCategory && matchesSearch;
+                        }).toList();
+
+                        if (_sortBy == 'PriceLow') {
+                          filteredServices.sort((a, b) => _extractPrice(a.price).compareTo(_extractPrice(b.price)));
+                        } else if (_sortBy == 'PriceHigh') {
+                          filteredServices.sort((a, b) => _extractPrice(b.price).compareTo(_extractPrice(a.price)));
+                        } else if (_sortBy == 'Rating') {
+                          filteredServices.sort((a, b) => b.rating.compareTo(a.rating));
+                        }
+
+                        if (filteredServices.isEmpty) {
+                          return Center(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.search_off, size: 64, color: Colors.grey[300]),
+                                const SizedBox(height: 16),
+                                Text(
+                                  "No services in '$selectedLabel'",
+                                  style: GoogleFonts.poppins(color: Colors.grey),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                      );
-                    }
+                          );
+                        }
 
-                    return ListView.builder(
-                      padding: const EdgeInsets.all(16),
-                      itemCount: filteredServices.length,
-                      itemBuilder: (context, index) {
-                        return _buildServiceCard(filteredServices[index]);
+                        return ListView.builder(
+                          padding: const EdgeInsets.all(16),
+                          itemCount: filteredServices.length,
+                          itemBuilder: (context, index) {
+                            final svc = filteredServices[index];
+                            return _buildServiceCard(svc, favoriteIds.contains(svc.id));
+                          },
+                        );
                       },
                     );
                   },
@@ -207,7 +259,7 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
   }
 
 
-  Widget _buildServiceCard(ServiceModel service) {
+  Widget _buildServiceCard(ServiceModel service, bool isSaved) {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
@@ -305,7 +357,26 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      const Icon(Icons.bookmark_border, size: 20, color: Colors.black54),
+                      IconButton(
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        icon: Icon(
+                          isSaved ? Icons.bookmark : Icons.bookmark_border,
+                          size: 22,
+                          color: isSaved ? const Color(0xFF00675B) : Colors.black54,
+                        ),
+                        onPressed: () async {
+                          final savedNow = await _firestoreService.toggleFavorite(service.id);
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                duration: const Duration(seconds: 1),
+                                content: Text(savedNow ? 'Saved to Favorites' : 'Removed from Favorites'),
+                              ),
+                            );
+                          }
+                        },
+                      ),
                       const SizedBox(width: 12),
                       GestureDetector(
                         onTap: () {

@@ -228,7 +228,24 @@ class _AnimatedServiceCardState extends State<_AnimatedServiceCard> {
                 Text(statusText, style: TextStyle(fontWeight: FontWeight.bold, color: statusColor)),
               ],
             ),
-            // Rejection reason is not currently in ServiceModel, so omitted for now as per instructions to use real data
+            if (status == 'Rejected' &&
+                widget.service.rejectionReason != null &&
+                widget.service.rejectionReason!.trim().isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.red.shade50,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.red.shade200),
+                ),
+                child: Text(
+                  "Admin Reason: ${widget.service.rejectionReason}",
+                  style: TextStyle(color: Colors.red.shade800, fontSize: 12.5, fontWeight: FontWeight.w500),
+                ),
+              ),
+            ],
             const Divider(height: 25),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,

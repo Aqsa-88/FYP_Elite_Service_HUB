@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'dart:convert'; // Import this
+import 'package:intl/intl.dart';
+import 'dart:convert';
 import '../../models/service_model.dart';
+import '../../models/feedback.dart';
 import '../../services/firestore_service.dart';
 import '../../widgets/animated_button.dart';
 
@@ -22,6 +24,8 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
   String _providerName = 'Loading...';
   String? _providerImage;
   String? _providerPhone;
+  DateTime? _selectedDate;
+  TimeOfDay? _selectedTime;
 
   @override
   void initState() {
@@ -60,10 +64,14 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _buildHeaderSection(),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 20),
+                  _buildScheduleSection(),
+                  const SizedBox(height: 20),
                   _buildDescriptionSection(),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 20),
                   _buildContactSection(context),
+                  const SizedBox(height: 24),
+                  _buildReviewsSection(),
                   const SizedBox(height: 100), // Space for bottom button
                 ],
               ),
@@ -84,6 +92,21 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
         icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white),
         onPressed: () => Navigator.pop(context),
       ),
+      actions: [
+        StreamBuilder<List<String>>(
+          stream: _firestoreService.getFavoritesStream(),
+          builder: (context, favSnap) {
+            final isSaved = (favSnap.data ?? []).contains(widget.service.id);
+            return IconButton(
+              icon: Icon(
+                isSaved ? Icons.bookmark : Icons.bookmark_border,
+                color: Colors.white,
+              ),
+              onPressed: () => _firestoreService.toggleFavorite(widget.service.id),
+            );
+          },
+        ),
+      ],
       flexibleSpace: FlexibleSpaceBar(
         background: Stack(
           fit: StackFit.expand,
@@ -348,7 +371,176 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
 
   bool _isBooking = false;
 
+  Future<void> _pickScheduleDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate ?? now,
+      firstDate: now,
+      lastDate: now.add(const Duration(days: 180)),
+    );
+    if (picked != null && mounted) {
+      setState(() => _selectedDate = picked);
+    }
+  }
+
+  Future<void> _pickScheduleTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _selectedTime ?? TimeOfDay.now(),
+    );
+    if (picked != null && mounted) {
+      setState(() => _selectedTime = picked);
+    }
+  }
+
+  Widget _buildScheduleSection() {
+    final dateText = _selectedDate != null
+        ? DateFormat('dd MMM yyyy').format(_selectedDate!)
+        : 'Select Date';
+    final timeText = _selectedTime != null
+        ? _selectedTime!.format(context)
+        : 'Select Time';
+
+    return Card(
+      elevation: 2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+      child: Padding(
+        padding: const EdgeInsets.all(14.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Preferred Schedule',
+              style: GoogleFonts.poppins(fontSize: 15, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _pickScheduleDate,
+                    icon: const Icon(Icons.calendar_today, size: 16, color: Color(0xFF00675B)),
+                    label: Text(dateText, style: GoogleFonts.poppins(fontSize: 12.5, color: Colors.black87)),
+                    style: OutlinedButton.styleFrom(
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _pickScheduleTime,
+                    icon: const Icon(Icons.access_time, size: 16, color: Color(0xFF00675B)),
+                    label: Text(timeText, style: GoogleFonts.poppins(fontSize: 12.5, color: Colors.black87)),
+                    style: OutlinedButton.styleFrom(
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildReviewsSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Customer Reviews',
+          style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 10),
+        StreamBuilder<List<FeedbackModel>>(
+          stream: _firestoreService.getServiceFeedbacks(widget.service.id),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final reviews = snapshot.data ?? [];
+            if (reviews.isEmpty) {
+              return Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade50,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  'No reviews yet for this service.',
+                  style: GoogleFonts.poppins(color: Colors.grey, fontSize: 13),
+                ),
+              );
+            }
+            return Column(
+              children: reviews.map((r) {
+                final dateStr = r.createdAt != null
+                    ? DateFormat('dd MMM yyyy').format(r.createdAt!)
+                    : '';
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            ...List.generate(
+                              5,
+                              (i) => Icon(
+                                i < r.rating.round() ? Icons.star : Icons.star_border,
+                                size: 16,
+                                color: Colors.amber,
+                              ),
+                            ),
+                            const Spacer(),
+                            Text(dateStr, style: GoogleFonts.poppins(fontSize: 11, color: Colors.grey)),
+                          ],
+                        ),
+                        if (r.comment.trim().isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text(r.comment, style: GoogleFonts.poppins(fontSize: 13)),
+                        ],
+                        if (r.providerReply != null && r.providerReply!.trim().isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            'Provider Reply: ${r.providerReply}',
+                            style: GoogleFonts.poppins(
+                              fontSize: 12,
+                              color: const Color(0xFF00675B),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                );
+              }).toList(),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
   void _handleBookNow() async {
+    if (_selectedDate == null || _selectedTime == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Please select your preferred date and time slot first."),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
     setState(() => _isBooking = true);
     try {
       final alreadyBooked = await _firestoreService.hasActiveBooking(widget.service.id);
@@ -372,6 +564,8 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
         location: widget.service.location,
         description: widget.service.description,
         serviceImage: widget.service.imageBase64 ?? widget.service.imageUrl,
+        scheduledDate: DateFormat('dd MMM yyyy').format(_selectedDate!),
+        scheduledTime: _selectedTime!.format(context),
       );
       
       if (mounted) {

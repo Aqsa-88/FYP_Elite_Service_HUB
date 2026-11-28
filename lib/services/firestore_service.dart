@@ -535,6 +535,41 @@ class FirestoreService {
 
   // --- Booking Methods ---
 
+  /// Stream user's saved favorite service IDs
+  Stream<List<String>> getFavoritesStream() {
+    final user = _auth.currentUser;
+    if (user == null) return Stream.value([]);
+    return _firestore.collection('users').doc(user.uid).snapshots().map((doc) {
+      final data = doc.data();
+      final favs = data?['favorites'];
+      if (favs is List) {
+        return favs.map((e) => e.toString()).toList();
+      }
+      return <String>[];
+    });
+  }
+
+  /// Toggle a service ID in user's favorites list
+  Future<bool> toggleFavorite(String serviceId) async {
+    final user = _auth.currentUser;
+    if (user == null) return false;
+    final docRef = _firestore.collection('users').doc(user.uid);
+    final snap = await docRef.get();
+    final List<dynamic> current = snap.data()?['favorites'] is List ? snap.data()!['favorites'] : [];
+    final isSaved = current.contains(serviceId);
+    if (isSaved) {
+      await docRef.set({
+        'favorites': FieldValue.arrayRemove([serviceId]),
+      }, SetOptions(merge: true));
+      return false;
+    } else {
+      await docRef.set({
+        'favorites': FieldValue.arrayUnion([serviceId]),
+      }, SetOptions(merge: true));
+      return true;
+    }
+  }
+
   /// Create a new booking
   Future<String> createBooking({
     required String providerId,
@@ -544,6 +579,8 @@ class FirestoreService {
     required String location,
     required String description,
     required String? serviceImage,
+    String? scheduledDate,
+    String? scheduledTime,
   }) async {
     final user = _auth.currentUser;
     if (user == null) throw Exception("User not logged in");
@@ -558,14 +595,19 @@ class FirestoreService {
       'description': description,
       'bookingStatus': 'Pending',
       'serviceImage': serviceImage,
+      if (scheduledDate != null) 'scheduledDate': scheduledDate,
+      if (scheduledTime != null) 'scheduledTime': scheduledTime,
       'timestamp': FieldValue.serverTimestamp(),
     });
 
     if (providerId.trim().isNotEmpty) {
+      final slotText = (scheduledDate != null && scheduledTime != null)
+          ? ' for $scheduledDate at $scheduledTime'
+          : '';
       await sendNotification(
         providerId,
         'New Booking Request!',
-        'A customer requested to book "$title".',
+        'A customer requested to book "$title"$slotText.',
         'booking',
         {'bookingId': docRef.id, 'serviceId': serviceId},
       );
@@ -772,6 +814,22 @@ class FirestoreService {
     if (updates.isNotEmpty) {
       await _firestore.collection('feedbacks').doc(feedbackId).update(updates);
     }
+  }
+
+  /// Stream feedbacks for a specific service
+  Stream<List<FeedbackModel>> getServiceFeedbacks(String serviceId) {
+    if (serviceId.trim().isEmpty) return Stream.value([]);
+    return _firestore
+        .collection('feedbacks')
+        .where('service_id', isEqualTo: serviceId)
+        .snapshots()
+        .map((snapshot) {
+      final list = snapshot.docs
+          .map((doc) => FeedbackModel.fromJson(doc.data(), docId: doc.id))
+          .toList();
+      list.sort((a, b) => (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0)));
+      return list;
+    });
   }
 
   /// Stream feedbacks submitted by current Customer

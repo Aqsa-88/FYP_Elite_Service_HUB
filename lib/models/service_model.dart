@@ -19,6 +19,7 @@ class ServiceModel {
   final double rating;
   final String? timeRange;
   final String? accountNumber;
+  final String? rejectionReason;
 
   ServiceModel({
     required this.id,
@@ -39,6 +40,7 @@ class ServiceModel {
     this.rating = 4.5,
     this.timeRange,
     this.accountNumber,
+    this.rejectionReason,
   });
 
   factory ServiceModel.fromJson(Map<String, dynamic> json) {
@@ -68,6 +70,7 @@ class ServiceModel {
       rating: double.tryParse(json['rating']?.toString() ?? '4.5') ?? 4.5,
       timeRange: json['timeRange'] ?? json['time_range'],
       accountNumber: json['account_number'] ?? json['accountNumber'],
+      rejectionReason: json['rejection_reason']?.toString() ?? json['rejectionReason']?.toString(),
     );
   }
 

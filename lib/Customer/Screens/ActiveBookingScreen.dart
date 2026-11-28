@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'dart:convert';
 import '../../widgets/animated_button.dart';
 import '../../services/firestore_service.dart';
+import 'FeedbackScreen.dart';
 
 class ActiveBookingScreen extends StatefulWidget {
   const ActiveBookingScreen({Key? key}) : super(key: key);
@@ -246,13 +247,17 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(
-                              color: status == 'Active' ? Colors.green.withOpacity(0.1) : Colors.orange.withOpacity(0.1),
+                              color: (status == 'Active' || status == 'Confirmed' || status == 'Completed')
+                                  ? Colors.green.withOpacity(0.1)
+                                  : (status == 'Cancelled' ? Colors.red.withOpacity(0.1) : Colors.orange.withOpacity(0.1)),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
                               status.toString(),
                               style: GoogleFonts.poppins(
-                                color: status == 'Active' ? Colors.green : Colors.orange,
+                                color: (status == 'Active' || status == 'Confirmed' || status == 'Completed')
+                                    ? Colors.green
+                                    : (status == 'Cancelled' ? Colors.red : Colors.orange),
                                 fontWeight: FontWeight.bold,
                                 fontSize: 10,
                               ),
@@ -264,6 +269,11 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                         "${booking['price'] ?? 'Price'}", 
                         style: GoogleFonts.poppins(color: const Color(0xFF00675B), fontWeight: FontWeight.w600)
                       ),
+                      if (booking['scheduledDate'] != null)
+                        Text(
+                          "Schedule: ${booking['scheduledDate']} ${booking['scheduledTime'] ?? ''}",
+                          style: GoogleFonts.poppins(color: Colors.black87, fontSize: 11.5),
+                        ),
                       Row(
                         children: [
                           const Icon(Icons.location_on, size: 14, color: Colors.grey),
@@ -323,14 +333,14 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                     ),
                   ),
                 ],
-                if (status == 'Active') ...[
+                if (status == 'Active' || status == 'Confirmed') ...[
                   Expanded(
                     child: AnimatedButton(
                       onPressed: () => _showBookingDetails(booking),
                       text: "View Details",
                       color: const Color(0xFF00675B),
-                      height: 45,
-                      fontSize: 14,
+                      height: 40,
+                      fontSize: 13.5,
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -339,8 +349,29 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                       onPressed: () => _showCancelAndChatPopup(booking),
                       text: "Cancel",
                       color: Colors.orange[400]!,
-                      height: 45,
-                      fontSize: 14,
+                      height: 40,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                ],
+                if (status == 'Completed') ...[
+                  Expanded(
+                    child: AnimatedButton(
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => FeedbackScreen(
+                              transactionTitle: booking['title']?.toString() ?? 'Service',
+                              bookingId: booking['id']?.toString(),
+                            ),
+                          ),
+                        );
+                      },
+                      text: "Leave Feedback",
+                      color: const Color(0xFF00675B),
+                      height: 40,
+                      fontSize: 13.5,
                     ),
                   ),
                 ],

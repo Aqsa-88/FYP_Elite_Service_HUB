@@ -179,6 +179,7 @@ class _SelectRolePageState extends State<SelectRolePage> {
             ),
         ],
       ),
+      ),
     );
   }
 }

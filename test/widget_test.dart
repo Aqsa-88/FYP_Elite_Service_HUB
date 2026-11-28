@@ -45,6 +45,41 @@ void main() {
       expect(AppValidators.extractNumericPrice('PKR 2500.50'), 2500.50);
       expect(AppValidators.extractNumericPrice('Free'), 0.0);
     });
+
+    test('validates JazzCash wallet phones and emails', () {
+      expect(AppValidators.isValidMobileWallet('0300-1234567'), isTrue);
+      expect(AppValidators.isValidMobileWallet('03121234567'), isTrue);
+      expect(AppValidators.isValidMobileWallet('0421234567'), isFalse);
+      expect(AppValidators.isValidEmail('user@example.com'), isTrue);
+      expect(AppValidators.isValidEmail('invalid-email'), isFalse);
+    });
+
+    test('excludes provider Ad Boost expenses from net earnings', () {
+      final txs = [
+        (
+          title: 'AC Repair (Debit Card)',
+          amount: '3000',
+          userId: 'cust-1',
+          providerId: 'prov-1',
+          status: 'Completed',
+        ),
+        (
+          title: 'Ad Boost (7 Days - Card): AC Repair',
+          amount: '500',
+          userId: 'prov-1',
+          providerId: 'prov-1',
+          status: 'Completed',
+        ),
+        (
+          title: 'Cancelled Booking',
+          amount: '2000',
+          userId: 'cust-2',
+          providerId: 'prov-1',
+          status: 'Pending',
+        ),
+      ];
+      expect(AppValidators.calculateProviderEarnings(txs, 'prov-1'), 3000.0);
+    });
   });
 
   group('Models serialization', () {

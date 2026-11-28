@@ -90,11 +90,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _saveProfile() async {
+    final name = _nameController.text.trim();
+    final phone = _phoneController.text.trim();
+    final digits = phone.replaceAll(RegExp(r'\D'), '');
+    if (name.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Name cannot be empty."), backgroundColor: Colors.red),
+      );
+      return;
+    }
+    if (digits.length < 10) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Please enter a valid phone number (min 10 digits)."), backgroundColor: Colors.red),
+      );
+      return;
+    }
+
     setState(() => _isLoading = true);
     try {
       await _firestoreService.updateUserProfile(
-        name: _nameController.text.trim(),
-        phone: _phoneController.text.trim(),
+        name: name,
+        phone: phone,
         base64Image: _profileImageUrl,
       );
       

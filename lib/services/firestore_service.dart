@@ -1,5 +1,5 @@
+import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:elite_services_hub/models/transaction_model.dart';
@@ -17,17 +17,25 @@ class FirestoreService {
   
   String getCurrentUserId() => _auth.currentUser?.uid ?? '';
   
-  /// Find Admin UID (Assuming admin@gmail.com or role 'Admin')
+  static const int maxBase64Chars = 700000;
+
+  String _encodeBoundedBase64(Uint8List imageBytes) {
+    final encoded = base64Encode(imageBytes);
+    if (encoded.length > maxBase64Chars) {
+      throw Exception('Selected image is too large for database storage. Please choose an image under 500 KB.');
+    }
+    return encoded;
+  }
+
+  /// Find Admin UID by role without hardcoding personal credentials
   Future<String?> getAdminUid() async {
     try {
-      // Try by role first
-      final query = await _firestore.collection('users').where('role', isEqualTo: 'Admin').limit(1).get();
+      final query = await _firestore
+          .collection('users')
+          .where('role', whereIn: const ['Admin', 'admin'])
+          .limit(1)
+          .get();
       if (query.docs.isNotEmpty) return query.docs.first.id;
-      
-      // Try by email as fallback
-      final queryEmail = await _firestore.collection('users').where('email', isEqualTo: 'admin@gmail.com').limit(1).get();
-      if (queryEmail.docs.isNotEmpty) return queryEmail.docs.first.id;
-      
       return null;
     } catch (e) {
       debugPrint("Error finding Admin UID: $e");
@@ -37,53 +45,43 @@ class FirestoreService {
 
   // --- COLLECTION NAMES ---
   static const String servicesCollection = 'Services';
+  static const String bookedSlotsCollection = 'booked_slots';
 
   // --- SERVICE OPERATIONS ---
 
-  /// Add a new service to Firestore with base64 image (NO Storage needed!)
+  /// Add a new service to Firestore with base64 image (Spark-plan safe, <=700KB base64)
   Future<String> addService(ServiceModel service, Uint8List? imageBytes) async {
     try {
       String? base64Image;
 
-      // 1. Convert image to base64 if provided (stored in Firestore, no Storage!)
       if (imageBytes != null) {
-        debugPrint("📤 Converting image to base64 for Firestore storage...");
-        debugPrint("🖼️ Image size: ${imageBytes.lengthInBytes} bytes (${imageBytes.lengthInBytes / 1024} KB)");
-        
-        // Warning if image is large
-        if (imageBytes.lengthInBytes > 500000) { // 500KB
-          debugPrint("⚠️ WARNING: Image size over 500KB - may cause performance issues!");
-        }
-        
-        // Convert to base64
-        base64Image = base64Encode(imageBytes);
-        debugPrint("✅ Image converted to base64 (${base64Image.length} characters)");
+        base64Image = _encodeBoundedBase64(imageBytes);
       }
 
-      // 2. Generate Doc ID first to sync with service_id
       DocumentReference docRef = _firestore.collection(servicesCollection).doc();
-      
+
       final Map<String, dynamic> data = service.toJson();
-      data['service_id'] = docRef.id; // Sync ID
+      data['service_id'] = docRef.id;
       data['category_id'] = AppCategories.normalize(service.categoryId);
-      data['image_base64'] = base64Image; // Store base64 image directly
-      data['image_url'] = null; // No Storage URL needed
+      data['image_base64'] = base64Image;
+      data['image_url'] = null;
       data['provider_id'] = _auth.currentUser?.uid ?? service.providerId;
+      data['approved_status'] = 'Pending';
+      data['is_active'] = false;
+      data['is_featured'] = false;
+      data['boost_days'] = 0;
       data['created_date'] = FieldValue.serverTimestamp();
 
-      debugPrint("💾 Saving service with base64 image to Firestore...");
       await docRef.set(data);
-      debugPrint("✅ Service successfully uploaded to Firestore: ${docRef.id}");
       return docRef.id;
     } catch (e, stackTrace) {
       debugPrint("❌ Error adding service: $e");
       debugPrint("📍 Stack trace: $stackTrace");
-      debugPrint("🔍 Error type: ${e.runtimeType}");
       rethrow;
     }
   }
 
-  /// Update an existing service in Firestore (keeps approval/active status controlled by Admin)
+  /// Update an existing service in Firestore (resubmits Rejected services as Pending)
   Future<void> updateService(ServiceModel service, Uint8List? imageBytes) async {
     try {
       final Map<String, dynamic> data = {
@@ -96,8 +94,14 @@ class FirestoreService {
         'updated_date': FieldValue.serverTimestamp(),
       };
 
+      if ((service.approvedStatus ?? '').trim().toLowerCase() == 'rejected') {
+        data['approved_status'] = 'Pending';
+        data['is_active'] = false;
+        data['rejection_reason'] = '';
+      }
+
       if (imageBytes != null) {
-        data['image_base64'] = base64Encode(imageBytes);
+        data['image_base64'] = _encodeBoundedBase64(imageBytes);
         data['image_url'] = null;
       }
 
@@ -528,10 +532,14 @@ class FirestoreService {
   Future<void> updateUserStatus(bool isOnline) async {
     final user = _auth.currentUser;
     if (user == null) return;
-    await _firestore.collection('users').doc(user.uid).set({
-      'isOnline': isOnline,
-      'lastSeen': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    try {
+      await _firestore.collection('users').doc(user.uid).update({
+        'isOnline': isOnline,
+        'lastSeen': FieldValue.serverTimestamp(),
+      });
+    } catch (_) {
+      // Ignore if profile doc has not been created yet or user was suspended
+    }
   }
 
   Stream<DocumentSnapshot> getUserStatus(String userId) {
@@ -541,10 +549,14 @@ class FirestoreService {
   // --- NOTIFICATION OPERATIONS ---
 
   Future<void> sendNotification(String userId, String title, String body, String type, Map<String, dynamic> data) async {
+    final safeTitle = title.length > 120 ? title.substring(0, 120) : title;
+    final safeBody = body.length > 600 ? body.substring(0, 600) : body;
+    final senderId = _auth.currentUser?.uid;
     await _firestore.collection('notifications').add({
       'userId': userId,
-      'title': title,
-      'body': body,
+      if (senderId != null) 'senderId': senderId,
+      'title': safeTitle,
+      'body': safeBody,
       'type': type,
       'data': data,
       'isRead': false,
@@ -589,10 +601,15 @@ class FirestoreService {
     final Map<String, dynamic> updates = {};
     if (name != null) updates['name'] = name;
     if (phone != null) updates['phone'] = phone;
-    if (base64Image != null) updates['profileImage'] = base64Image;
+    if (base64Image != null) {
+      if (base64Image.length > maxBase64Chars) {
+        throw Exception('Profile image is too large. Please choose a smaller photo under 500 KB.');
+      }
+      updates['profileImage'] = base64Image;
+    }
 
     if (updates.isNotEmpty) {
-      await _firestore.collection('users').doc(user.uid).set(updates, SetOptions(merge: true));
+      await _firestore.collection('users').doc(user.uid).update(updates);
     }
   }
 
@@ -640,7 +657,12 @@ class FirestoreService {
     }
   }
 
-  /// Create a new booking
+  String _buildSlotDocId(String serviceId, String scheduledDate, String scheduledTime) {
+    final raw = '${serviceId}_${scheduledDate}_$scheduledTime';
+    return raw.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+  }
+
+  /// Create a new booking with atomic slot lock (Spark-safe)
   Future<String> createBooking({
     required String providerId,
     required String serviceId,
@@ -654,13 +676,37 @@ class FirestoreService {
   }) async {
     final user = _auth.currentUser;
     if (user == null) throw Exception("User not logged in");
+    if (providerId == user.uid) {
+      throw Exception("You cannot book your own service.");
+    }
+
+    // Read verified service details directly from Firestore to prevent stale/tampered price
+    final svcSnap = await _firestore.collection(servicesCollection).doc(serviceId).get();
+    if (!svcSnap.exists || svcSnap.data() == null) {
+      throw Exception("Selected service no longer exists.");
+    }
+    final svcData = svcSnap.data()!;
+    if (svcData['is_active'] != true) {
+      throw Exception("This service is currently inactive.");
+    }
+    final verifiedProviderId = svcData['provider_id']?.toString() ?? providerId;
+    final verifiedPrice = svcData['price']?.toString() ?? price;
+
+    String? slotId;
+    if (scheduledDate != null && scheduledTime != null) {
+      slotId = _buildSlotDocId(serviceId, scheduledDate, scheduledTime);
+      final existingSlot = await _firestore.collection(bookedSlotsCollection).doc(slotId).get();
+      if (existingSlot.exists) {
+        throw Exception("This date & time slot has just been booked. Please select another time.");
+      }
+    }
 
     final docRef = await _firestore.collection('bookings').add({
       'userId': user.uid,
-      'providerId': providerId,
+      'providerId': verifiedProviderId,
       'serviceId': serviceId,
       'title': title,
-      'price': price,
+      'price': verifiedPrice,
       'location': location,
       'description': description,
       'bookingStatus': 'Pending',
@@ -670,12 +716,31 @@ class FirestoreService {
       'timestamp': FieldValue.serverTimestamp(),
     });
 
-    if (providerId.trim().isNotEmpty) {
+    if (slotId != null) {
+      try {
+        await _firestore.collection(bookedSlotsCollection).doc(slotId).set({
+          'serviceId': serviceId,
+          'bookingId': docRef.id,
+          'userId': user.uid,
+          'providerId': verifiedProviderId,
+          'scheduledDate': scheduledDate,
+          'scheduledTime': scheduledTime,
+        });
+      } catch (e) {
+        // Roll back booking if slot creation raced with another customer
+        try {
+          await docRef.delete();
+        } catch (_) {}
+        throw Exception("Selected time slot was taken. Please pick another time.");
+      }
+    }
+
+    if (verifiedProviderId.trim().isNotEmpty) {
       final slotText = (scheduledDate != null && scheduledTime != null)
           ? ' for $scheduledDate at $scheduledTime'
           : '';
       await sendNotification(
-        providerId,
+        verifiedProviderId,
         'New Booking Request!',
         'A customer requested to book "$title"$slotText.',
         'booking',
@@ -748,21 +813,11 @@ class FirestoreService {
     });
   }
 
-  /// Check if a specific scheduled date + time slot is already taken for a service
+  /// Check if a specific scheduled date + time slot is already taken (uses non-PII booked_slots)
   Future<bool> isTimeSlotTaken(String serviceId, String scheduledDate, String scheduledTime) async {
-    final query = await _firestore
-        .collection('bookings')
-        .where('serviceId', isEqualTo: serviceId)
-        .get();
-
-    return query.docs.any((doc) {
-      final d = doc.data();
-      final st = (d['bookingStatus'] ?? '').toString().toLowerCase();
-      final isOccupied = st == 'pending' || st == 'confirmed' || st == 'active';
-      return isOccupied &&
-          (d['scheduledDate']?.toString() ?? '') == scheduledDate &&
-          (d['scheduledTime']?.toString() ?? '') == scheduledTime;
-    });
+    final slotId = _buildSlotDocId(serviceId, scheduledDate, scheduledTime);
+    final slotDoc = await _firestore.collection(bookedSlotsCollection).doc(slotId).get();
+    return slotDoc.exists;
   }
 
   /// Submit a booking complaint/dispute to Admin
@@ -836,17 +891,32 @@ class FirestoreService {
     });
   }
 
-  /// Delete a booking by ID
+  Future<void> _releaseBookingSlot(Map<String, dynamic>? data) async {
+    if (data == null) return;
+    final serviceId = data['serviceId']?.toString() ?? '';
+    final scheduledDate = data['scheduledDate']?.toString() ?? '';
+    final scheduledTime = data['scheduledTime']?.toString() ?? '';
+    if (serviceId.isEmpty || scheduledDate.isEmpty || scheduledTime.isEmpty) return;
+    final slotId = _buildSlotDocId(serviceId, scheduledDate, scheduledTime);
+    try {
+      await _firestore.collection(bookedSlotsCollection).doc(slotId).delete();
+    } catch (_) {}
+  }
+
+  /// Delete a booking by ID and release its reserved slot
   Future<void> deleteBooking(String bookingId) async {
     try {
-      await _firestore.collection('bookings').doc(bookingId).delete();
+      final docRef = _firestore.collection('bookings').doc(bookingId);
+      final snap = await docRef.get();
+      await _releaseBookingSlot(snap.data());
+      await docRef.delete();
     } catch (e) {
       debugPrint("Error deleting booking: $e");
       rethrow;
     }
   }
 
-  /// Update booking status and notify relevant party
+  /// Update booking status and notify relevant party (releases slot if Cancelled)
   Future<void> updateBookingStatus(String bookingId, String newStatus) async {
     try {
       final docRef = _firestore.collection('bookings').doc(bookingId);
@@ -856,6 +926,9 @@ class FirestoreService {
       });
       if (snap.exists) {
         final data = snap.data()!;
+        if (newStatus.toLowerCase() == 'cancelled') {
+          await _releaseBookingSlot(data);
+        }
         final currentUid = _auth.currentUser?.uid;
         final targetUid = currentUid == data['userId'] ? data['providerId'] : data['userId'];
         if (targetUid != null && targetUid.toString().trim().isNotEmpty) {
@@ -886,28 +959,135 @@ class FirestoreService {
     await _firestore.collection('transactions').add(transaction.toJson());
   }
 
-  /// Stream transactions where current user is Customer (userId) or Provider (providerId)
+  /// Complete payment for a pending booking with double-payment & price integrity checks
+  Future<void> completeBookingPayment({
+    required String bookingId,
+    required String method,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null) throw Exception("User not logged in");
+    if (bookingId.trim().isEmpty) {
+      throw Exception("Missing booking reference for payment.");
+    }
+
+    final bookingRef = _firestore.collection('bookings').doc(bookingId);
+    final bookingSnap = await bookingRef.get();
+    if (!bookingSnap.exists || bookingSnap.data() == null) {
+      throw Exception("Booking not found.");
+    }
+    final bData = bookingSnap.data()!;
+    if (bData['userId'] != user.uid) {
+      throw Exception("You can only pay for your own bookings.");
+    }
+
+    final currentStatus = (bData['bookingStatus'] ?? 'Pending').toString();
+    if (currentStatus.toLowerCase() != 'pending') {
+      throw Exception("This booking is already $currentStatus and cannot be paid again.");
+    }
+
+    // Guard against duplicate transaction rows for the same booking
+    final existingTx = await _firestore
+        .collection('transactions')
+        .where('userId', isEqualTo: user.uid)
+        .where('bookingId', isEqualTo: bookingId)
+        .limit(1)
+        .get();
+    if (existingTx.docs.isNotEmpty) {
+      throw Exception("Payment has already been recorded for this booking.");
+    }
+
+    final verifiedTitle = bData['title']?.toString() ?? 'Service';
+    final verifiedPrice = bData['price']?.toString() ?? '0';
+    final verifiedProviderId = bData['providerId']?.toString() ?? '';
+
+    await updateBookingStatus(bookingId, 'Active');
+
+    await saveTransaction(TransactionModel(
+      id: '',
+      title: '$verifiedTitle ($method)',
+      amount: verifiedPrice,
+      timestamp: DateTime.now(),
+      status: 'Completed',
+      userId: user.uid,
+      providerId: verifiedProviderId,
+      bookingId: bookingId,
+    ));
+
+    if (verifiedProviderId.trim().isNotEmpty) {
+      await sendNotification(
+        verifiedProviderId,
+        'Payment Received!',
+        'Customer paid PKR $verifiedPrice via $method for "$verifiedTitle". Booking is now Active.',
+        'payment',
+        {'bookingId': bookingId},
+      );
+    }
+  }
+
+  /// Stream transactions scoped strictly to current user (as Customer or Provider) without unscoped reads
   Stream<List<TransactionModel>> getTransactions() {
     final user = _auth.currentUser;
     if (user == null) return const Stream.empty();
 
-    return _firestore.collection('transactions').snapshots().map((snapshot) {
-      final list = snapshot.docs
-          .where((doc) {
-            final d = doc.data();
-            return d['userId'] == user.uid || d['providerId'] == user.uid;
-          })
-          .map((doc) => TransactionModel.fromJson(doc.data(), doc.id))
-          .toList();
-      list.sort((a, b) => b.timestamp.compareTo(a.timestamp));
-      return list;
-    });
+    late StreamController<List<TransactionModel>> controller;
+    StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? subCustomer;
+    StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? subProvider;
+    final Map<String, TransactionModel> merged = {};
+
+    void emitSorted() {
+      if (controller.isClosed) return;
+      final list = merged.values.toList()
+        ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+      controller.add(list);
+    }
+
+    controller = StreamController<List<TransactionModel>>(
+      onListen: () {
+        subCustomer = _firestore
+            .collection('transactions')
+            .where('userId', isEqualTo: user.uid)
+            .snapshots()
+            .listen(
+          (snap) {
+            for (final doc in snap.docs) {
+              merged[doc.id] = TransactionModel.fromJson(doc.data(), doc.id);
+            }
+            emitSorted();
+          },
+          onError: controller.addError,
+        );
+
+        subProvider = _firestore
+            .collection('transactions')
+            .where('providerId', isEqualTo: user.uid)
+            .snapshots()
+            .listen(
+          (snap) {
+            for (final doc in snap.docs) {
+              merged[doc.id] = TransactionModel.fromJson(doc.data(), doc.id);
+            }
+            emitSorted();
+          },
+          onError: controller.addError,
+        );
+      },
+      onCancel: () async {
+        await subCustomer?.cancel();
+        await subProvider?.cancel();
+      },
+    );
+
+    return controller.stream;
   }
 
   // --- Feedback System ---
 
   /// Save feedback (preventing duplicates per booking), update service rating, and notify provider
   Future<void> saveFeedback(FeedbackModel feedback) async {
+    if (feedback.imageBase64 != null && feedback.imageBase64!.length > maxBase64Chars) {
+      throw Exception('Feedback image is too large. Please choose a smaller image under 500 KB.');
+    }
+
     if (feedback.bookingId.trim().isNotEmpty) {
       final existing = await _firestore
           .collection('feedbacks')
@@ -937,7 +1117,7 @@ class FirestoreService {
         if (serviceFeedbacks.docs.isNotEmpty) {
           final total = serviceFeedbacks.docs.fold<double>(
             0,
-            (sum, d) => sum + (double.tryParse(d.data()['rating']?.toString() ?? '0') ?? 0),
+            (acc, d) => acc + (double.tryParse(d.data()['rating']?.toString() ?? '0') ?? 0),
           );
           final avg = double.parse((total / serviceFeedbacks.docs.length).toStringAsFixed(1));
           await _firestore

@@ -1,11 +1,13 @@
 # Firebase Security Rules Guide (`elite-services-hub-60f68`)
 
-Replace your Firestore Security Rules in [Firebase Console](https://console.firebase.google.com/) → **Project `elite-services-hub-60f68`** → **Firestore Database** → **Rules** with the role- and ownership-scoped rules from `firestore.rules`.
+Your project uses **only Firebase Authentication + Cloud Firestore**, both of which run **100% Free on the Firebase Spark Plan** (no Cloud Functions, no paid Firebase Storage, and no billing required).
 
-## Key Protections Included
-- **Users**: Users can read signed-in profiles and edit only their own `name`/`phone`/`profileImage` (cannot self-promote `role` to `'Admin'`).
-- **Services**: Providers can create and edit their own services, Customers can update only `rating` via feedback, and only an `'Admin'` can change `approved_status`.
-- **Bookings & Transactions**: Scoped to the Customer (`userId`), Provider (`providerId`), or `Admin` (non-Admins cannot alter booking owner IDs or price).
-- **Complaints, Feedbacks, Chats, Notifications**: Chat messages are restricted to chat participants or `Admin`; complaints can only be resolved/updated by `Admin`.
+> **Important**: Copy the full contents of [`firestore.rules`](firestore.rules) into [Firebase Console](https://console.firebase.google.com/) → **Project `elite-services-hub-60f68`** → **Firestore Database** → **Rules** and click **Publish**.
 
-> Copy the full contents of [`firestore.rules`](firestore.rules) into Firebase Console → Firestore → Rules and click **Publish**.
+## Security Protections Enforced
+- **No Self-Privilege Escalation / No Case-Bypass**: Signup strictly whitelists `Customer` and `ServiceProvider` (blocks `'admin'`, `'Admin'`, etc.), and users cannot modify `role`, `isSuspended`, or `uid`.
+- **Server-Side Suspension Block**: `isActiveUser()` blocks suspended accounts from any Firestore writes immediately. Users can delete their own account record cleanly (`deleteAccount`).
+- **Service Approval & Rating Integrity**: New services must start as `Pending` and `is_active: false`; Providers cannot self-approve or modify ratings; Base64 image size is capped at 750 KB to stay safely under Firestore's 1 MiB document limit.
+- **Anti-Fraud Booking & Transaction Validation**: Bookings validate against the real `Services` price, active flag, and provider; slot reservations (`booked_slots`) prevent double booking without leaking PII; booking status transitions follow strict Customer/Provider state machines; transactions require either an owned booking or valid fixed boost tier (`500`, `1000`, `2500`).
+- **Private 1-on-1 Chats & Tamper-Proof Messages**: Chat `users` lists are immutable after creation; `senderId` is locked to `request.auth.uid`; message text cannot be edited retroactively.
+- **Anti-Abuse Feedbacks, Complaints & Notifications**: Non-self reviews bounded `1..5`; Providers can only reply/mark reviewed (`status`, `provider_reply`) without editing ratings/comments.

@@ -22,39 +22,36 @@ class AuthService {
     required String role,
   }) async {
     try {
-      debugPrint("🔐 Starting signup process...");
-      debugPrint("📧 Email: $email");
-      debugPrint("👤 Name: $name");
-      debugPrint("📱 Phone: $phone");
-      debugPrint("🎭 Role: $role");
+      const allowedSignupRoles = {'Customer', 'ServiceProvider', 'Service Provider'};
+      final safeRole = role.trim();
+      if (!allowedSignupRoles.contains(safeRole)) {
+        throw Exception('Invalid account role selected.');
+      }
 
       // 1. Create User in Auth
-      debugPrint("🔥 Creating Firebase Auth user...");
       UserCredential userCredential =
           await _auth.createUserWithEmailAndPassword(
-        email: email,
+        email: email.trim(),
         password: password,
       );
-      await userCredential.user?.updateDisplayName(name);
+      await userCredential.user?.updateDisplayName(name.trim());
       try {
         await userCredential.user?.sendEmailVerification();
       } catch (e) {
         debugPrint("Verification email skipped/rate-limited: $e");
       }
-      debugPrint("✅ Firebase Auth user created: ${userCredential.user!.uid}");
 
       // 2. Save User Details in Firestore (rollback Auth user if Firestore write fails)
-      debugPrint("💾 Saving user details to Firestore...");
       try {
         await _firestore.collection('users').doc(userCredential.user!.uid).set({
           'uid': userCredential.user!.uid,
-          'name': name,
-          'email': email,
-          'phone': phone,
-          'role': role,
+          'name': name.trim(),
+          'email': email.trim(),
+          'phone': phone.trim(),
+          'role': safeRole,
           'isSuspended': false,
           'createdAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
+        });
       } catch (firestoreError) {
         try {
           await userCredential.user?.delete();
@@ -182,6 +179,14 @@ class AuthService {
     await user.sendEmailVerification();
   }
 
+  /// Reload Firebase Auth user and return latest emailVerified flag
+  Future<bool> refreshEmailVerificationStatus() async {
+    final user = _auth.currentUser;
+    if (user == null) return false;
+    await user.reload();
+    return _auth.currentUser?.emailVerified == true;
+  }
+
   /// Permanently delete the currently signed-in account after re-authentication
   Future<void> deleteAccount({required String currentPassword}) async {
     final user = _auth.currentUser;
@@ -218,7 +223,14 @@ class AuthService {
       case 'user-not-found':
         return 'No user found for that email.';
       case 'wrong-password':
-        return 'Wrong password provided.';
+      case 'invalid-credential':
+        return 'Invalid email or password.';
+      case 'user-disabled':
+        return 'This account has been disabled.';
+      case 'too-many-requests':
+        return 'Too many failed attempts. Please wait a few minutes and try again.';
+      case 'requires-recent-login':
+        return 'Please sign out and sign in again to complete this sensitive action.';
       case 'email-already-in-use':
         return 'The account already exists for that email.';
       case 'invalid-email':

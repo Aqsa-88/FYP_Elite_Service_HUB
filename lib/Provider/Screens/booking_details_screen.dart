@@ -163,13 +163,19 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
               "Booking Status",
               _buildStatusBadge(status, statusColor),
             ),
-             // Assuming Payment is handled/confirmed if booking exists or is 'Confirmed'
-             // For now showing static 'Paid' if Confirmed, else 'Pending' or booking logic
             _buildDetailRow(
               "Payment Status",
               _buildStatusBadge(
-                status.toLowerCase() == 'confirmed' || status.toLowerCase() == 'active' ? "Paid" : "Pending",
-                 status.toLowerCase() == 'confirmed' || status.toLowerCase() == 'active' ? confirmedColor : pendingColor,
+                status.toLowerCase() == 'confirmed' ||
+                        status.toLowerCase() == 'active' ||
+                        status.toLowerCase() == 'completed'
+                    ? "Paid"
+                    : (status.toLowerCase() == 'cancelled' ? "Void" : "Pending"),
+                status.toLowerCase() == 'confirmed' ||
+                        status.toLowerCase() == 'active' ||
+                        status.toLowerCase() == 'completed'
+                    ? confirmedColor
+                    : (status.toLowerCase() == 'cancelled' ? cancelledColor : pendingColor),
               ),
             ),
             _buildDetailRow(

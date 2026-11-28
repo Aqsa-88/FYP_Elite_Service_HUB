@@ -7,6 +7,7 @@ import 'package:elite_services_hub/services/firestore_service.dart';
 import 'package:elite_services_hub/models/transaction_model.dart';
 import 'package:elite_services_hub/models/complaint.dart';
 import 'package:elite_services_hub/services/auth_service.dart';
+import 'package:elite_services_hub/utils/validators.dart';
 import 'custom_nav_bar.dart';
 
 class ProviderDashboardScreen extends StatefulWidget {
@@ -71,12 +72,15 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                         .where((id) => id.isNotEmpty)
                         .toSet()
                         .length;
-                    final totalEarnings = transactions.fold<double>(
-                      0,
-                      (sum, t) =>
-                          sum +
-                          (double.tryParse(t.amount.replaceAll(RegExp(r'[^0-9.]'), '')) ??
-                              0),
+                    final totalEarnings = AppValidators.calculateProviderEarnings(
+                      transactions.map((t) => (
+                            title: t.title,
+                            amount: t.amount,
+                            userId: t.userId,
+                            providerId: t.providerId,
+                            status: t.status,
+                          )),
+                      user.uid,
                     );
                     final reviewServices = services
                         .where((s) => s.approvedStatus != 'Approved')
@@ -151,6 +155,20 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                                               ),
                                             ],
                                           ),
+                                        ),
+                                        TextButton(
+                                          onPressed: () async {
+                                            final ok = await AuthService().refreshEmailVerificationStatus();
+                                            if (context.mounted) {
+                                              setState(() {});
+                                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                                content: Text(ok
+                                                    ? "Email verified! Thank you."
+                                                    : "Not verified yet. Please click the link in your email."),
+                                              ));
+                                            }
+                                          },
+                                          child: const Text("Check", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                                         ),
                                         TextButton(
                                           onPressed: () async {

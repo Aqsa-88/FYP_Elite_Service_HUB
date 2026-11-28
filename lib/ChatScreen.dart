@@ -49,8 +49,9 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   void _initChatRoom() async {
-    if (widget.receiverId.trim().isEmpty) {
-      debugPrint("ChatScreen: receiverId is empty");
+    final currentUid = FirebaseAuth.instance.currentUser?.uid;
+    if (widget.receiverId.trim().isEmpty || widget.receiverId.trim() == currentUid) {
+      debugPrint("ChatScreen: invalid receiverId");
       return;
     }
     try {
@@ -140,12 +141,9 @@ class _ChatScreenState extends State<ChatScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text("Firebase Permission Error"),
+        title: const Text("Unable to Send Message"),
         content: const Text(
-          "Your app cannot save messages because Firebase Security Rules are blocking it.\n\n"
-          "1. Go to Firebase Console > Firestore > Rules\n"
-          "2. Allow read/write access (request.auth != null)\n\n"
-          "I have created a file 'FIREBASE_RULES_FIX.md' in your project folder with the exact code."
+          "Your message could not be delivered due to account permissions or network restrictions.\n\nPlease sign out and sign in again, or contact support if your account was restricted."
         ),
         actions: [
           TextButton(

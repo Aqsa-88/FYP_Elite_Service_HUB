@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:elite_services_hub/firebase_options.dart';
@@ -273,15 +273,15 @@ class _RoleGuard extends StatelessWidget {
       return const LoginPage();
     }
 
-    return FutureBuilder<Map<String, dynamic>?>(
-      future: AuthService().getUserDetails(user.uid),
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance.collection('users').doc(user.uid).snapshots(),
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
+        if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
           return const Scaffold(
             body: Center(child: CircularProgressIndicator()),
           );
         }
-        final data = snapshot.data;
+        final data = snapshot.data?.data();
         if (data?['isSuspended'] == true) {
           AuthService().signOut();
           return const LoginPage();

@@ -5,111 +5,287 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isAdmin() {
+    function hasUserProfile() {
       return isSignedIn() &&
-        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role.lower() == 'admin';
+        exists(/databases/$(database)/documents/users/$(request.auth.uid));
     }
 
-    // Users: signed-in users can read profiles; users can only write their own profile (without self-elevating to Admin unless already Admin)
+    function currentUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isActiveUser() {
+      return isSignedIn() && (
+        !hasUserProfile() ||
+        currentUserData().get('isSuspended', false) != true
+      );
+    }
+
+    function isAdmin() {
+      return hasUserProfile() &&
+        currentUserData().role.lower() == 'admin' &&
+        currentUserData().get('isSuspended', false) != true;
+    }
+
+    function isProvider() {
+      return isActiveUser() &&
+        hasUserProfile() &&
+        currentUserData().role.lower() in ['serviceprovider', 'service provider'];
+    }
+
+    function validOptionalBase64(data, field) {
+      return data.get(field, null) == null || (
+        data.get(field, '') is string &&
+        data.get(field, '').size() <= 750000
+      );
+    }
+
+    // Users: signed-in users can read display profiles; strict role & suspension protections on create/update
     match /users/{userId} {
       allow read: if isSignedIn();
-      allow create: if isSignedIn() && request.auth.uid == userId &&
-        (request.resource.data.role != 'Admin' || isAdmin());
-      allow update: if isAdmin() || (
-        isSignedIn() && request.auth.uid == userId &&
-        request.resource.data.role == resource.data.role
+      allow create: if isAdmin() || (
+        isSignedIn() &&
+        request.auth.uid == userId &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.role in ['Customer', 'ServiceProvider', 'Service Provider'] &&
+        request.resource.data.get('isSuspended', false) == false
       );
-      allow delete: if isAdmin();
+      allow update: if isAdmin() || (
+        isActiveUser() &&
+        request.auth.uid == userId &&
+        request.resource.data.role == resource.data.role &&
+        request.resource.data.get('isSuspended', false) == resource.data.get('isSuspended', false) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name', 'phone', 'profileImage', 'isOnline', 'lastSeen', 'favorites'
+        ]) &&
+        validOptionalBase64(request.resource.data, 'profileImage')
+      );
+      allow delete: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
     }
 
-    // Services: approved/active services readable by signed-in users; Providers manage own services; only Admin can approve/reject
+    // Services: strict approval gating (no self-approval or self-rating), bounded base64 & boost plans
     match /Services/{serviceId} {
       allow read: if isSignedIn();
-      allow create: if isSignedIn() &&
-        request.resource.data.provider_id == request.auth.uid;
-      allow update: if isAdmin() || (
-        isSignedIn() &&
-        resource.data.provider_id == request.auth.uid &&
-        request.resource.data.approved_status == resource.data.approved_status
-      ) || (
-        // Allow rating-only updates after customer feedback submission (Spark-plan safe)
-        isSignedIn() &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rating'])
+      allow create: if isAdmin() || (
+        isProvider() &&
+        request.resource.data.provider_id == request.auth.uid &&
+        request.resource.data.approved_status == 'Pending' &&
+        request.resource.data.is_active == false &&
+        request.resource.data.get('is_featured', false) == false &&
+        request.resource.data.get('boost_days', 0) == 0 &&
+        validOptionalBase64(request.resource.data, 'image_base64')
       );
-      allow delete: if isAdmin() || (isSignedIn() && resource.data.provider_id == request.auth.uid);
+      allow update: if isAdmin() || (
+        isProvider() &&
+        resource.data.provider_id == request.auth.uid &&
+        request.resource.data.provider_id == resource.data.provider_id &&
+        request.resource.data.get('rating', 0) == resource.data.get('rating', 0) &&
+        validOptionalBase64(request.resource.data, 'image_base64') &&
+        (request.resource.data.get('boost_days', 0) == null ||
+         request.resource.data.get('boost_days', 0) in [0, 7, 15, 30]) &&
+        (
+          // Standard edit / boost / activation request keeping current approval state
+          (request.resource.data.approved_status == resource.data.approved_status &&
+           (request.resource.data.is_active == resource.data.is_active ||
+            request.resource.data.is_active == false)) ||
+          // Provider deactivates own live listing
+          (request.resource.data.approved_status == 'Inactive' &&
+           request.resource.data.is_active == false) ||
+          // Provider resubmits a rejected listing back into Pending review queue
+          (resource.data.approved_status == 'Rejected' &&
+           request.resource.data.approved_status == 'Pending' &&
+           request.resource.data.is_active == false)
+        )
+      ) || (
+        // Rating-only update triggered on Customer feedback submission (non-owner only, 0..5 bounded)
+        isActiveUser() &&
+        resource.data.provider_id != request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rating']) &&
+        request.resource.data.rating is number &&
+        request.resource.data.rating >= 0 &&
+        request.resource.data.rating <= 5
+      );
+      allow delete: if isAdmin() || (isActiveUser() && resource.data.provider_id == request.auth.uid);
     }
 
-    // Bookings: Customer, Provider, or Admin involved can read/update status only
+    // Bookings: verified against Service price/provider, non-self booking, role-specific status machine
     match /bookings/{bookingId} {
       allow read: if isAdmin() || (
         isSignedIn() &&
         (resource.data.userId == request.auth.uid || resource.data.providerId == request.auth.uid)
       );
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update: if isAdmin() || (
-        isSignedIn() &&
-        (resource.data.userId == request.auth.uid || resource.data.providerId == request.auth.uid) &&
-        request.resource.data.userId == resource.data.userId &&
-        request.resource.data.providerId == resource.data.providerId &&
-        request.resource.data.price == resource.data.price
+      allow create: if isAdmin() || (
+        isActiveUser() &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.providerId != request.auth.uid &&
+        request.resource.data.bookingStatus == 'Pending' &&
+        exists(/databases/$(database)/documents/Services/$(request.resource.data.serviceId)) &&
+        get(/databases/$(database)/documents/Services/$(request.resource.data.serviceId)).data.is_active == true &&
+        get(/databases/$(database)/documents/Services/$(request.resource.data.serviceId)).data.provider_id == request.resource.data.providerId &&
+        get(/databases/$(database)/documents/Services/$(request.resource.data.serviceId)).data.price == request.resource.data.price
       );
-      allow delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow update: if isAdmin() || (
+        isActiveUser() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['bookingStatus']) &&
+        (
+          (resource.data.userId == request.auth.uid && (
+            (resource.data.bookingStatus == 'Pending' && request.resource.data.bookingStatus == 'Active') ||
+            (resource.data.bookingStatus in ['Pending', 'Confirmed', 'Active'] && request.resource.data.bookingStatus == 'Cancelled')
+          )) ||
+          (resource.data.providerId == request.auth.uid && (
+            (resource.data.bookingStatus == 'Pending' && request.resource.data.bookingStatus in ['Confirmed', 'Cancelled']) ||
+            (resource.data.bookingStatus in ['Confirmed', 'Active'] && request.resource.data.bookingStatus in ['Completed', 'Cancelled'])
+          ))
+        )
+      );
+      allow delete: if isAdmin() || (
+        isActiveUser() &&
+        resource.data.userId == request.auth.uid &&
+        resource.data.bookingStatus == 'Pending'
+      );
     }
 
-    // Transactions: Customer, Provider, or Admin
+    // Booked Time Slots (no PII): enables Spark-safe double-booking checks without exposing private bookings
+    match /booked_slots/{slotId} {
+      allow read: if isSignedIn();
+      allow create: if isActiveUser() &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.serviceId is string &&
+        request.resource.data.scheduledDate is string &&
+        request.resource.data.scheduledTime is string &&
+        !exists(/databases/$(database)/documents/booked_slots/$(slotId));
+      allow update: if isAdmin();
+      allow delete: if isAdmin() || (
+        isActiveUser() &&
+        (resource.data.userId == request.auth.uid || resource.data.providerId == request.auth.uid)
+      );
+    }
+
+    // Transactions: immutable once created (except Admin), tied to owned booking or fixed boost tier
     match /transactions/{transactionId} {
       allow read: if isAdmin() || (
         isSignedIn() &&
         (resource.data.userId == request.auth.uid || resource.data.providerId == request.auth.uid)
       );
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow create: if isAdmin() || (
+        isActiveUser() &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.status in ['Completed', 'Pending'] &&
+        (
+          // Customer payment against their own real booking
+          (request.resource.data.bookingId is string &&
+           request.resource.data.bookingId != '' &&
+           request.resource.data.providerId != request.auth.uid &&
+           exists(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)) &&
+           get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.userId == request.auth.uid &&
+           get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.price == request.resource.data.amount) ||
+          // Provider payment for Ad Boost package
+          (isProvider() &&
+           request.resource.data.providerId == request.auth.uid &&
+           request.resource.data.amount in ['500', '1000', '2500'])
+        )
+      );
       allow update, delete: if isAdmin();
     }
 
-    // Feedbacks: signed-in users can read/create; provider can reply/update status; admin has full control
+    // Feedbacks: verified non-self ratings (1..5); Providers can only update status/provider_reply
     match /feedbacks/{feedbackId} {
       allow read: if isSignedIn();
-      allow create: if isSignedIn() && request.resource.data.customer_id == request.auth.uid;
-      allow update: if isAdmin() || (isSignedIn() && resource.data.provider_id == request.auth.uid);
+      allow create: if isActiveUser() &&
+        request.resource.data.customer_id == request.auth.uid &&
+        request.resource.data.provider_id != request.auth.uid &&
+        request.resource.data.rating is number &&
+        request.resource.data.rating >= 1 &&
+        request.resource.data.rating <= 5 &&
+        validOptionalBase64(request.resource.data, 'image_base64') &&
+        (
+          request.resource.data.get('booking_id', '') == '' ||
+          (exists(/databases/$(database)/documents/bookings/$(request.resource.data.booking_id)) &&
+           get(/databases/$(database)/documents/bookings/$(request.resource.data.booking_id)).data.userId == request.auth.uid)
+        );
+      allow update: if isAdmin() || (
+        isActiveUser() &&
+        resource.data.provider_id == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'provider_reply'])
+      );
       allow delete: if isAdmin();
     }
 
-    // Complaints / Disputes: involved user or Admin
+    // Complaints / Disputes: filed only by Customer against another Provider; only Admin resolves
     match /complaints/{complaintId} {
       allow read: if isAdmin() || (
         isSignedIn() &&
         (resource.data.customer_id == request.auth.uid || resource.data.provider_id == request.auth.uid)
       );
-      allow create: if isSignedIn() && (
-        request.resource.data.customer_id == request.auth.uid ||
-        request.resource.data.provider_id == request.auth.uid
-      );
+      allow create: if isActiveUser() &&
+        request.resource.data.customer_id == request.auth.uid &&
+        request.resource.data.provider_id != request.auth.uid &&
+        request.resource.data.status == 'Open' &&
+        request.resource.data.get('admin_response', null) == null;
       allow update, delete: if isAdmin();
     }
 
-    // Chats & Messages: only participants (or Admin)
+    // Chats & Messages: strictly scoped to original 2 participants (or Admin); immutable senderId & text
     match /chats/{chatId} {
-      allow read, write: if isSignedIn() && (
-        request.auth.uid in resource.data.users ||
-        request.auth.uid in request.resource.data.users ||
-        isAdmin()
+      allow read: if isAdmin() || (
+        isSignedIn() && (
+          (resource != null && request.auth.uid in resource.data.users) ||
+          (resource == null && chatId.matches('.*' + request.auth.uid + '.*'))
+        )
       );
+      allow create: if isActiveUser() &&
+        request.resource.data.users is list &&
+        request.resource.data.users.size() == 2 &&
+        request.auth.uid in request.resource.data.users &&
+        request.resource.data.createdBy == request.auth.uid;
+      allow update: if isAdmin() || (
+        isActiveUser() &&
+        request.auth.uid in resource.data.users &&
+        request.resource.data.users == resource.data.users
+      );
+      allow delete: if isAdmin();
 
       match /messages/{messageId} {
-        allow read, write: if isSignedIn() && (
-          isAdmin() ||
+        allow read: if isAdmin() || (
+          isSignedIn() &&
           request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.users
         );
+        allow create: if isActiveUser() &&
+          (isAdmin() || request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.users) &&
+          request.resource.data.senderId == request.auth.uid &&
+          request.resource.data.text is string &&
+          request.resource.data.text.size() > 0 &&
+          request.resource.data.text.size() <= 2000;
+        allow update: if isAdmin() || (
+          isActiveUser() &&
+          request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.users &&
+          resource.data.senderId != request.auth.uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead']) &&
+          request.resource.data.isRead == true
+        );
+        allow delete: if isAdmin();
       }
     }
 
-    // Notifications: recipient reads/marks read; signed-in users/Admin can create
+    // Notifications: recipient-only read/mark-read; bounded size & sender attribution on create
     match /notifications/{notificationId} {
-      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow create: if isSignedIn();
-      allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow delete: if isAdmin();
+      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isAdmin() || (
+        isActiveUser() &&
+        request.resource.data.isRead == false &&
+        request.resource.data.userId is string &&
+        request.resource.data.title is string &&
+        request.resource.data.title.size() <= 120 &&
+        request.resource.data.body is string &&
+        request.resource.data.body.size() <= 600 &&
+        request.resource.data.get('senderId', request.auth.uid) == request.auth.uid
+      );
+      allow update: if isAdmin() || (
+        isActiveUser() &&
+        resource.data.userId == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead'])
+      );
+      allow delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
     }
   }
 }

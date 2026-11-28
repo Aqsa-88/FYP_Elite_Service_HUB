@@ -18,7 +18,6 @@ class AddServicesScreen extends StatefulWidget {
 
 class _AddServicesScreenState extends State<AddServicesScreen> {
   final _formKey = GlobalKey<FormState>();
-  static const int serviceprice = 500;
 
   // Controllers
   final TextEditingController _titleController = TextEditingController();
@@ -181,7 +180,7 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
     } catch (e) { return 0.0; }
   }
 
-  double get _totalSummaryPrice => serviceprice + _boostPrice;
+  double get _totalSummaryPrice => _boostPrice;
 
   Future<void> _pickImage() async {
     final XFile? pickedFile = await _picker.pickImage(
@@ -302,7 +301,10 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
           Navigator.pushReplacementNamed(
             context,
             '/activation_ads',
-            arguments: serviceForAd,
+            arguments: {
+              'service': serviceForAd,
+              'boostDays': int.tryParse(_selectedFeature ?? '') ?? 7,
+            },
           );
           return;
         }
@@ -509,10 +511,10 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
       child: Column(
         children: [
           _summaryRow("Service Price", "PKR ${_baseServicePrice.toInt()}"),
-          _summaryRow("Fixed Service Fee", "PKR $serviceprice"),
-          _summaryRow("Boost Charge", "PKR ${_boostPrice.toInt()}", isRed: true),
+          _summaryRow("Platform Listing Fee", "Free"),
+          _summaryRow("Boost Charge (Optional)", "PKR ${_boostPrice.toInt()}", isRed: _boostPrice > 0),
           const Divider(),
-          _summaryRow("Total Payment", "PKR ${_totalSummaryPrice.toInt()}", isBold: true),
+          _summaryRow("Boost Due Now", "PKR ${_totalSummaryPrice.toInt()}", isBold: true),
         ],
       ),
     );

@@ -5,6 +5,7 @@ import 'package:elite_services_hub/widgets/animated_button.dart';
 import 'package:elite_services_hub/constants/app_categories.dart';
 import 'package:elite_services_hub/models/service_model.dart';
 import 'package:elite_services_hub/services/firestore_service.dart';
+import 'package:elite_services_hub/utils/validators.dart';
 
 enum PaymentMethod { debitCard, creditCard, payPal, jazzCash }
 
@@ -34,6 +35,14 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
   late bool _isComplete;
   int _selectedPlanIdx = 0;
   ServiceModel? _selectedService;
+  bool _argsParsed = false;
+
+  final _holderNameCtrl = TextEditingController();
+  final _cardNumCtrl = TextEditingController();
+  final _expiryCtrl = TextEditingController();
+  final _cvvCtrl = TextEditingController();
+  final _jazzCashCtrl = TextEditingController();
+  final _paypalEmailCtrl = TextEditingController();
 
   @override
   void initState() {
@@ -43,12 +52,33 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
   }
 
   @override
+  void dispose() {
+    _holderNameCtrl.dispose();
+    _cardNumCtrl.dispose();
+    _expiryCtrl.dispose();
+    _cvvCtrl.dispose();
+    _jazzCashCtrl.dispose();
+    _paypalEmailCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_selectedService == null) {
+    if (!_argsParsed) {
+      _argsParsed = true;
       final args = ModalRoute.of(context)?.settings.arguments;
       if (args is ServiceModel) {
-        _selectedService = args;
+        _selectedService ??= args;
+      } else if (args is Map<String, dynamic>) {
+        if (_selectedService == null && args['service'] is ServiceModel) {
+          _selectedService = args['service'] as ServiceModel;
+        }
+        final days = args['boostDays'];
+        if (days is int) {
+          final idx = AppCategories.boostOptions.indexWhere((o) => o['days'] == days);
+          if (idx >= 0) _selectedPlanIdx = idx;
+        }
       }
     }
   }
@@ -309,6 +339,7 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
                 ),
                 _buildBoostPlanSelector(),
                 _buildPaymentSelector(),
+                _buildPaymentCredentialsForm(),
                 const SizedBox(height: 28),
               ],
             ),
@@ -414,6 +445,103 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
     );
   }
 
+  Widget _buildPaymentCredentialsForm() {
+    if (_selectedMethod == PaymentMethod.debitCard || _selectedMethod == PaymentMethod.creditCard) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 16),
+          TextField(
+            controller: _holderNameCtrl,
+            decoration: InputDecoration(
+              labelText: 'Card Holder Name',
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _cardNumCtrl,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              labelText: 'Card Number',
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _expiryCtrl,
+                  decoration: InputDecoration(
+                    labelText: 'MM/YY',
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: TextField(
+                  controller: _cvvCtrl,
+                  keyboardType: TextInputType.number,
+                  obscureText: true,
+                  decoration: InputDecoration(
+                    labelText: 'CVV',
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+    } else if (_selectedMethod == PaymentMethod.jazzCash) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: TextField(
+          controller: _jazzCashCtrl,
+          keyboardType: TextInputType.phone,
+          decoration: InputDecoration(
+            labelText: 'JazzCash Account (03XXXXXXXXX)',
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+        ),
+      );
+    } else if (_selectedMethod == PaymentMethod.payPal) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: TextField(
+          controller: _paypalEmailCtrl,
+          keyboardType: TextInputType.emailAddress,
+          decoration: InputDecoration(
+            labelText: 'PayPal Email Address',
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+        ),
+      );
+    }
+    return const SizedBox.shrink();
+  }
+
+  String? _validatePaymentInputs() {
+    if (_selectedMethod == null) return 'Please select a payment method.';
+    if (_selectedMethod == PaymentMethod.debitCard || _selectedMethod == PaymentMethod.creditCard) {
+      if (_holderNameCtrl.text.trim().isEmpty) return 'Please enter card holder name.';
+      if (!AppValidators.isValidCardNumber(_cardNumCtrl.text)) return 'Invalid card number (failed Luhn check).';
+      if (!AppValidators.isValidExpiry(_expiryCtrl.text)) return 'Invalid or expired MM/YY card expiry.';
+      if (!AppValidators.isValidCvv(_cvvCtrl.text)) return 'Please enter a valid 3 or 4 digit CVV.';
+    } else if (_selectedMethod == PaymentMethod.jazzCash) {
+      if (!AppValidators.isValidMobileWallet(_jazzCashCtrl.text)) {
+        return 'Enter a valid 11-digit JazzCash number (03XXXXXXXXX).';
+      }
+    } else if (_selectedMethod == PaymentMethod.payPal) {
+      if (!AppValidators.isValidEmail(_paypalEmailCtrl.text)) {
+        return 'Please enter a valid PayPal email address.';
+      }
+    }
+    return null;
+  }
+
   Widget _buildActionButtons(BuildContext context, ServiceModel activeService) {
     final plan = AppCategories.boostOptions[_selectedPlanIdx];
     return Padding(
@@ -425,8 +553,12 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
               onPressed: _isProcessing
                   ? () {}
                   : () async {
-                      if (_selectedMethod == null) {
+                      final validationError = _validatePaymentInputs();
+                      if (validationError != null) {
                         setState(() => _showPaymentFailed = true);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(validationError), backgroundColor: Colors.red),
+                        );
                         return;
                       }
                       setState(() => _isProcessing = true);

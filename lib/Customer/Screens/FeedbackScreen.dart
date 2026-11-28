@@ -168,7 +168,10 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                   StreamBuilder<List<Map<String, dynamic>>>(
                     stream: _firestoreService.getBookings(),
                     builder: (context, snap) {
-                      final bookings = snap.data ?? [];
+                      final bookings = (snap.data ?? []).where((b) {
+                        final st = (b['bookingStatus'] ?? '').toString().toLowerCase();
+                        return st == 'active' || st == 'confirmed' || st == 'completed';
+                      }).toList();
                       if (bookings.isEmpty) return const SizedBox.shrink();
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 16.0),

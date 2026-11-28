@@ -2,10 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:elite_services_hub/widgets/animated_button.dart';
 import '../../models/service_model.dart';
-import '../../models/transaction_model.dart';
 import '../../services/firestore_service.dart';
 import '../../utils/validators.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class PaymentScreen extends StatefulWidget {
@@ -20,11 +18,13 @@ class _PaymentScreenState extends State<PaymentScreen> {
   String _selectedMethod = 'Debit Card';
   bool _isProcessing = false;
 
-  // Controllers for Card Details
+  // Controllers for Card & Wallet Details
   final _cardNumberController = TextEditingController();
   final _expiryController = TextEditingController();
   final _cvvController = TextEditingController();
   final _holderNameController = TextEditingController();
+  final _jazzCashPhoneController = TextEditingController();
+  final _paypalEmailController = TextEditingController();
 
   @override
   void dispose() {
@@ -32,10 +32,19 @@ class _PaymentScreenState extends State<PaymentScreen> {
     _expiryController.dispose();
     _cvvController.dispose();
     _holderNameController.dispose();
+    _jazzCashPhoneController.dispose();
+    _paypalEmailController.dispose();
     super.dispose();
   }
 
   void _handlePayment(BuildContext context, String? bookingId, String title, String price, String? providerId) async {
+    if (bookingId == null || bookingId.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Invalid booking reference. Please pay from Active Bookings.'), backgroundColor: Colors.red),
+      );
+      return;
+    }
+
     if (_selectedMethod == 'Debit Card' || _selectedMethod == 'Credit Card') {
       final holder = _holderNameController.text.trim();
       final cardRaw = _cardNumberController.text;
@@ -66,40 +75,30 @@ class _PaymentScreenState extends State<PaymentScreen> {
         );
         return;
       }
+    } else if (_selectedMethod == 'JazzCash') {
+      if (!AppValidators.isValidMobileWallet(_jazzCashPhoneController.text)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Enter a valid 11-digit JazzCash number (03XXXXXXXXX)')),
+        );
+        return;
+      }
+    } else if (_selectedMethod == 'PayPal') {
+      if (!AppValidators.isValidEmail(_paypalEmailController.text)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please enter a valid PayPal account email')),
+        );
+        return;
+      }
     }
 
     setState(() => _isProcessing = true);
 
     try {
-      await Future.delayed(const Duration(seconds: 2));
-
-      if (bookingId != null && bookingId.isNotEmpty) {
-        await _firestoreService.updateBookingStatus(bookingId, 'Active');
-      }
-
-      final user = FirebaseAuth.instance.currentUser;
-      if (user != null) {
-        await _firestoreService.saveTransaction(TransactionModel(
-          id: '',
-          title: title,
-          amount: price,
-          timestamp: DateTime.now(),
-          status: 'Completed',
-          userId: user.uid,
-          providerId: providerId,
-          bookingId: bookingId,
-        ));
-
-        if (providerId != null && providerId.trim().isNotEmpty) {
-          await _firestoreService.sendNotification(
-            providerId,
-            'Payment Received!',
-            'Customer paid PKR $price for "$title". Booking is now Active.',
-            'payment',
-            {'bookingId': bookingId ?? ''},
-          );
-        }
-      }
+      await Future.delayed(const Duration(seconds: 1));
+      await _firestoreService.completeBookingPayment(
+        bookingId: bookingId,
+        method: _selectedMethod,
+      );
 
       if (mounted) {
         setState(() => _isProcessing = false);
@@ -219,9 +218,23 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 
                 const SizedBox(height: 30),
 
-                // --- Card Details Form (Visible if Debit/Credit selected) ---
+                // --- Payment Input Form ---
                 if (_selectedMethod == 'Debit Card' || _selectedMethod == 'Credit Card')
-                  _buildCardForm(),
+                  _buildCardForm()
+                else if (_selectedMethod == 'JazzCash')
+                  _buildTextField(
+                    _jazzCashPhoneController,
+                    'JazzCash Account (03XXXXXXXXX)',
+                    Icons.phone_android,
+                    keyboardType: TextInputType.phone,
+                  )
+                else if (_selectedMethod == 'PayPal')
+                  _buildTextField(
+                    _paypalEmailController,
+                    'PayPal Email Address',
+                    Icons.email_outlined,
+                    keyboardType: TextInputType.emailAddress,
+                  ),
 
                 const SizedBox(height: 40),
 

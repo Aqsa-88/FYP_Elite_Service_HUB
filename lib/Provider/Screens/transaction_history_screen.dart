@@ -206,8 +206,16 @@ class _TransactionCardItemState extends State<TransactionCardItem> {
                 labelStyle.copyWith(color: Colors.green.shade700),
                 valueStyle.copyWith(color: statusColor)
             ),
-            // Placeholder for Customer Name as it isn't in TransactionModel yet
-            _buildRow("Booking Ref :", widget.transaction.bookingId?.substring(0, 5) ?? 'N/A', labelStyle, valueStyle),
+            _buildRow(
+              "Reference :",
+              (widget.transaction.bookingId != null && widget.transaction.bookingId!.trim().isNotEmpty)
+                  ? (widget.transaction.bookingId!.length > 8
+                      ? widget.transaction.bookingId!.substring(0, 8)
+                      : widget.transaction.bookingId!)
+                  : (widget.transaction.title.toLowerCase().startsWith('ad boost') ? 'Ad Boost' : 'N/A'),
+              labelStyle,
+              valueStyle,
+            ),
           ],
         ),
       ),

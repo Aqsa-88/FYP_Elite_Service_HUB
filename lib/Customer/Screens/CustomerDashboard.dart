@@ -93,6 +93,20 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                     ),
                     TextButton(
                       onPressed: () async {
+                        final ok = await AuthService().refreshEmailVerificationStatus();
+                        if (context.mounted) {
+                          setState(() {});
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                            content: Text(ok
+                                ? "Email verified! Thank you."
+                                : "Not verified yet. Please click the link in your email."),
+                          ));
+                        }
+                      },
+                      child: const Text("Check", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                    ),
+                    TextButton(
+                      onPressed: () async {
                         try {
                           await AuthService().resendEmailVerification();
                           if (context.mounted) {

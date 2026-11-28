@@ -42,9 +42,36 @@ class AppValidators {
     return RegExp(r'^\d{3,4}$').hasMatch(input.trim());
   }
 
+  /// Validates Pakistani mobile number for wallets like JazzCash (e.g. 03001234567 or 0300-1234567)
+  static bool isValidMobileWallet(String input) {
+    final digits = input.replaceAll(RegExp(r'\D'), '');
+    return RegExp(r'^03\d{9}$').hasMatch(digits);
+  }
+
+  static bool isValidEmail(String input) {
+    return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(input.trim());
+  }
+
   static double extractNumericPrice(String rawPrice) {
     final cleaned = rawPrice.replaceAll(',', '');
     final match = RegExp(r'[\d]+(?:\.\d+)?').firstMatch(cleaned);
     return double.tryParse(match?.group(0) ?? '0') ?? 0.0;
+  }
+
+  /// Calculates Provider net earnings excluding Ad Boost expenses (where userId == providerId)
+  static double calculateProviderEarnings(
+    Iterable<({String title, String amount, String userId, String? providerId, String status})> transactions,
+    String providerUid,
+  ) {
+    double total = 0;
+    for (final t in transactions) {
+      final isAdExpense = t.userId == providerUid ||
+          t.title.toLowerCase().startsWith('ad boost');
+      final isCompleted = t.status.toLowerCase() == 'completed';
+      if (!isAdExpense && isCompleted && (t.providerId == null || t.providerId == providerUid)) {
+        total += extractNumericPrice(t.amount);
+      }
+    }
+    return total;
   }
 }

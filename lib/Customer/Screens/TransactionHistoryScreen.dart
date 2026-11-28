@@ -15,6 +15,14 @@ class TransactionHistoryScreen extends StatefulWidget {
 
 class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
   final FirestoreService _firestoreService = FirestoreService();
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -27,87 +35,89 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
           icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black), 
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text("Transaction History", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 24, color: Colors.black)),
+        title: const Text("Transaction History", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22, color: Colors.black)),
       ),
-      body: Column(
-        children: [
-          const SizedBox(height: 10.0),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                TextField(
-                  decoration: InputDecoration(
-                    hintText: 'Search Services',
-                    prefixIcon: const Icon(Icons.menu),
-                    suffixIcon: const Icon(Icons.search),
-                    filled: true,
-                    fillColor: Colors.white,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(30.0),
-                      borderSide: BorderSide.none,
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(30.0),
-                      borderSide: BorderSide(
-                        color: Colors.grey.withOpacity(0.2),
-                        width: 1.0,
+                const SizedBox(height: 10.0),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                  child: TextField(
+                    controller: _searchController,
+                    onChanged: (v) => setState(() => _searchQuery = v.trim().toLowerCase()),
+                    decoration: InputDecoration(
+                      hintText: 'Search Transactions',
+                      prefixIcon: const Icon(Icons.search),
+                      filled: true,
+                      fillColor: Colors.grey.shade50,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14.0),
+                        borderSide: BorderSide.none,
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14.0),
+                        borderSide: BorderSide(
+                          color: Colors.grey.withOpacity(0.2),
+                          width: 1.0,
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14.0),
+                        borderSide: const BorderSide(
+                          color: Color(0xFF00675B),
+                          width: 1.5,
+                        ),
                       ),
                     ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(30.0),
-                      borderSide: const BorderSide(
-                        color: Color(0xFF00675B),
-                        width: 2.0,
-                      ),
-                    ),
+                  ),
+                ),
+                const SizedBox(height: 16.0),
+
+                Expanded(
+                  child: StreamBuilder<List<TransactionModel>>(
+                    stream: _firestoreService.getTransactions(),
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+                      
+                      if (snapshot.hasError) {
+                        return Center(child: Text("Error: ${snapshot.error}"));
+                      }
+
+                      final allTransactions = snapshot.data ?? [];
+                      final transactions = _searchQuery.isEmpty
+                          ? allTransactions
+                          : allTransactions
+                              .where((t) =>
+                                  t.title.toLowerCase().contains(_searchQuery) ||
+                                  t.status.toLowerCase().contains(_searchQuery))
+                              .toList();
+
+                      if (transactions.isEmpty) {
+                        return const Center(child: Text("No transactions yet."));
+                      }
+
+                      return ListView.builder(
+                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                        itemCount: transactions.length,
+                        itemBuilder: (context, index) {
+                          final transaction = transactions[index];
+                          return _buildTransactionCard(transaction);
+                        },
+                      );
+                    }
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 16.0),
-
-          Expanded(
-            child: StreamBuilder<List<TransactionModel>>(
-              stream: _firestoreService.getTransactions(),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                
-                if (snapshot.hasError) {
-                  return Center(child: Text("Error: ${snapshot.error}"));
-                }
-
-                final transactions = snapshot.data ?? [];
-
-                if (transactions.isEmpty) {
-                  return const Center(child: Text("No transactions yet."));
-                }
-
-                return ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                  itemCount: transactions.length,
-                  itemBuilder: (context, index) {
-                    final transaction = transactions[index];
-                    return _buildTransactionCard(transaction);
-                  },
-                );
-              }
-            ),
-          ),
-          const SizedBox(height: 10.0),
-          Center(
-            child: Container(
-              width: 150,
-              height: 5,
-              color: Colors.black,
-            ),
-          ),
-          const SizedBox(height: 10.0),
-        ],
+        ),
       ),
     );
   }

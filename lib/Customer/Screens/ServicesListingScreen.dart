@@ -6,15 +6,49 @@ import '../../widgets/animated_button.dart';
 import '../../services/firestore_service.dart';
 
 class ServicesListingScreen extends StatefulWidget {
-  const ServicesListingScreen({super.key});
+  final String? initialCategory;
+  const ServicesListingScreen({super.key, this.initialCategory});
 
   @override
   State<ServicesListingScreen> createState() => _ServicesListingScreenState();
 }
 
 class _ServicesListingScreenState extends State<ServicesListingScreen> {
-  final List<String> _categories = ['All', 'Houses', 'Cars', 'Photography', 'Cleaning', 'Repairs'];
+  final List<String> _categories = [
+    'All',
+    'Real Estate',
+    'Car Rental',
+    'House Rental',
+    'Photography',
+    'Cafe & Restaurants',
+    'Flight Booking',
+    'Visa Services',
+    'Tour Packages',
+  ];
   int _selectedCategoryIndex = 0;
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  bool _showSearch = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialCategory != null && widget.initialCategory!.isNotEmpty) {
+      final target = widget.initialCategory!.toLowerCase();
+      final idx = _categories.indexWhere((c) {
+        final lc = c.toLowerCase();
+        return lc == target || lc.contains(target) || target.contains(lc) ||
+            (target.contains('photo') && lc.contains('photo'));
+      });
+      if (idx != -1) _selectedCategoryIndex = idx;
+    }
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -37,60 +71,99 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.search, color: Colors.black),
-            onPressed: () {},
+            icon: Icon(_showSearch ? Icons.close : Icons.search, color: Colors.black),
+            onPressed: () {
+              setState(() {
+                _showSearch = !_showSearch;
+                if (!_showSearch) {
+                  _searchController.clear();
+                  _searchQuery = '';
+                }
+              });
+            },
           ),
         ],
       ),
-      body: Column(
-        children: [
-          _buildCategoryFilter(),
-          Expanded(
-            child: StreamBuilder<List<ServiceModel>>(
-              stream: FirestoreService().getAllServices(),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                final services = snapshot.data ?? [];
-                
-                // Optimized Filtering Logic
-                final filteredServices = _selectedCategoryIndex == 0
-                    ? services
-                    : services.where((service) {
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: Column(
+            children: [
+              if (_showSearch)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                  child: TextField(
+                    controller: _searchController,
+                    onChanged: (v) => setState(() => _searchQuery = v.trim().toLowerCase()),
+                    decoration: InputDecoration(
+                      hintText: 'Search by title, category, or location...',
+                      prefixIcon: const Icon(Icons.search, size: 20),
+                      filled: true,
+                      fillColor: Colors.grey.shade100,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                ),
+              _buildCategoryFilter(),
+              Expanded(
+                child: StreamBuilder<List<ServiceModel>>(
+                  stream: FirestoreService().getAllServices(),
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    final services = snapshot.data ?? [];
+                    
+                    // Category + Search Filtering Logic
+                    final filteredServices = services.where((service) {
+                      bool matchesCategory = true;
+                      if (_selectedCategoryIndex != 0) {
                         final category = _categories[_selectedCategoryIndex].toLowerCase();
                         final serviceCategory = service.categoryId.toLowerCase();
-                        // Partial match for flexibility (e.g. Photography matches Photographer)
-                        return serviceCategory.contains(category) || category.contains(serviceCategory);
-                      }).toList();
+                        matchesCategory = serviceCategory.contains(category) ||
+                            category.contains(serviceCategory) ||
+                            (category.contains('photo') && serviceCategory.contains('photo'));
+                      }
+                      final matchesSearch = _searchQuery.isEmpty ||
+                          service.title.toLowerCase().contains(_searchQuery) ||
+                          service.categoryId.toLowerCase().contains(_searchQuery) ||
+                          service.location.toLowerCase().contains(_searchQuery);
+                      return matchesCategory && matchesSearch;
+                    }).toList();
 
-                if (filteredServices.isEmpty) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.search_off, size: 64, color: Colors.grey[300]),
-                        const SizedBox(height: 16),
-                        Text(
-                          "No services in '${_categories[_selectedCategoryIndex]}'",
-                          style: GoogleFonts.poppins(color: Colors.grey),
+                    if (filteredServices.isEmpty) {
+                      return Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.search_off, size: 64, color: Colors.grey[300]),
+                            const SizedBox(height: 16),
+                            Text(
+                              "No services in '${_categories[_selectedCategoryIndex]}'",
+                              style: GoogleFonts.poppins(color: Colors.grey),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                  );
-                }
+                      );
+                    }
 
-                return ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: filteredServices.length,
-                  itemBuilder: (context, index) {
-                    return _buildServiceCard(filteredServices[index]);
+                    return ListView.builder(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: filteredServices.length,
+                      itemBuilder: (context, index) {
+                        return _buildServiceCard(filteredServices[index]);
+                      },
+                    );
                   },
-                );
-              },
-            ),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -245,7 +318,7 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
-                            'view Details',
+                            'View Details',
                             style: GoogleFonts.poppins(
                               color: Colors.white,
                               fontSize: 11,

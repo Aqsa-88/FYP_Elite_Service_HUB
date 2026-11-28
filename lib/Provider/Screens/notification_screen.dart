@@ -14,6 +14,14 @@ class NotificationScreen extends StatefulWidget {
 class _NotificationScreenState extends State<NotificationScreen> {
   final int _selectedIndex = 2;
   final FirestoreService _firestoreService = FirestoreService();
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -27,7 +35,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
           "Notification",
           style: GoogleFonts.poppins(
             fontWeight: FontWeight.bold,
-            fontSize: 32,
+            fontSize: 22,
             color: Colors.black,
           ),
         ),
@@ -46,12 +54,20 @@ class _NotificationScreenState extends State<NotificationScreen> {
                     if (snapshot.connectionState == ConnectionState.waiting) {
                       return const Center(child: CircularProgressIndicator(color: Color(0xFF00675B)));
                     }
-                    final docs = snapshot.data?.docs ?? [];
+                    final allDocs = snapshot.data?.docs ?? [];
+                    final docs = _searchQuery.isEmpty
+                        ? allDocs
+                        : allDocs.where((doc) {
+                            final d = doc.data() as Map<String, dynamic>;
+                            final title = (d['title'] ?? '').toString().toLowerCase();
+                            final body = (d['body'] ?? '').toString().toLowerCase();
+                            return title.contains(_searchQuery) || body.contains(_searchQuery);
+                          }).toList();
                     
                     if (docs.isEmpty) {
                       return Center(
                         child: Text(
-                          "No messages found.",
+                          "No notifications found.",
                           style: GoogleFonts.poppins(color: Colors.grey),
                         ),
                       );
@@ -94,11 +110,12 @@ class _NotificationScreenState extends State<NotificationScreen> {
         ],
       ),
       child: TextField(
+        controller: _searchController,
+        onChanged: (v) => setState(() => _searchQuery = v.trim().toLowerCase()),
         decoration: InputDecoration(
-          hintText: "Search Booking",
+          hintText: "Search Notifications",
           hintStyle: GoogleFonts.poppins(color: Colors.grey, fontSize: 14),
-          prefixIcon: const Icon(Icons.menu, color: Colors.black54),
-          suffixIcon: const Icon(Icons.search, color: Colors.black54),
+          prefixIcon: const Icon(Icons.search, color: Colors.black54),
           border: InputBorder.none,
           contentPadding: const EdgeInsets.symmetric(vertical: 15, horizontal: 20),
         ),

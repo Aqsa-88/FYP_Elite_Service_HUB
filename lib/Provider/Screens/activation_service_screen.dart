@@ -77,7 +77,7 @@ class ActivationServiceScreen extends StatelessWidget {
 
             Center(
               child: Text(
-                "Your Request Has been send to admin\nPlease Wait.....",
+                "Your request has been sent to Admin.\nPlease wait for approval.",
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 14, color: Colors.grey.shade600, fontStyle: FontStyle.italic),
               ),

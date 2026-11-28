@@ -15,6 +15,14 @@ class TransactionHistoryScreen extends StatefulWidget {
 class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
   final Color primaryColor = const Color(0xFF00675B);
   final Color secondaryColor = const Color(0xFFFB8C00);
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +38,7 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
           icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black), // Back Arrow
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text("Transaction History",style: TextStyle(fontWeight: FontWeight.bold, fontSize: 28, color: Colors.black)),
+        title: const Text("Transaction History",style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22, color: Colors.black)),
       ),
       body: SafeArea(
         child: Padding(
@@ -50,7 +58,16 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
                         return const Center(child: Text("No transactions found."));
                      }
 
-                     final transactions = snapshot.data!;
+                     final transactions = _searchQuery.isEmpty
+                         ? snapshot.data!
+                         : snapshot.data!
+                             .where((t) =>
+                                 t.title.toLowerCase().contains(_searchQuery) ||
+                                 t.status.toLowerCase().contains(_searchQuery))
+                             .toList();
+                     if (transactions.isEmpty) {
+                        return const Center(child: Text("No matching transactions."));
+                     }
 
                     return ListView.builder(
                       padding: const EdgeInsets.only(top: 8),
@@ -88,10 +105,11 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
         ],
       ),
       child: TextField(
+        controller: _searchController,
+        onChanged: (v) => setState(() => _searchQuery = v.trim().toLowerCase()),
         decoration: InputDecoration(
-          hintText: "Search Booking",
-          prefixIcon: const Icon(Icons.menu, color: Colors.grey),
-          suffixIcon: const Icon(Icons.search, color: Colors.grey),
+          hintText: "Search Transactions",
+          prefixIcon: const Icon(Icons.search, color: Colors.grey),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
             borderSide: BorderSide.none,

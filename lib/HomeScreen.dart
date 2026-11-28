@@ -8,91 +8,83 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        //title: const Text('', style: TextStyle(color: Colors.black)),
-        backgroundColor: Colors.white,
-        // elevation: 0,
-        //iconTheme: const IconThemeData(color: Colors.black),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(10),
-        child: Column(
-          children: [
-            // --- 🔳 Grid Section with Images ---
-            StaggeredGrid.count(
-              crossAxisCount: 2,
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-              children: [
-                _buildImageTile('assets/images/car.jpeg', 300),
-                // 👈 height = 300
-                _buildImageTile('assets/images/home.png', 200),
-                // 👈 height = 200
-                _buildImageTile('assets/images/house.jpeg', 300),
-                _buildImageTile('assets/images/Photographer.jpeg', 200),
-              ],
-            ),
-            const SizedBox(height: 10),
-
-            Container(
-              width: 600,
-              height: 150,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(15),
-                // 🔄 Yeh corner ko gol karega
-                child: Image.asset(
-                  'assets/images/aroplan.jpeg',
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => Container(
-                    color: Colors.grey[300],
-                    child: const Center(child: Icon(Icons.error_outline)),
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+              child: Column(
+                children: [
+                  StaggeredGrid.count(
+                    crossAxisCount: 2,
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 10,
+                    children: [
+                      _buildImageTile('assets/images/car.jpeg', 190),
+                      _buildImageTile('assets/images/home.png', 130),
+                      _buildImageTile('assets/images/house.jpeg', 190),
+                      _buildImageTile('assets/images/Photographer.jpeg', 130),
+                    ],
                   ),
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 40), // --- Welcome Message ---
-
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 20.0),
-              child: Text(
-                'WelCome to Elite Services Hub',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black87,
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 50),
-
-            // --- Let's Start Button: Standardized Animated Button ---
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20.0),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 280),
-                  child: AnimatedButton(
-                    onPressed: () {
-                      Navigator.pushNamed(context, '/login');
-                      print('Navigating to Login Page!');
-                    },
-                    text: "Let's Start",
-                    color: const Color(0xFF00675B),
-                    height: 44,
-                    fontSize: 15,
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 130,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(15),
+                      child: Image.asset(
+                        'assets/images/aroplan.jpeg',
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) => Container(
+                          color: Colors.grey[300],
+                          child: const Center(child: Icon(Icons.error_outline)),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 28),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 12.0),
+                    child: Text(
+                      'Welcome to Elite Services Hub',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.black87,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Book trusted professionals or offer your services effortlessly.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      color: Colors.grey.shade600,
+                    ),
+                  ),
+                  const SizedBox(height: 28),
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 280),
+                      child: AnimatedButton(
+                        onPressed: () {
+                          Navigator.pushNamed(context, '/login');
+                        },
+                        text: "Let's Start",
+                        color: const Color(0xFF00675B),
+                        height: 44,
+                        fontSize: 15,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-
-            const SizedBox(height: 20),
-
-            Container(width: 150, height: 5, color: Colors.black),
-            const SizedBox(height: 10),
-          ],
+          ),
         ),
       ),
     );
@@ -100,8 +92,8 @@ class HomeScreen extends StatelessWidget {
 
   Widget _buildImageTile(String imagePath, double height) {
     return StaggeredGridTile.extent(
-      crossAxisCellCount: 1, // 1 column width
-      mainAxisExtent: height, // Exact height in pixels
+      crossAxisCellCount: 1,
+      mainAxisExtent: height,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(15),
         child: Image.asset(
@@ -117,25 +109,4 @@ class HomeScreen extends StatelessWidget {
       ),
     );
   }
-
-// 🧱 Grid Tile Builder Function
-// Widget _buildImageTile(String imagePath, int heightCells) {
-//   return StaggeredGridTile.count(
-//     crossAxisCellCount: 1,
-//     mainAxisCellCount: heightCells.toDouble(),
-//     child: ClipRRect(
-//       borderRadius: BorderRadius.circular(15),
-//       child: Image.asset(
-//         imagePath,
-//         fit: BoxFit.cover,
-//         errorBuilder: (context, error, stackTrace) => Container(
-//           color: Colors.grey[300],
-//           child: const Center(
-//             child: Icon(Icons.error_outline, color: Colors.red),
-//           ),
-//         ),
-//       ),
-//     ),
-//   );
-// }
 }

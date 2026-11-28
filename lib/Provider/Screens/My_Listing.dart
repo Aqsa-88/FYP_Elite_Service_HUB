@@ -7,13 +7,24 @@ import 'package:elite_services_hub/services/firestore_service.dart';
 
 // 1. PROVIDER LISTING MODEL - Replaced by ServiceModel from elite_services_hub/models/service_model.dart
 
-class MyListingScreen extends StatelessWidget {
+class MyListingScreen extends StatefulWidget {
   const MyListingScreen({super.key});
 
-// --- Dummy Data Removed and replaced by real-time Firestore stream ---
+  @override
+  State<MyListingScreen> createState() => _MyListingScreenState();
+}
 
+class _MyListingScreenState extends State<MyListingScreen> {
   final Color tealColor = const Color(0xFF00675B);
   final Color greyBg = const Color(0xFFF0F0F0);
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -31,41 +42,53 @@ class MyListingScreen extends StatelessWidget {
           icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text("My Listing", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 28, color: Colors.black)),
+        title: const Text("My Listing", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22, color: Colors.black)),
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
-            child: _buildSearchBar(),
-          ),
-          Expanded(
-            child: StreamBuilder<List<ServiceModel>>(
-              stream: FirestoreService().getProviderServices(user.uid),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                final services = snapshot.data ?? [];
-                if (services.isEmpty) {
-                  return const Center(child: Text("No listings found."));
-                }
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
+                child: _buildSearchBar(),
+              ),
+              Expanded(
+                child: StreamBuilder<List<ServiceModel>>(
+                  stream: FirestoreService().getProviderServices(user.uid),
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    final allServices = snapshot.data ?? [];
+                    final services = _searchQuery.isEmpty
+                        ? allServices
+                        : allServices
+                            .where((s) =>
+                                s.title.toLowerCase().contains(_searchQuery) ||
+                                s.categoryId.toLowerCase().contains(_searchQuery))
+                            .toList();
+                    if (services.isEmpty) {
+                      return const Center(child: Text("No listings found."));
+                    }
 
-                return ListView.builder(
-                  physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-                  itemCount: services.length,
-                  itemBuilder: (context, index) {
-                    return _AnimatedListingCard(
-                      listing: services[index],
-                      tealColor: tealColor,
+                    return ListView.builder(
+                      physics: const BouncingScrollPhysics(),
+                      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+                      itemCount: services.length,
+                      itemBuilder: (context, index) {
+                        return _AnimatedListingCard(
+                          listing: services[index],
+                          tealColor: tealColor,
+                        );
+                      },
                     );
                   },
-                );
-              },
-            ),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -74,12 +97,13 @@ class MyListingScreen extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8.0),
       decoration: BoxDecoration(color: greyBg, borderRadius: BorderRadius.circular(10)),
-      child: const TextField(
-        decoration: InputDecoration(
+      child: TextField(
+        controller: _searchController,
+        onChanged: (v) => setState(() => _searchQuery = v.trim().toLowerCase()),
+        decoration: const InputDecoration(
           hintText: "Search Services",
           border: InputBorder.none,
-          prefixIcon: Icon(Icons.menu, color: Colors.grey),
-          suffixIcon: Icon(Icons.search, color: Colors.grey),
+          prefixIcon: Icon(Icons.search, color: Colors.grey),
           contentPadding: EdgeInsets.symmetric(vertical: 14),
         ),
       ),

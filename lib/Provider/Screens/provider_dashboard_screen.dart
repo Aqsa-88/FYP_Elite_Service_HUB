@@ -97,7 +97,24 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
               stream: FirestoreService().getTransactions(),
               builder: (context, transactionSnapshot) {
                 final transactions = transactionSnapshot.data ?? [];
-                
+                final bookings = bookingSnapshot.data ?? [];
+                final uniqueCustomersCount = bookings
+                    .map((b) => b['userId']?.toString() ?? '')
+                    .where((id) => id.isNotEmpty)
+                    .toSet()
+                    .length;
+                final totalEarnings = transactions.fold<double>(
+                  0,
+                  (sum, t) =>
+                      sum +
+                      (double.tryParse(t.amount.replaceAll(RegExp(r'[^0-9.]'), '')) ??
+                          0),
+                );
+                final reviewServices = services
+                    .where((s) => s.approvedStatus != 'Approved')
+                    .take(2)
+                    .toList();
+
                 // Calculate Counts
                 final pendingServicesCount = services.where((s) => s.approvedStatus == 'Pending').length;
                 final activeServicesCount = services.where((s) => s.approvedStatus == 'Approved').length;
@@ -111,7 +128,7 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                       style: TextStyle(
                         color: Colors.black,
                         fontWeight: FontWeight.bold,
-                        fontSize: 24,
+                        fontSize: 22,
                       ),
                     ),
                     backgroundColor: Colors.white,
@@ -123,14 +140,17 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                       ),
                     ],
                   ),
-                  body: Stack(
-                    children: [
-                      SingleChildScrollView(
-                        physics: const BouncingScrollPhysics(),
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
+                  body: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 720),
+                      child: Stack(
+                        children: [
+                          SingleChildScrollView(
+                            physics: const BouncingScrollPhysics(),
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
                             // Tiles
                             _buildCompactStatTile(
                               "My Listings",
@@ -161,15 +181,15 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                         ),
                         const SizedBox(height: 12),
 
-                        // Horizontal Summary
+                        // Horizontal Summary (Live Firestore Data)
                         SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
                           physics: const BouncingScrollPhysics(),
                           child: Row(
                             children: [
-                              _buildSummaryCard("👥 Unique Customers", "18"),
+                              _buildSummaryCard("👥 Unique Customers", "$uniqueCustomersCount"),
                               _buildSummaryCard("📦 Total Bookings", "$bookingCount"),
-                              _buildSummaryCard("💰 Total Earnings", "PKR 120,000"),
+                              _buildSummaryCard("💰 Total Earnings", "PKR ${totalEarnings.toInt()}"),
                               _buildSummaryCard(
                                 "🛠 Total Services",
                                 "${services.length}",
@@ -181,7 +201,6 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                         const SizedBox(height: 25),
                         _buildSectionHeader("My Listing", '/details_services'),
 
-                        // DYNAMIC LISTING: Ab ye Firestore se data uthayega
                         if (isLoading)
                           const Center(child: CircularProgressIndicator())
                         else if (services.isEmpty)
@@ -196,33 +215,43 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
 
                         const SizedBox(height: 15),
                         _buildSectionHeader("Approve Services", '/approve_services'),
-                        _buildAnimatedStatusCard(
-                          "Event Photographer",
-                          "Photography",
-                          "Pending Approval",
-                          Colors.orange,
-                          '/approve_services',
-                        ),
-                        _buildAnimatedStatusCard(
-                          "Luxury Car Rental",
-                          "Car Rental",
-                          "Reject Approval",
-                          Colors.red,
-                          '/approve_services',
-                        ),
+                        if (reviewServices.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 12.0),
+                            child: Text("No pending or rejected services.", style: TextStyle(color: Colors.grey)),
+                          )
+                        else
+                          ...reviewServices.map((s) {
+                            final st = s.approvedStatus ?? 'Pending';
+                            return _buildAnimatedStatusCard(
+                              s.title,
+                              s.categoryId,
+                              st == 'Rejected' ? 'Rejected' : 'Pending Approval',
+                              st == 'Rejected' ? Colors.red : Colors.orange,
+                              '/approve_services',
+                            );
+                          }),
 
                         const SizedBox(height: 15),
                         _buildSectionHeader(
                           "Transaction History",
                           '/transaction_history',
                         ),
-                        _buildAnimatedStatusCard(
-                          "Luxury Car Rental",
-                          "Amount : PKR 75000",
-                          "Completed",
-                          Colors.green,
-                          '/transaction_history',
-                        ),
+                        if (transactions.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 12.0),
+                            child: Text("No transactions yet.", style: TextStyle(color: Colors.grey)),
+                          )
+                        else
+                          ...transactions.take(1).map(
+                            (t) => _buildAnimatedStatusCard(
+                              t.title,
+                              "Amount : PKR ${t.amount}",
+                              t.status,
+                              t.status == 'Completed' ? Colors.green : Colors.orange,
+                              '/transaction_history',
+                            ),
+                          ),
 
                         const SizedBox(height: 110),
                       ],
@@ -248,6 +277,8 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                     ),
                   ),
                 ],
+              ),
+              ),
               ),
               bottomNavigationBar: CustomNavBar(
                 selectedIndex: _selectedIndex,

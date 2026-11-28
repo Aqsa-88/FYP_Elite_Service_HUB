@@ -16,6 +16,14 @@ class _MyActiveServiceScreenState extends State<MyActiveServiceScreen> {
   final Color primaryColor = const Color(0xFF00675B); // Teal
   final Color pendingColor = const Color(0xFFE6A700); // Orange
   final Color activeColor = const Color(0xFF00C853); // Green
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   // --- Deactivate Popups (Exact as your original) ---
   void _showDeactivateConfirmation(BuildContext context, ServiceModel service) {
@@ -94,7 +102,7 @@ class _MyActiveServiceScreenState extends State<MyActiveServiceScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text("My Active Service", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 26, color: Colors.black)),
+        title: const Text("My Active Service", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22, color: Colors.black)),
         backgroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
@@ -119,7 +127,13 @@ class _MyActiveServiceScreenState extends State<MyActiveServiceScreen> {
                   }
 
                   // Filter to show ONLY Active/Approved services
-                  final activeServices = snapshot.data!.where((s) => s.approvedStatus == 'Approved' || s.approvedStatus == 'Active').toList();
+                  final activeServices = snapshot.data!
+                      .where((s) =>
+                          (s.approvedStatus == 'Approved' || s.approvedStatus == 'Active') &&
+                          (_searchQuery.isEmpty ||
+                              s.title.toLowerCase().contains(_searchQuery) ||
+                              s.categoryId.toLowerCase().contains(_searchQuery)))
+                      .toList();
 
                   if (activeServices.isEmpty) {
                     return const Center(child: Text("No active services found."));
@@ -150,8 +164,10 @@ class _MyActiveServiceScreenState extends State<MyActiveServiceScreen> {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(10)),
-      child: const TextField(
-        decoration: InputDecoration(
+      child: TextField(
+        controller: _searchController,
+        onChanged: (v) => setState(() => _searchQuery = v.trim().toLowerCase()),
+        decoration: const InputDecoration(
           hintText: "Search Services",
           prefixIcon: Icon(Icons.search),
           border: InputBorder.none,

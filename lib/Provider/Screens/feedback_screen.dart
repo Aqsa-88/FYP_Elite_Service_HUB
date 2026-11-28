@@ -117,10 +117,10 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       appBar: AppBar(
         automaticallyImplyLeading: false,
         title: const Text(
-          "FeedBack",
+          "Feedback",
           style: TextStyle(
             fontWeight: FontWeight.bold,
-            fontSize: 28,
+            fontSize: 22,
             color: Colors.black,
           ),
         ),

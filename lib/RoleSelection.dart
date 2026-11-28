@@ -81,63 +81,68 @@ class _SelectRolePageState extends State<SelectRolePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      body: Stack(
-        children: [
-          SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(height: MediaQuery.of(context).padding.top + 10),
-
-                  // Top Images
-                  Center(
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        Image.asset(
-                          'assets/images/ee.png',
-                          height: 370,
-                          width: 990,
-                          fit: BoxFit.fill,
-                          errorBuilder: (context, error, stackTrace) => Container(height: 370, color: Colors.grey[200]),
-                        ),
-                        Container(
-                          height: 220,
-                          decoration: BoxDecoration(
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFFCAEEEF).withOpacity(0.8),
-                                blurRadius: 20,
-                                spreadRadius: 45,
-                                offset: const Offset(0, 8),
+      body: SafeArea(
+        child: Stack(
+          children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 460),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(24.0, 12.0, 24.0, 24.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Top Images
+                      Center(
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(20),
+                              child: Image.asset(
+                                'assets/images/ee.png',
+                                height: 210,
+                                width: double.infinity,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) =>
+                                    Container(height: 210, color: Colors.grey[200]),
                               ),
-                            ],
-                          ),
-                          child: Image.asset(
-                            'assets/images/login.png',
-                            height: 220,
-                            fit: BoxFit.contain,
-                            errorBuilder: (context, error, stackTrace) => const SizedBox(),
-                          ),
+                            ),
+                            Container(
+                              height: 155,
+                              decoration: BoxDecoration(
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: const Color(0xFFCAEEEF).withOpacity(0.75),
+                                    blurRadius: 18,
+                                    spreadRadius: 28,
+                                    offset: const Offset(0, 6),
+                                  ),
+                                ],
+                              ),
+                              child: Image.asset(
+                                'assets/images/login.png',
+                                height: 155,
+                                fit: BoxFit.contain,
+                                errorBuilder: (context, error, stackTrace) => const SizedBox(),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                  ),
+                      ),
 
-                  const SizedBox(height: 20),
+                      const SizedBox(height: 16),
 
-                  Text(
-                    'Select Role',
-                    style: GoogleFonts.poppins(
-                      fontSize: 32,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.black,
-                    ),
-                  ),
+                      Text(
+                        'Select Role',
+                        style: GoogleFonts.poppins(
+                          fontSize: 28,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black,
+                        ),
+                      ),
 
-                  const SizedBox(height: 30),
+                      const SizedBox(height: 20),
 
                   // Customer Box
                   _AnimatedRoleCard(
@@ -160,16 +165,10 @@ class _SelectRolePageState extends State<SelectRolePage> {
                     imagePath: 'assets/images/User.png',
                     iconData: Icons.person,
                   ),
-
-                  const SizedBox(height: 50),
-
-                  Center(
-                    child: Container(width: 100, height: 4, decoration: BoxDecoration(color: Colors.black12, borderRadius: BorderRadius.circular(2))),
-                  ),
-                  const SizedBox(height: 20),
                 ],
               ),
             ),
+          ),
           ),
           if (_isLoading)
             Container(

@@ -15,6 +15,14 @@ class _ApproveServicesScreenState extends State<ApproveServicesScreen> {
   final Color primaryColor = const Color(0xFF00675B);
   final Color pendingColor = const Color(0xFFE6A700);
   final Color rejectedColor = Colors.red;
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +38,7 @@ class _ApproveServicesScreenState extends State<ApproveServicesScreen> {
           icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black), // Back Arrow
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text("Approve Services",style: TextStyle(fontWeight: FontWeight.bold, fontSize: 28, color: Colors.black)),
+        title: const Text("Approve Services",style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22, color: Colors.black)),
       ),
       body: Column(
         children: [
@@ -49,7 +57,16 @@ class _ApproveServicesScreenState extends State<ApproveServicesScreen> {
                   return const Center(child: Text("No services found."));
                 }
 
-                final services = snapshot.data!;
+                final services = _searchQuery.isEmpty
+                    ? snapshot.data!
+                    : snapshot.data!
+                        .where((s) =>
+                            s.title.toLowerCase().contains(_searchQuery) ||
+                            s.categoryId.toLowerCase().contains(_searchQuery))
+                        .toList();
+                if (services.isEmpty) {
+                  return const Center(child: Text("No matching services found."));
+                }
 
                 return ListView.builder(
                   padding: const EdgeInsets.symmetric(horizontal: 16.0),
@@ -118,12 +135,13 @@ class _ApproveServicesScreenState extends State<ApproveServicesScreen> {
   Widget _buildSearchBar() {
     return Container(
       decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(10)),
-      child: const TextField(
-        decoration: InputDecoration(
+      child: TextField(
+        controller: _searchController,
+        onChanged: (v) => setState(() => _searchQuery = v.trim().toLowerCase()),
+        decoration: const InputDecoration(
           hintText: "Search Services",
           border: InputBorder.none,
-          prefixIcon: Icon(Icons.menu, color: Colors.grey),
-          suffixIcon: Icon(Icons.search, color: Colors.grey),
+          prefixIcon: Icon(Icons.search, color: Colors.grey),
           contentPadding: EdgeInsets.symmetric(vertical: 15),
         ),
       ),

@@ -46,22 +46,25 @@ class _CustomerDashboard extends State<CustomerDashboard> {
         backgroundColor: Colors.white,
         elevation: 0,
         title: const Text(
-          "WellCome",
+          "Welcome",
           style: TextStyle(
             fontWeight: FontWeight.bold,
-            fontSize: 28,
+            fontSize: 22,
             color: Colors.black,
           ),
         ),
       ),
-      body: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
 
             // 1. Horizontal Scrollable Banners (PageView)
             SizedBox(
-              height: 150,
+              height: 160,
               child: PageView.builder(
                 controller: _controller,
                 itemCount: banners.length,
@@ -73,8 +76,7 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                       child: Image.asset(
                         banners[index],
                         fit: BoxFit.cover,
-                        width:
-                        250, // Keep or set to double.infinity if you want it to stretch
+                        width: double.infinity,
                       ),
                     ),
                   );
@@ -111,7 +113,7 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                 itemCount: 6,
                 itemBuilder: (context, index) {
                   final titles = [
-                    'Real State',
+                    'Real Estate',
                     'Car Rental',
                     'House Rental',
                     'Photographer',
@@ -133,7 +135,9 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (context) => const ServicesListingScreen(),
+                          builder: (context) => ServicesListingScreen(
+                            initialCategory: titles[index],
+                          ),
                         ),
                       );
                     },
@@ -164,25 +168,24 @@ class _CustomerDashboard extends State<CustomerDashboard> {
               child: Column(
                 children: [
                   StepItem(
-                    // Corrected image paths to be assets
                     image: 'assets/images/tripstep3.png',
-                    title: 'Choose Destination',
+                    title: 'Choose Service',
                     description:
-                    'Lorem ipsum dolor sit amet, consectetur\n adipiscing elit. Lana, tortor tempus.',
+                        'Browse verified categories and pick the service that fits your needs.',
                   ),
                   const SizedBox(height: 10),
                   StepItem(
                     image: 'assets/images/tripstep2.png',
                     title: 'Make Payment',
                     description:
-                    'Lorem ipsum dolor sit amet, consectetur \n adipiscing elit. Lana, tortor tempus.',
+                        'Confirm your booking and complete payment safely in a few taps.',
                   ),
                   const SizedBox(height: 10),
                   StepItem(
                     image: 'assets/images/tripstep1.png',
-                    title: 'Reach Airport on Selected Date',
+                    title: 'Get Service On Schedule',
                     description:
-                    'Lorem ipsum dolor sit amet, consectetur  \n adipiscing elit. Lana, tortor tempus.',
+                        'Coordinate directly with your provider and enjoy timely delivery.',
                   ),
                 ],
               ),
@@ -570,8 +573,9 @@ class _CustomerDashboard extends State<CustomerDashboard> {
               ),
             ),
             const SizedBox(height: 20),
-            const SizedBox(height: 10),
-          ],
+              ],
+            ),
+          ),
         ),
       ),
       bottomNavigationBar: CustomNavBar(
@@ -1023,7 +1027,7 @@ class TransactionHistoryCard extends StatelessWidget {
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 15,
-                      color: status == 'Delivered'
+                      color: (status == 'Delivered' || status == 'Completed')
                           ? Colors.green
                           : Colors.orange,
                     ),

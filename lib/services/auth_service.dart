@@ -35,6 +35,7 @@ class AuthService {
         email: email,
         password: password,
       );
+      await userCredential.user?.updateDisplayName(name);
       debugPrint("✅ Firebase Auth user created: ${userCredential.user!.uid}");
 
       // 2. Save User Details in Firestore (rollback Auth user if Firestore write fails)
@@ -127,6 +128,27 @@ class AuthService {
   Future<void> sendPasswordResetEmail(String email) async {
     try {
       await _auth.sendPasswordResetEmail(email: email);
+    } on FirebaseAuthException catch (e) {
+      throw _handleAuthException(e);
+    }
+  }
+
+  /// Change Password for currently signed-in user
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null || user.email == null) {
+      throw 'No signed-in user found.';
+    }
+    try {
+      final cred = EmailAuthProvider.credential(
+        email: user.email!,
+        password: currentPassword,
+      );
+      await user.reauthenticateWithCredential(cred);
+      await user.updatePassword(newPassword);
     } on FirebaseAuthException catch (e) {
       throw _handleAuthException(e);
     }

@@ -20,6 +20,8 @@ class ServiceDetailsScreen extends StatefulWidget {
 class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
   final FirestoreService _firestoreService = FirestoreService();
   String _providerName = 'Loading...';
+  String? _providerImage;
+  String? _providerPhone;
 
   @override
   void initState() {
@@ -33,6 +35,8 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
       if (mounted && userData != null) {
         setState(() {
           _providerName = userData['name'] ?? 'Provider';
+          _providerImage = userData['profileImage']?.toString();
+          _providerPhone = userData['phone']?.toString();
         });
       }
     } catch (e) {
@@ -279,12 +283,12 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                 CircleAvatar(
                   radius: 25,
                   backgroundColor: const Color(0xFFCAEEEF),
-                  backgroundImage: (widget.service.imageBase64 != null && widget.service.imageBase64!.isNotEmpty)
-                      ? MemoryImage(base64Decode(widget.service.imageBase64!))
+                  backgroundImage: (_providerImage != null && _providerImage!.isNotEmpty)
+                      ? MemoryImage(base64Decode(_providerImage!))
                       : null,
-                  child: (widget.service.imageBase64 == null || widget.service.imageBase64!.isEmpty)
-                     ? const Icon(Icons.person, color: Color(0xFF00675B))
-                     : null,
+                  child: (_providerImage == null || _providerImage!.isEmpty)
+                      ? const Icon(Icons.person, color: Color(0xFF00675B))
+                      : null,
                 ),
                 const SizedBox(width: 16),
                 Expanded(
@@ -292,7 +296,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _providerName, 
+                        _providerName,
                         style: GoogleFonts.poppins(
                           fontWeight: FontWeight.bold,
                           fontSize: 16,
@@ -301,7 +305,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                         overflow: TextOverflow.ellipsis,
                       ),
                       Text(
-                        "Provider ID: ${widget.service.providerId.substring(0, 5)}...", // Truncated ID
+                        "Provider ID: ${widget.service.providerId.length > 5 ? '${widget.service.providerId.substring(0, 5)}...' : widget.service.providerId}",
                         style: GoogleFonts.poppins(fontSize: 12, color: Colors.grey[600]),
                       ),
                     ],
@@ -310,25 +314,30 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                 IconButton(
                   icon: const Icon(Icons.chat_bubble_outline, color: Color(0xFF00675B)),
                   onPressed: () {
-                     Navigator.pushNamed(
+                    Navigator.pushNamed(
                       context,
                       '/ChatScreen',
                       arguments: {
                         'receiverId': widget.service.providerId,
-                        'receiverName': _providerName, 
-                        'receiverImage': widget.service.imageBase64, 
-                        'serviceId': widget.service.id, 
-                        'serviceTitle': widget.service.title, 
+                        'receiverName': _providerName,
+                        'receiverImage': _providerImage,
+                        'serviceId': widget.service.id,
+                        'serviceTitle': widget.service.title,
                       },
                     );
                   },
                 ),
                 IconButton(
-                icon: const Icon(Icons.call_outlined, color: Color(0xFF00675B)),
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Call functionality coming soon!")));
-                },
-              ),
+                  icon: const Icon(Icons.call_outlined, color: Color(0xFF00675B)),
+                  onPressed: () {
+                    final phoneText = (_providerPhone != null && _providerPhone!.isNotEmpty)
+                        ? 'Provider Phone: $_providerPhone'
+                        : 'Phone number not listed. Please use Chat.';
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(phoneText)),
+                    );
+                  },
+                ),
             ],
           ),
         ),
@@ -342,6 +351,19 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
   void _handleBookNow() async {
     setState(() => _isBooking = true);
     try {
+      final alreadyBooked = await _firestoreService.hasActiveBooking(widget.service.id);
+      if (alreadyBooked) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text("You already have a pending or active booking for this service."),
+              backgroundColor: Colors.orange,
+            ),
+          );
+        }
+        return;
+      }
+
       await _firestoreService.createBooking(
         providerId: widget.service.providerId,
         serviceId: widget.service.id,
@@ -356,7 +378,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text("Booking Request Created! Please proceed to payment."), backgroundColor: Color(0xFF00675B)),
         );
-        Navigator.pushReplacementNamed(context, '/myactivescreen'); // Named route for ActiveBookingScreen
+        Navigator.pushReplacementNamed(context, '/ActiveBooking');
       }
     } catch (e) {
       if (mounted) {

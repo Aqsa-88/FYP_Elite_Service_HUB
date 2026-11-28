@@ -93,16 +93,53 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
             const Divider(height: 20, thickness: 1),
 
             // Customer Name Fetcher
-            FutureBuilder<DocumentSnapshot>(
-              future: FirebaseFirestore.instance.collection('users').doc(booking['userId']).get(),
-              builder: (context, snapshot) {
-                String customerName = "Loading...";
-                if (snapshot.hasData && snapshot.data!.exists) {
-                  customerName = snapshot.data!['name'] ?? "Unknown Customer";
+            Builder(
+              builder: (context) {
+                final customerUid = booking['userId']?.toString() ?? '';
+                if (customerUid.isEmpty) {
+                  return _buildDetailRow(
+                    "Customer Name",
+                    const Text("Unknown Customer", style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                  );
                 }
-                return _buildDetailRow(
-                  "Customer Name",
-                  Text(customerName, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                return FutureBuilder<DocumentSnapshot>(
+                  future: FirebaseFirestore.instance.collection('users').doc(customerUid).get(),
+                  builder: (context, snapshot) {
+                    String customerName = "Loading...";
+                    String? customerImage;
+                    if (snapshot.hasData && snapshot.data!.exists) {
+                      final data = snapshot.data!.data() as Map<String, dynamic>?;
+                      customerName = data?['name']?.toString() ?? "Unknown Customer";
+                      customerImage = data?['profileImage']?.toString();
+                    } else if (snapshot.connectionState == ConnectionState.done) {
+                      customerName = "Unknown Customer";
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildDetailRow(
+                          "Customer Name",
+                          Text(customerName, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                        ),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(
+                            onPressed: () {
+                              Navigator.pushNamed(context, '/ChatScreen', arguments: {
+                                'receiverId': customerUid,
+                                'receiverName': customerName,
+                                'receiverImage': customerImage,
+                                'serviceId': booking['serviceId']?.toString(),
+                                'serviceTitle': booking['title']?.toString(),
+                              });
+                            },
+                            icon: Icon(Icons.chat_bubble_outline, size: 16, color: primaryColor),
+                            label: Text("Chat with Customer", style: TextStyle(color: primaryColor)),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 );
               },
             ),

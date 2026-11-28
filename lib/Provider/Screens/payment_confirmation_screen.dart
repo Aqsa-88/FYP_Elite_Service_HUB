@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:elite_services_hub/widgets/animated_button.dart';
+import 'package:elite_services_hub/models/transaction_model.dart';
+import 'package:elite_services_hub/services/firestore_service.dart';
 
 // Payment Info Model for display
 class PaymentInfo {
@@ -174,11 +177,25 @@ class PaymentConfirmationScreen extends StatelessWidget {
           // Pay & Activate Ad Button: Standardized Animated Button
           Expanded(
             child: AnimatedButton(
-              onPressed: () {
-                // Action to proceed with payment and activation
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text("Proceeding to Payment Gateway...")),
-                );
+              onPressed: () async {
+                final user = FirebaseAuth.instance.currentUser;
+                if (user != null) {
+                  await FirestoreService().saveTransaction(TransactionModel(
+                    id: '',
+                    title: 'Ad Boost: ${paymentData.serviceName}',
+                    amount: paymentData.total.replaceAll('PKR ', ''),
+                    timestamp: DateTime.now(),
+                    status: 'Completed',
+                    userId: user.uid,
+                    providerId: user.uid,
+                  ));
+                }
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text("Ad payment recorded!"), backgroundColor: Colors.green),
+                  );
+                  Navigator.pushReplacementNamed(context, '/activation_ads');
+                }
               },
               text: "Pay & Activate Ad",
               color: primaryColor,

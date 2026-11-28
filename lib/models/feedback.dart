@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 class FeedbackModel {
   final String id;
   final double rating;
@@ -6,6 +8,9 @@ class FeedbackModel {
   final String bookingId;
   final String providerId;
   final String serviceId;
+  final String? customerId;
+  final String? status;
+  final String? providerReply;
   final String? imageUrl;
   final String? imageBase64;
 
@@ -17,19 +22,32 @@ class FeedbackModel {
     required this.bookingId,
     required this.providerId,
     required this.serviceId,
+    this.customerId,
+    this.status,
+    this.providerReply,
     this.imageUrl,
     this.imageBase64,
   });
 
-  factory FeedbackModel.fromJson(Map<String, dynamic> json) {
+  factory FeedbackModel.fromJson(Map<String, dynamic> json, {String? docId}) {
+    final rawDate = json['created_at'];
+    DateTime? parsedDate;
+    if (rawDate is Timestamp) {
+      parsedDate = rawDate.toDate();
+    } else if (rawDate != null) {
+      parsedDate = DateTime.tryParse(rawDate.toString());
+    }
     return FeedbackModel(
-      id: json['feedback_id']?.toString() ?? json['id']?.toString() ?? '',
+      id: docId ?? json['feedback_id']?.toString() ?? json['id']?.toString() ?? '',
       rating: double.tryParse(json['rating']?.toString() ?? '0') ?? 0,
       comment: json['comment'] ?? '',
-      createdAt: json['created_at'] != null ? DateTime.tryParse(json['created_at'].toString()) : null,
+      createdAt: parsedDate,
       bookingId: json['booking_id']?.toString() ?? '',
       providerId: json['provider_id']?.toString() ?? '',
       serviceId: json['service_id']?.toString() ?? '',
+      customerId: json['customer_id']?.toString(),
+      status: json['status']?.toString(),
+      providerReply: json['provider_reply']?.toString(),
       imageUrl: json['image_url'] ?? json['imageUrl'],
       imageBase64: json['image_base64'] ?? json['imageBase64'],
     );
@@ -43,6 +61,9 @@ class FeedbackModel {
     'booking_id': bookingId,
     'provider_id': providerId,
     'service_id': serviceId,
+    if (customerId != null) 'customer_id': customerId,
+    'status': status ?? 'Pending',
+    if (providerReply != null) 'provider_reply': providerReply,
     'image_url': imageUrl,
     'image_base64': imageBase64,
   };

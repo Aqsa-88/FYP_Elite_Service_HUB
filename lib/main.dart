@@ -43,6 +43,7 @@ import 'package:elite_services_hub/RoleSelection.dart';
 import 'package:elite_services_hub/SplashScreen.dart';
 
 import 'package:elite_services_hub/services/firestore_service.dart';
+import 'package:elite_services_hub/services/auth_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -127,57 +128,171 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       routes: {
         '/': (context) => const SplashScreen(),
 
-        // PROVIDER ROUTES
-        '/home': (context) => const ProviderDashboardScreen(),
-        '/add_services': (context) => const AddServicesScreen(),
-        '/details_services': (context) => const MyListingScreen(),
-        '/approve_services': (context) => const ApproveServicesScreen(),
-        '/payment_confirmation_services': (context) =>
-            const PaymentConfirmationScreen(),
-        '/activation_ads': (context) => const ActivationAdsScreen(),
-        '/my_active_service': (context) => MyActiveServiceScreen(),
-        '/booking_details_service': (context) => const BookingDetailsScreen(),
-        '/feedback': (context) => const prov.FeedbackScreen(),
-        '/notification': (context) => const prov.NotificationScreen(),
-        '/profile': (context) => const prov.ProfileScreen(),
-        '/transaction_history': (context) => const prov.TransactionHistoryScreen(),
-        '/message': (context) => const MessageScreen(),
-        '/active_service': (context) => const ActivationServiceScreen(),
+        // PROVIDER ROUTES (Role-Guarded)
+        '/home': (context) => _RoleGuard(
+              allowedRoles: const {'serviceprovider', 'service provider'},
+              child: const ProviderDashboardScreen(),
+            ),
+        '/add_services': (context) => _RoleGuard(
+              allowedRoles: const {'serviceprovider', 'service provider'},
+              child: const AddServicesScreen(),
+            ),
+        '/details_services': (context) => _RoleGuard(
+              allowedRoles: const {'serviceprovider', 'service provider'},
+              child: const MyListingScreen(),
+            ),
+        '/approve_services': (context) => _RoleGuard(
+              allowedRoles: const {'serviceprovider', 'service provider'},
+              child: const ApproveServicesScreen(),
+            ),
+        '/payment_confirmation_services': (context) => _RoleGuard(
+              allowedRoles: const {'serviceprovider', 'service provider'},
+              child: const PaymentConfirmationScreen(),
+            ),
+        '/activation_ads': (context) => _RoleGuard(
+              allowedRoles: const {'serviceprovider', 'service provider'},
+              child: const ActivationAdsScreen(),
+            ),
+        '/my_active_service': (context) => _RoleGuard(
+              allowedRoles: const {'serviceprovider', 'service provider'},
+              child: MyActiveServiceScreen(),
+            ),
+        '/booking_details_service': (context) => _RoleGuard(
+              allowedRoles: const {'serviceprovider', 'service provider'},
+              child: const BookingDetailsScreen(),
+            ),
+        '/feedback': (context) => _RoleGuard(
+              allowedRoles: const {'serviceprovider', 'service provider'},
+              child: const prov.FeedbackScreen(),
+            ),
+        '/notification': (context) => _RoleGuard(
+              allowedRoles: const {'serviceprovider', 'service provider'},
+              child: const prov.NotificationScreen(),
+            ),
+        '/profile': (context) => _RoleGuard(
+              allowedRoles: const {'serviceprovider', 'service provider'},
+              child: const prov.ProfileScreen(),
+            ),
+        '/transaction_history': (context) => _RoleGuard(
+              allowedRoles: const {'serviceprovider', 'service provider'},
+              child: const prov.TransactionHistoryScreen(),
+            ),
+        '/message': (context) => _RoleGuard(
+              allowedRoles: const {'serviceprovider', 'service provider'},
+              child: const MessageScreen(),
+            ),
+        '/active_service': (context) => _RoleGuard(
+              allowedRoles: const {'serviceprovider', 'service provider'},
+              child: const ActivationServiceScreen(),
+            ),
 
-        // CUSTOMER ROUTES
+        // CUSTOMER ROUTES (Role-Guarded)
         '/homescreen': (context) => HomeScreen(),
         '/login': (context) => const LoginPage(),
         '/signup': (context) => const SignupPage(),
         '/select_role': (context) => const SelectRolePage(),
-        '/Customerdashboard': (context) => CustomerDashboard(),
-        '/ListingScreen': (context) => ServicesListingScreen(),
-        '/ActiveBooking': (context) => ActiveBookingScreen(),
-        '/MessageListScreen': (context) => MessageListScreen(),
-        '/PaymentScreen': (context) => PaymentScreen(),
+        '/Customerdashboard': (context) => _RoleGuard(
+              allowedRoles: const {'customer'},
+              child: CustomerDashboard(),
+            ),
+        '/ListingScreen': (context) => _RoleGuard(
+              allowedRoles: const {'customer'},
+              child: ServicesListingScreen(),
+            ),
+        '/ActiveBooking': (context) => _RoleGuard(
+              allowedRoles: const {'customer'},
+              child: ActiveBookingScreen(),
+            ),
+        '/MessageListScreen': (context) => _RoleGuard(
+              allowedRoles: const {'customer'},
+              child: MessageListScreen(),
+            ),
+        '/PaymentScreen': (context) => _RoleGuard(
+              allowedRoles: const {'customer'},
+              child: PaymentScreen(),
+            ),
 
         // Dynamic Route for Details
         '/DetailScreen': (context) {
           final args = ModalRoute.of(context)!.settings.arguments;
           if (args is m.ServiceModel) {
-            return cust.ServiceDetailsScreen(service: args);
+            return _RoleGuard(
+              allowedRoles: const {'customer'},
+              child: cust.ServiceDetailsScreen(service: args),
+            );
           }
           return const Scaffold(body: Center(child: Text("Data Error")));
         },
 
         '/ChatScreen': (context) {
           final args = ModalRoute.of(context)!.settings.arguments as Map<String, dynamic>?;
-          return ChatScreen(
-            receiverId: args?['receiverId'] ?? '',
-            receiverName: args?['receiverName'] ?? 'Chat',
-            receiverImage: args?['receiverImage'],
-            serviceId: args?['serviceId'],
-            serviceTitle: args?['serviceTitle'],
+          return _RoleGuard(
+            allowedRoles: const {'customer', 'serviceprovider', 'service provider', 'admin'},
+            child: ChatScreen(
+              receiverId: args?['receiverId'] ?? '',
+              receiverName: args?['receiverName'] ?? 'Chat',
+              receiverImage: args?['receiverImage'],
+              serviceId: args?['serviceId'],
+              serviceTitle: args?['serviceTitle'],
+            ),
           );
         },
-        '/TransationScreen': (context) => const cust.TransactionHistoryScreen(),
-        '/Feedback': (context) => cust.FeedbackScreen(transactionTitle: ''),
-        '/NotificationScreen': (context) => const cust.NotificationScreen(),
-        '/ProfileScreen': (context) => const cust.ProfileScreen(),
+        '/TransationScreen': (context) => _RoleGuard(
+              allowedRoles: const {'customer'},
+              child: const cust.TransactionHistoryScreen(),
+            ),
+        '/Feedback': (context) => _RoleGuard(
+              allowedRoles: const {'customer'},
+              child: cust.FeedbackScreen(transactionTitle: ''),
+            ),
+        '/NotificationScreen': (context) => _RoleGuard(
+              allowedRoles: const {'customer'},
+              child: const cust.NotificationScreen(),
+            ),
+        '/ProfileScreen': (context) => _RoleGuard(
+              allowedRoles: const {'customer'},
+              child: const cust.ProfileScreen(),
+            ),
+      },
+    );
+  }
+}
+
+class _RoleGuard extends StatelessWidget {
+  final Set<String> allowedRoles;
+  final Widget child;
+
+  const _RoleGuard({
+    required this.allowedRoles,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      return const LoginPage();
+    }
+
+    return FutureBuilder<String?>(
+      future: AuthService().getUserRole(user.uid),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+        final role = (snapshot.data ?? '').trim().toLowerCase();
+        if (allowedRoles.contains(role)) {
+          return child;
+        }
+        if (role == 'customer') {
+          return const CustomerDashboard();
+        }
+        if (role == 'serviceprovider' || role == 'service provider') {
+          return const ProviderDashboardScreen();
+        }
+        return const LoginPage();
       },
     );
   }

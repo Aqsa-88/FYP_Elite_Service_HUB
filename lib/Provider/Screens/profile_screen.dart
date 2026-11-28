@@ -121,6 +121,76 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  void _showChangePasswordDialog() {
+    final currentCtrl = TextEditingController();
+    final newCtrl = TextEditingController();
+    final confirmCtrl = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text("Change Password", style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: currentCtrl,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: "Current Password"),
+            ),
+            TextField(
+              controller: newCtrl,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: "New Password (min 6 chars)"),
+            ),
+            TextField(
+              controller: confirmCtrl,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: "Confirm New Password"),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text("Cancel"),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: primaryColor),
+            onPressed: () async {
+              final cur = currentCtrl.text.trim();
+              final next = newCtrl.text.trim();
+              final conf = confirmCtrl.text.trim();
+              if (cur.isEmpty || next.length < 6 || next != conf) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text("Check password fields (min 6 chars & must match).")),
+                );
+                return;
+              }
+              try {
+                await _authService.changePassword(currentPassword: cur, newPassword: next);
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text("Password updated successfully!"), backgroundColor: Colors.green),
+                  );
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text("Error: $e"), backgroundColor: Colors.red),
+                  );
+                }
+              }
+            },
+            child: const Text("Update", style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -209,10 +279,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     Center(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 8.0),
-                        child: AnimatedButton(
-                          onPressed: _saveProfile,
-                          text: "Save Profile",
-                          color: primaryColor,
+                        child: Column(
+                          children: [
+                            AnimatedButton(
+                              onPressed: _saveProfile,
+                              text: "Save Profile",
+                              color: primaryColor,
+                            ),
+                            const SizedBox(height: 10),
+                            TextButton.icon(
+                              onPressed: _showChangePasswordDialog,
+                              icon: Icon(Icons.lock_reset, color: primaryColor),
+                              label: Text(
+                                "Change Password",
+                                style: GoogleFonts.poppins(color: primaryColor, fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),

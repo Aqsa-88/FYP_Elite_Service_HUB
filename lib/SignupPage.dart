@@ -13,26 +13,47 @@ class _SignupPageState extends State<SignupPage> {
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
+  final TextEditingController _confirmPasswordController = TextEditingController();
   final TextEditingController _phoneController = TextEditingController();
 
   bool _agreeToPrivacyPolicy = false;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    _confirmPasswordController.dispose();
+    _phoneController.dispose();
+    super.dispose();
+  }
 
   void _onSignupPressed() {
     final name = _nameController.text.trim();
     final email = _emailController.text.trim();
     final password = _passwordController.text.trim();
+    final confirmPassword = _confirmPasswordController.text.trim();
     final phone = _phoneController.text.trim();
 
-    if (name.isEmpty || email.isEmpty || password.isEmpty || phone.isEmpty) {
+    if (name.isEmpty || email.isEmpty || password.isEmpty || confirmPassword.isEmpty || phone.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please fill all fields')),
       );
       return;
     }
 
-    if (!_agreeToPrivacyPolicy) {
+    final emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+    if (!emailRegex.hasMatch(email)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please agree to the privacy policy')),
+        const SnackBar(content: Text('Please enter a valid email address')),
+      );
+      return;
+    }
+
+    final digitsOnly = phone.replaceAll(RegExp(r'\D'), '');
+    if (digitsOnly.length < 10) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter a valid phone number (at least 10 digits)')),
       );
       return;
     }
@@ -40,6 +61,20 @@ class _SignupPageState extends State<SignupPage> {
     if (password.length < 6) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Password must be at least 6 characters')),
+      );
+      return;
+    }
+
+    if (password != confirmPassword) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Passwords do not match')),
+      );
+      return;
+    }
+
+    if (!_agreeToPrivacyPolicy) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please agree to the privacy policy')),
       );
       return;
     }
@@ -150,6 +185,15 @@ class _SignupPageState extends State<SignupPage> {
                     _buildTextField(
                       controller: _passwordController,
                       hintText: 'Password',
+                      iconPath: 'assets/images/Lock.png',
+                      obscureText: true,
+                    ),
+                    const SizedBox(height: 16.0),
+
+                    // CONFIRM PASSWORD FIELD
+                    _buildTextField(
+                      controller: _confirmPasswordController,
+                      hintText: 'Confirm Password',
                       iconPath: 'assets/images/Lock.png',
                       obscureText: true,
                     ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
 import '../../services/firestore_service.dart';
 import 'custom_nav_bar.dart';
 
@@ -48,17 +49,25 @@ class _NotificationScreenState extends State<NotificationScreen> {
               _buildSearchBar(),
               const SizedBox(height: 10),
               Expanded(
-                child: StreamBuilder<QuerySnapshot>(
-                  stream: _firestoreService.getNotifications(),
+                child: StreamBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
+                  stream: _firestoreService.getNotificationsSorted(),
                   builder: (context, snapshot) {
+                    if (snapshot.hasError) {
+                      return Center(
+                        child: Text(
+                          "Error loading notifications: ${snapshot.error}",
+                          style: GoogleFonts.poppins(color: Colors.red),
+                        ),
+                      );
+                    }
                     if (snapshot.connectionState == ConnectionState.waiting) {
                       return const Center(child: CircularProgressIndicator(color: Color(0xFF00675B)));
                     }
-                    final allDocs = snapshot.data?.docs ?? [];
+                    final allDocs = snapshot.data ?? [];
                     final docs = _searchQuery.isEmpty
                         ? allDocs
                         : allDocs.where((doc) {
-                            final d = doc.data() as Map<String, dynamic>;
+                            final d = doc.data();
                             final title = (d['title'] ?? '').toString().toLowerCase();
                             final body = (d['body'] ?? '').toString().toLowerCase();
                             return title.contains(_searchQuery) || body.contains(_searchQuery);
@@ -77,8 +86,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                       itemCount: docs.length,
                       itemBuilder: (context, index) {
                         final doc = docs[index];
-                        final data = doc.data() as Map<String, dynamic>;
-                        return _buildNotificationCard(doc.id, data);
+                        return _buildNotificationCard(doc.id, doc.data());
                       },
                     );
                   },
@@ -126,10 +134,21 @@ class _NotificationScreenState extends State<NotificationScreen> {
   Widget _buildNotificationCard(String id, Map<String, dynamic> data) {
     final bool isRead = data['isRead'] ?? false;
     final timestamp = (data['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now();
+    final timeStr = DateFormat('dd MMM, hh:mm a').format(timestamp);
 
     return InkWell(
       onTap: () {
         if (!isRead) _firestoreService.markNotificationAsRead(id);
+        final type = (data['type'] ?? '').toString().toLowerCase();
+        if (type == 'chat') {
+          Navigator.pushReplacementNamed(context, '/message');
+        } else if (type == 'booking' || type == 'payment') {
+          Navigator.pushNamed(context, '/booking_details_service');
+        } else if (type == 'feedback') {
+          Navigator.pushReplacementNamed(context, '/feedback');
+        } else if (type == 'service_status') {
+          Navigator.pushNamed(context, '/approve_services');
+        }
       },
       child: Container(
         margin: const EdgeInsets.only(bottom: 15),
@@ -152,17 +171,20 @@ class _NotificationScreenState extends State<NotificationScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  data['title'] ?? 'Notification',
-                  style: GoogleFonts.poppins(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                    color: Colors.black,
+                Expanded(
+                  child: Text(
+                    data['title'] ?? 'Notification',
+                    style: GoogleFonts.poppins(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                      color: Colors.black,
+                    ),
                   ),
                 ),
+                const SizedBox(width: 8),
                 Text(
-                  "${timestamp.hour}:${timestamp.minute}",
-                  style: GoogleFonts.poppins(fontSize: 12, color: Colors.grey),
+                  timeStr,
+                  style: GoogleFonts.poppins(fontSize: 11, color: Colors.grey),
                 ),
               ],
             ),

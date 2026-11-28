@@ -7,6 +7,7 @@ class TransactionModel {
   final DateTime timestamp;
   final String status;
   final String userId;
+  final String? providerId;
   final String? bookingId;
 
   TransactionModel({
@@ -16,6 +17,7 @@ class TransactionModel {
     required this.timestamp,
     required this.status,
     required this.userId,
+    this.providerId,
     this.bookingId,
   });
 
@@ -27,6 +29,7 @@ class TransactionModel {
       timestamp: (json['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now(),
       status: json['status'] ?? 'Completed',
       userId: json['userId'] ?? '',
+      providerId: json['providerId'],
       bookingId: json['bookingId'],
     );
   }
@@ -37,6 +40,7 @@ class TransactionModel {
     'timestamp': FieldValue.serverTimestamp(),
     'status': status,
     'userId': userId,
+    if (providerId != null) 'providerId': providerId,
     'bookingId': bookingId,
   };
 }

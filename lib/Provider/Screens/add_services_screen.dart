@@ -254,7 +254,9 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
 
       debugPrint("🚀 Starting service upload...");
       debugPrint("👤 User UID: ${user.uid}");
-      debugPrint("🖼️ Image bytes: ${_pickedImageBytes!.lengthInBytes} bytes (${_pickedImageBytes!.lengthInBytes / 1024} KB)");
+      if (_pickedImageBytes != null) {
+        debugPrint("🖼️ Image bytes: ${_pickedImageBytes!.lengthInBytes} bytes (${_pickedImageBytes!.lengthInBytes / 1024} KB)");
+      }
       debugPrint("📱 Platform: ${kIsWeb ? 'WEB' : defaultTargetPlatform.toString()}");
 
       final service = ServiceModel(
@@ -265,7 +267,8 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
         location: _locationController.text.trim(),
         categoryId: _selectedCategory!,
         providerId: user.uid,
-        isActive: _isEditMode ? _editingService!.isActive : true,
+        approvedStatus: _isEditMode ? _editingService!.approvedStatus : 'Pending',
+        isActive: _isEditMode ? _editingService!.isActive : false,
         createdDate: _isEditMode ? _editingService!.createdDate : DateTime.now(),
         imageUrl: _isEditMode ? _editingService!.imageUrl : null,
         imageBase64: _isEditMode ? _editingService!.imageBase64 : null,

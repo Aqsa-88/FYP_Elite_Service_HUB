@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
 import '../../services/firestore_service.dart';
-import 'user_custom_nav_bar.dart'; 
+import 'user_custom_nav_bar.dart';
 
 class NotificationScreen extends StatefulWidget {
   const NotificationScreen({super.key});
@@ -15,6 +16,16 @@ class _NotificationScreenState extends State<NotificationScreen> {
   final int _selectedIndex = 2; // Notification tab
   final FirestoreService _firestoreService = FirestoreService();
 
+  void _handleNotificationTap(String id, Map<String, dynamic> data, bool isRead) {
+    if (!isRead) _firestoreService.markNotificationAsRead(id);
+    final type = (data['type'] ?? '').toString().toLowerCase();
+    if (type == 'chat') {
+      Navigator.pushReplacementNamed(context, '/MessageListScreen');
+    } else if (type == 'booking' || type == 'payment') {
+      Navigator.pushNamed(context, '/ActiveBooking');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -24,57 +35,64 @@ class _NotificationScreenState extends State<NotificationScreen> {
         elevation: 0,
         automaticallyImplyLeading: false,
         title: Text(
-          "Notification",
+          "Notifications",
           style: GoogleFonts.poppins(
             fontWeight: FontWeight.bold,
-            fontSize: 32,
+            fontSize: 22,
             color: Colors.black,
           ),
         ),
       ),
-      body: StreamBuilder<QuerySnapshot>(
-        stream: _firestoreService.getNotifications(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator(color: Color(0xFF00675B)));
-          }
-          final docs = snapshot.data?.docs ?? [];
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: StreamBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
+            stream: _firestoreService.getNotificationsSorted(),
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Text(
+                      "Unable to load notifications: ${snapshot.error}",
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.poppins(color: Colors.red),
+                    ),
+                  ),
+                );
+              }
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator(color: Color(0xFF00675B)));
+              }
+              final docs = snapshot.data ?? [];
 
-          return CustomScrollView(
-            slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.all(16),
-                sliver: SliverToBoxAdapter(child: _buildFeaturedCard()),
-              ),
-              if (docs.isEmpty)
-                SliverToBoxAdapter(
-                  child: Center(
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 40),
-                      child: Text(
-                        "No new notifications",
+              if (docs.isEmpty) {
+                return Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.notifications_none, size: 64, color: Colors.grey.shade300),
+                      const SizedBox(height: 12),
+                      Text(
+                        "No notifications yet",
                         style: GoogleFonts.poppins(color: Colors.grey),
                       ),
-                    ),
+                    ],
                   ),
-                )
-              else
-                SliverPadding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  sliver: SliverList(
-                    delegate: SliverChildBuilderDelegate(
-                      (context, index) {
-                        final doc = docs[index];
-                        final data = doc.data() as Map<String, dynamic>;
-                        return _buildNotificationCard(doc.id, data);
-                      },
-                      childCount: docs.length,
-                    ),
-                  ),
-                ),
-            ],
-          );
-        },
+                );
+              }
+
+              return ListView.builder(
+                padding: const EdgeInsets.all(16),
+                itemCount: docs.length,
+                itemBuilder: (context, index) {
+                  final doc = docs[index];
+                  return _buildNotificationCard(doc.id, doc.data());
+                },
+              );
+            },
+          ),
+        ),
       ),
       bottomNavigationBar: CustomNavBar(
         selectedIndex: _selectedIndex,
@@ -83,120 +101,25 @@ class _NotificationScreenState extends State<NotificationScreen> {
     );
   }
 
-  Widget _buildFeaturedCard() {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(25),
-        border: Border.all(color: Colors.grey.withOpacity(0.1)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 15,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            "Elevate your experience with premium services and featured homes.\n\nPin your favorite services for quick access.",
-            style: GoogleFonts.poppins(
-              fontSize: 13,
-              color: Colors.black87,
-              height: 1.5,
-            ),
-          ),
-          const SizedBox(height: 20),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: Container(
-              height: 180,
-              width: double.infinity,
-              color: const Color(0xFFCAEEEF),
-              child: const Icon(Icons.home_work, size: 80, color: Color(0xFF00675B)),
-            ),
-          ),
-          const SizedBox(height: 15),
-          Row(
-            children: [
-              const CircleAvatar(
-                radius: 25,
-                backgroundColor: Color(0xFF00675B),
-                child: Icon(Icons.star, color: Colors.white),
-              ),
-              const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    "Featured Service",
-                    style: GoogleFonts.poppins(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 15,
-                    ),
-                  ),
-                  Text(
-                    "New exclusive offer for you",
-                    style: GoogleFonts.poppins(
-                      fontSize: 13,
-                      color: Colors.grey,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _buildStatIcon(Icons.favorite, "1.2k", Colors.red),
-              _buildStatIcon(Icons.chat_bubble_outline, "450", Colors.grey),
-              _buildStatIcon(Icons.repeat, "750", Colors.grey),
-              _buildStatIcon(Icons.bar_chart, "1.4k", Colors.grey),
-              _buildStatIcon(Icons.share_outlined, "750", Colors.grey),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatIcon(IconData icon, String text, Color color) {
-    return Row(
-      children: [
-        Icon(icon, size: 16, color: color),
-        const SizedBox(width: 4),
-        Text(
-          text,
-          style: GoogleFonts.poppins(fontSize: 11, color: Colors.grey[600]),
-        ),
-      ],
-    );
-  }
-
   Widget _buildNotificationCard(String id, Map<String, dynamic> data) {
     final bool isRead = data['isRead'] ?? false;
     final timestamp = (data['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now();
+    final timeStr = DateFormat('dd MMM, hh:mm a').format(timestamp);
 
     return InkWell(
-      onTap: () {
-        if (!isRead) _firestoreService.markNotificationAsRead(id);
-      },
+      onTap: () => _handleNotificationTap(id, data, isRead),
+      borderRadius: BorderRadius.circular(18),
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: isRead ? Colors.white : const Color(0xFFCAEEEF).withOpacity(0.3),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Colors.grey.withOpacity(0.05)),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: Colors.grey.withOpacity(0.12)),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.02),
-              blurRadius: 5,
+              color: Colors.black.withOpacity(0.03),
+              blurRadius: 6,
               offset: const Offset(0, 2),
             ),
           ],
@@ -216,7 +139,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 size: 20,
               ),
             ),
-            const SizedBox(width: 15),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -224,16 +147,19 @@ class _NotificationScreenState extends State<NotificationScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        data['title'] ?? 'Notification',
-                        style: GoogleFonts.poppins(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
+                      Expanded(
+                        child: Text(
+                          data['title'] ?? 'Notification',
+                          style: GoogleFonts.poppins(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14.5,
+                          ),
                         ),
                       ),
+                      const SizedBox(width: 8),
                       Text(
-                        "${timestamp.hour}:${timestamp.minute}",
-                        style: GoogleFonts.poppins(fontSize: 12, color: Colors.grey),
+                        timeStr,
+                        style: GoogleFonts.poppins(fontSize: 11, color: Colors.grey),
                       ),
                     ],
                   ),

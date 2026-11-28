@@ -34,39 +34,84 @@ class _PaymentScreenState extends State<PaymentScreen> {
     super.dispose();
   }
 
-  void _handlePayment(BuildContext context, String? bookingId, String title, String price) async {
-    setState(() => _isProcessing = true);
+  void _handlePayment(BuildContext context, String? bookingId, String title, String price, String? providerId) async {
+    if (_selectedMethod == 'Debit Card' || _selectedMethod == 'Credit Card') {
+      final holder = _holderNameController.text.trim();
+      final cardDigits = _cardNumberController.text.replaceAll(RegExp(r'\D'), '');
+      final expiry = _expiryController.text.trim();
+      final cvv = _cvvController.text.trim();
 
-    // Simulate Processing
-    await Future.delayed(const Duration(seconds: 3));
-    
-    try {
-      if (bookingId != null) {
-        await _firestoreService.updateBookingStatus(bookingId, 'Active');
-        
-        // Save Transaction
-        final user = FirebaseAuth.instance.currentUser;
-        if (user != null) {
-          await _firestoreService.saveTransaction(TransactionModel(
-            id: '', // Auto-generated
-            title: title,
-            amount: price,
-            timestamp: DateTime.now(),
-            status: 'Completed',
-            userId: user.uid,
-            bookingId: bookingId,
-          ));
-        }
+      if (holder.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please enter card holder name')),
+        );
+        return;
       }
-    } catch (e) {
-      debugPrint("Error updating booking status: $e");
+      if (cardDigits.length < 13 || cardDigits.length > 19) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please enter a valid 13-19 digit card number')),
+        );
+        return;
+      }
+      if (!RegExp(r'^(0[1-9]|1[0-2])\/\d{2}$').hasMatch(expiry)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please enter expiry as MM/YY')),
+        );
+        return;
+      }
+      if (!RegExp(r'^\d{3,4}$').hasMatch(cvv)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please enter a valid 3 or 4 digit CVV')),
+        );
+        return;
+      }
     }
 
-    if (mounted) {
-      setState(() => _isProcessing = false);
-      
-      // Show Success Dialog
-      _showSuccessDialog(context);
+    setState(() => _isProcessing = true);
+
+    try {
+      await Future.delayed(const Duration(seconds: 2));
+
+      if (bookingId != null && bookingId.isNotEmpty) {
+        await _firestoreService.updateBookingStatus(bookingId, 'Active');
+      }
+
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        await _firestoreService.saveTransaction(TransactionModel(
+          id: '',
+          title: title,
+          amount: price,
+          timestamp: DateTime.now(),
+          status: 'Completed',
+          userId: user.uid,
+          providerId: providerId,
+          bookingId: bookingId,
+        ));
+
+        if (providerId != null && providerId.trim().isNotEmpty) {
+          await _firestoreService.sendNotification(
+            providerId,
+            'Payment Received!',
+            'Customer paid PKR $price for "$title". Booking is now Active.',
+            'payment',
+            {'bookingId': bookingId ?? ''},
+          );
+        }
+      }
+
+      if (mounted) {
+        setState(() => _isProcessing = false);
+        _showSuccessDialog(context);
+      }
+    } catch (e) {
+      debugPrint("Error processing payment: $e");
+      if (mounted) {
+        setState(() => _isProcessing = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Payment failed: $e"), backgroundColor: Colors.red),
+        );
+      }
     }
   }
 
@@ -116,6 +161,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
       title = args['title']?.toString() ?? 'Service';
       price = args['price']?.toString() ?? '0';
       bookingId = args['bookingId']?.toString();
+      providerId = args['providerId']?.toString();
     }
 
     return Scaffold(
@@ -157,7 +203,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 const SizedBox(height: 40),
 
                 AnimatedButton(
-                  onPressed: () => _handlePayment(context, bookingId, title, price),
+                  onPressed: _isProcessing ? null : () => _handlePayment(context, bookingId, title, price, providerId),
                   text: _isProcessing ? 'Processing...' : 'Pay Now $price',
                   color: const Color(0xFF00675B),
                 ),

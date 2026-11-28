@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:elite_services_hub/widgets/animated_button.dart';
+import 'package:elite_services_hub/models/transaction_model.dart';
+import 'package:elite_services_hub/services/firestore_service.dart';
 
 // Payment Info Model (reused from payment_confirmation_screen)
 class PaymentInfo {
@@ -398,21 +401,32 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
           // Pay & Activate Ad Button: Standardized Animated Button
           Expanded(
             child: AnimatedButton(
-              onPressed: () {
-                // Simulate payment attempt
-                setState(() {
-                  // Simulate 50% chance of success/failure
-                  final bool success = DateTime.now().second % 2 == 0;
-                  if (success) {
-                    _isComplete = true; // Show the success screen
+              onPressed: () async {
+                if (_selectedMethod == null) {
+                  setState(() => _showPaymentFailed = true);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text("Please select a payment method.")),
+                  );
+                  return;
+                }
+                final user = FirebaseAuth.instance.currentUser;
+                if (user != null) {
+                  await FirestoreService().saveTransaction(TransactionModel(
+                    id: '',
+                    title: 'Ad Activation: ${paymentData.serviceName}',
+                    amount: paymentData.total.replaceAll('PKR ', ''),
+                    timestamp: DateTime.now(),
+                    status: 'Completed',
+                    userId: user.uid,
+                    providerId: user.uid,
+                  ));
+                }
+                if (mounted) {
+                  setState(() {
+                    _isComplete = true;
                     _showPaymentFailed = false;
-                  } else {
-                    _showPaymentFailed = true; // Show the failure message
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text("Payment Failed: Please select another method.")),
-                    );
-                  }
-                });
+                  });
+                }
               },
               text: "Pay & Activate Ad",
               color: primaryColor,

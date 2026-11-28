@@ -63,11 +63,14 @@ class _MessageScreenState extends State<MessageScreen> {
                 var chats = snapshot.data ?? [];
                 debugPrint("MessageScreen: Fetched ${chats.length} chats for user $currentUserId");
                 
-                // 1. Search Filtering
+                // 1. Search Filtering (Name, Service Title, or Last Message)
                 if (_searchController.text.isNotEmpty) {
+                  final q = _searchController.text.toLowerCase();
                   chats = chats.where((chat) {
                     final name = _getOtherUserName(chat).toLowerCase();
-                    return name.contains(_searchController.text.toLowerCase());
+                    final svc = (chat.serviceTitle ?? '').toLowerCase();
+                    final last = chat.lastMessage.toLowerCase();
+                    return name.contains(q) || svc.contains(q) || last.contains(q);
                   }).toList();
                 }
 
@@ -76,7 +79,7 @@ class _MessageScreenState extends State<MessageScreen> {
                   chats = chats.where((chat) => (chat.unreadCount[currentUserId] ?? 0) > 0).toList();
                 } else if (_activeTab == 'Read') {
                   chats = chats.where((chat) => (chat.unreadCount[currentUserId] ?? 0) == 0).toList();
-                } else if (_activeTab == 'Pined') {
+                } else if (_activeTab == 'Pinned') {
                   chats = chats.where((chat) => chat.pinnedBy[currentUserId] == true).toList();
                 }
 
@@ -124,10 +127,9 @@ class _MessageScreenState extends State<MessageScreen> {
           controller: _searchController,
           onChanged: (val) => setState(() {}),
           decoration: InputDecoration(
-            hintText: 'Search Services',
+            hintText: 'Search by name, service, or message',
             hintStyle: GoogleFonts.poppins(color: Colors.grey, fontSize: 14),
-            prefixIcon: const Icon(Icons.menu, color: Colors.grey),
-            suffixIcon: const Icon(Icons.search, color: Colors.grey),
+            prefixIcon: const Icon(Icons.search, color: Colors.grey),
             border: InputBorder.none,
             contentPadding: const EdgeInsets.symmetric(vertical: 15),
           ),
@@ -137,7 +139,7 @@ class _MessageScreenState extends State<MessageScreen> {
   }
 
   Widget _buildFilterTabs() {
-    final tabs = ['All', 'Read', 'Unread', 'Pined'];
+    final tabs = ['All', 'Read', 'Unread', 'Pinned'];
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: 16),

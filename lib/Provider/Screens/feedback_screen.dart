@@ -161,11 +161,13 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                     return ListView.builder(
                       itemCount: feedbacks.length,
                       itemBuilder: (context, index) {
+                        final fb = feedbacks[index];
                         return _FeedbackHoverCard(
-                          feedback: feedbacks[index],
+                          feedback: fb,
                           tealShadow: tealGreenShadow,
-                          ratingStars: _buildRatingStars(feedbacks[index].rating),
-                          statusBadge: _buildStatusBadge('Pending'), // Default status as feedback logic is basic now
+                          ratingStars: _buildRatingStars(fb.rating),
+                          statusBadge: _buildStatusBadge(fb.status ?? 'Pending'),
+                          onReply: () => _showReplyDialog(fb),
                         );
                       },
                     );
@@ -182,6 +184,43 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       ),
     );
   }
+
+  void _showReplyDialog(FeedbackModel fb) {
+    final replyCtrl = TextEditingController(text: fb.providerReply ?? '');
+    showDialog(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text("Reply to Feedback"),
+        content: TextField(
+          controller: replyCtrl,
+          maxLines: 3,
+          decoration: const InputDecoration(
+            hintText: "Write your response...",
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: const Text("Cancel"),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: tealGreenShadow),
+            onPressed: () async {
+              await _firestoreService.updateFeedbackStatus(
+                fb.id,
+                status: 'Reviewed',
+                reply: replyCtrl.text.trim(),
+              );
+              if (dialogCtx.mounted) Navigator.pop(dialogCtx);
+            },
+            child: const Text("Save Reply", style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _FeedbackHoverCard extends StatefulWidget {
@@ -189,12 +228,14 @@ class _FeedbackHoverCard extends StatefulWidget {
   final Color tealShadow;
   final Widget ratingStars;
   final Widget statusBadge;
+  final VoidCallback onReply;
 
   const _FeedbackHoverCard({
     required this.feedback,
     required this.tealShadow,
     required this.ratingStars,
     required this.statusBadge,
+    required this.onReply,
   });
 
   @override
@@ -360,6 +401,20 @@ class _FeedbackHoverCardState extends State<_FeedbackHoverCard> {
                 ),
               ),
               _buildDetailRow("Status", widget.statusBadge),
+              if (widget.feedback.providerReply != null && widget.feedback.providerReply!.isNotEmpty)
+                _buildDetailRow(
+                  "Your Reply",
+                  Text(widget.feedback.providerReply!, style: const TextStyle(fontSize: 13, color: Color(0xFF00675B))),
+                ),
+              if (widget.feedback.id.isNotEmpty)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: widget.onReply,
+                    icon: const Icon(Icons.reply, size: 16),
+                    label: Text(widget.feedback.providerReply?.isNotEmpty == true ? "Edit Reply" : "Reply & Mark Reviewed"),
+                  ),
+                ),
             ],
           ),
         ),

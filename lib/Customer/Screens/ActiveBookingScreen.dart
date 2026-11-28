@@ -92,31 +92,54 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
     );
   }
 
-  // --- Popup logic for Cancel (Chat with Provider) ---
+  // --- Popup logic for Cancel (Cancel Status + Chat with Provider) ---
   void _showCancelAndChatPopup(Map<String, dynamic> booking) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
         title: Text("Cancel Service", textAlign: TextAlign.center, style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
         content: Text(
-          "Inform / Message to the Provider then service cancel.",
+          "You can cancel this booking immediately or message the provider first.",
           textAlign: TextAlign.center,
           style: GoogleFonts.poppins(),
         ),
         actions: [
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 12.0),
-              child: AnimatedButton(
+          Column(
+            children: [
+              AnimatedButton(
+                onPressed: () async {
+                  try {
+                    await _firestoreService.updateBookingStatus(booking['id'], 'Cancelled');
+                    if (dialogContext.mounted) Navigator.pop(dialogContext);
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text("Booking cancelled."), backgroundColor: Colors.orange),
+                      );
+                    }
+                  } catch (e) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text("Error cancelling booking: $e")),
+                      );
+                    }
+                  }
+                },
+                text: "Confirm Cancel",
+                color: Colors.red.shade600,
+                height: 40,
+                fontSize: 13.5,
+              ),
+              const SizedBox(height: 8),
+              AnimatedButton(
                 onPressed: () {
-                  Navigator.pop(context); // Close dialog
+                  Navigator.pop(dialogContext);
                   Navigator.pushNamed(
                     context,
                     '/ChatScreen',
                     arguments: {
-                      'receiverId': booking['providerId']?.toString(), 
-                      'receiverName': booking['title']?.toString(), // Or Provider Name if stored
+                      'receiverId': booking['providerId']?.toString(),
+                      'receiverName': booking['title']?.toString(),
                       'serviceId': booking['serviceId']?.toString(),
                       'receiverImage': booking['serviceImage']?.toString(),
                       'serviceTitle': booking['title']?.toString(),
@@ -125,9 +148,10 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                 },
                 text: "Chat With Provider",
                 color: const Color(0xFF00675B),
-                width: 200,
+                height: 40,
+                fontSize: 13.5,
               ),
-            ),
+            ],
           ),
         ],
       ),
@@ -279,6 +303,7 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                           'bookingId': booking['id'],
                           'title': booking['title'],
                           'price': booking['price'],
+                          'providerId': booking['providerId'],
                         });
                       },
                       text: "Payment Now",

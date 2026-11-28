@@ -80,30 +80,38 @@ class FirestoreService {
     }
   }
 
-  /// Update an existing service in Firestore
+  /// Update an existing service in Firestore (keeps approval/active status controlled by Admin)
   Future<void> updateService(ServiceModel service, Uint8List? imageBytes) async {
     try {
-      final Map<String, dynamic> data = service.toJson();
-      
-      // 1. If new image provided, convert to base64
+      final Map<String, dynamic> data = {
+        'title': service.title,
+        'description': service.description,
+        'price': service.price,
+        'location': service.location,
+        'category_id': service.categoryId,
+        'account_number': service.accountNumber,
+        'updated_date': FieldValue.serverTimestamp(),
+      };
+
       if (imageBytes != null) {
-        debugPrint("📤 Converting NEW image to base64 for update...");
         data['image_base64'] = base64Encode(imageBytes);
-        data['image_url'] = null; // Ensure URL is cleared if we use base64
-      } else {
-        // If imageBytes is null, keep the existing image (don't overwrite image_base64/image_url)
-        // Note: ServiceModel.toJson() might already have the existing values if they were in the model
+        data['image_url'] = null;
       }
 
-      data['updated_date'] = FieldValue.serverTimestamp();
-
-      debugPrint("💾 Updating service ${service.id} in Firestore...");
       await _firestore.collection(servicesCollection).doc(service.id).update(data);
-      debugPrint("✅ Service successfully updated: ${service.id}");
     } catch (e) {
       debugPrint("❌ Error updating service: $e");
       rethrow;
     }
+  }
+
+  /// Deactivate a service without deleting it
+  Future<void> deactivateService(String serviceId) async {
+    await _firestore.collection(servicesCollection).doc(serviceId).update({
+      'is_active': false,
+      'approved_status': 'Inactive',
+      'updated_date': FieldValue.serverTimestamp(),
+    });
   }
 
   /// Get services for a specific provider
@@ -121,18 +129,24 @@ class FirestoreService {
     });
   }
 
-  /// Get all active services
+  /// Get all approved & active services for Customers
   Stream<List<ServiceModel>> getAllServices() {
     return _firestore
         .collection(servicesCollection)
         .where('is_active', isEqualTo: true)
         .snapshots()
         .map((snapshot) {
-      return snapshot.docs.map((doc) {
-        final data = doc.data();
-        data['id'] = doc.id;
-        return ServiceModel.fromJson(data);
-      }).toList();
+      return snapshot.docs
+          .map((doc) {
+            final data = doc.data();
+            data['id'] = doc.id;
+            return ServiceModel.fromJson(data);
+          })
+          .where((s) {
+            final st = (s.approvedStatus ?? '').trim().toLowerCase();
+            return st == 'approved' || st == 'active';
+          })
+          .toList();
     });
   }
 
@@ -468,14 +482,32 @@ class FirestoreService {
     });
   }
 
-  Stream<QuerySnapshot> getNotifications() {
-     final user = _auth.currentUser;
+  Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>> getNotificationsSorted() {
+    final user = _auth.currentUser;
     if (user == null) return const Stream.empty();
 
     return _firestore
         .collection('notifications')
         .where('userId', isEqualTo: user.uid)
-        .orderBy('timestamp', descending: true)
+        .snapshots()
+        .map((snapshot) {
+      final docs = List<QueryDocumentSnapshot<Map<String, dynamic>>>.from(snapshot.docs);
+      docs.sort((a, b) {
+        final ta = a.data()['timestamp'] as Timestamp?;
+        final tb = b.data()['timestamp'] as Timestamp?;
+        return (tb?.millisecondsSinceEpoch ?? 0).compareTo(ta?.millisecondsSinceEpoch ?? 0);
+      });
+      return docs;
+    });
+  }
+
+  Stream<QuerySnapshot> getNotifications() {
+    final user = _auth.currentUser;
+    if (user == null) return const Stream.empty();
+
+    return _firestore
+        .collection('notifications')
+        .where('userId', isEqualTo: user.uid)
         .snapshots();
   }
 
@@ -528,6 +560,16 @@ class FirestoreService {
       'serviceImage': serviceImage,
       'timestamp': FieldValue.serverTimestamp(),
     });
+
+    if (providerId.trim().isNotEmpty) {
+      await sendNotification(
+        providerId,
+        'New Booking Request!',
+        'A customer requested to book "$title".',
+        'booking',
+        {'bookingId': docRef.id, 'serviceId': serviceId},
+      );
+    }
     return docRef.id;
   }
 
@@ -539,12 +581,19 @@ class FirestoreService {
     return _firestore
         .collection('bookings')
         .where('userId', isEqualTo: user.uid)
-        .orderBy('timestamp', descending: true)
         .snapshots()
-        .map((snapshot) => snapshot.docs.map((doc) => {
-              ...doc.data(),
-              'id': doc.id,
-            }).toList());
+        .map((snapshot) {
+      final list = snapshot.docs.map((doc) => {
+        ...doc.data(),
+        'id': doc.id,
+      }).toList();
+      list.sort((a, b) {
+        final ta = a['timestamp'] as Timestamp?;
+        final tb = b['timestamp'] as Timestamp?;
+        return (tb?.millisecondsSinceEpoch ?? 0).compareTo(ta?.millisecondsSinceEpoch ?? 0);
+      });
+      return list;
+    });
   }
 
   /// Stream bookings for the current logged-in user (Provider)
@@ -555,15 +604,22 @@ class FirestoreService {
     return _firestore
         .collection('bookings')
         .where('providerId', isEqualTo: user.uid)
-        .orderBy('timestamp', descending: true)
         .snapshots()
-        .map((snapshot) => snapshot.docs.map((doc) => {
-              ...doc.data(),
-              'id': doc.id,
-            }).toList());
+        .map((snapshot) {
+      final list = snapshot.docs.map((doc) => {
+        ...doc.data(),
+        'id': doc.id,
+      }).toList();
+      list.sort((a, b) {
+        final ta = a['timestamp'] as Timestamp?;
+        final tb = b['timestamp'] as Timestamp?;
+        return (tb?.millisecondsSinceEpoch ?? 0).compareTo(ta?.millisecondsSinceEpoch ?? 0);
+      });
+      return list;
+    });
   }
 
-  /// Check if the user already has an active booking for a service
+  /// Check if the user already has a Pending or Active booking for a service
   Future<bool> hasActiveBooking(String serviceId) async {
     final user = _auth.currentUser;
     if (user == null) return false;
@@ -572,11 +628,12 @@ class FirestoreService {
         .collection('bookings')
         .where('userId', isEqualTo: user.uid)
         .where('serviceId', isEqualTo: serviceId)
-        .where('bookingStatus', isEqualTo: 'Active')
-        .limit(1)
         .get();
 
-    return query.docs.isNotEmpty;
+    return query.docs.any((doc) {
+      final st = (doc.data()['bookingStatus'] ?? '').toString().toLowerCase();
+      return st == 'active' || st == 'pending';
+    });
   }
 
   /// Delete a booking by ID
@@ -589,12 +646,28 @@ class FirestoreService {
     }
   }
 
-  /// Update booking status
+  /// Update booking status and notify relevant party
   Future<void> updateBookingStatus(String bookingId, String newStatus) async {
     try {
-      await _firestore.collection('bookings').doc(bookingId).update({
+      final docRef = _firestore.collection('bookings').doc(bookingId);
+      final snap = await docRef.get();
+      await docRef.update({
         'bookingStatus': newStatus,
       });
+      if (snap.exists) {
+        final data = snap.data()!;
+        final currentUid = _auth.currentUser?.uid;
+        final targetUid = currentUid == data['userId'] ? data['providerId'] : data['userId'];
+        if (targetUid != null && targetUid.toString().trim().isNotEmpty) {
+          await sendNotification(
+            targetUid.toString(),
+            'Booking $newStatus',
+            'Booking for "${data['title'] ?? 'Service'}" is now $newStatus.',
+            'booking',
+            {'bookingId': bookingId},
+          );
+        }
+      }
     } catch (e) {
       debugPrint("Error updating booking status: $e");
       rethrow;
@@ -613,46 +686,112 @@ class FirestoreService {
     await _firestore.collection('transactions').add(transaction.toJson());
   }
 
-  /// Stream transactions for current user
+  /// Stream transactions where current user is Customer (userId) or Provider (providerId)
   Stream<List<TransactionModel>> getTransactions() {
     final user = _auth.currentUser;
     if (user == null) return const Stream.empty();
 
-    return _firestore
-        .collection('transactions')
-        .where('userId', isEqualTo: user.uid)
-        .orderBy('timestamp', descending: true)
-        .snapshots()
-        .map((snapshot) => snapshot.docs
-            .map((doc) => TransactionModel.fromJson(doc.data(), doc.id))
-            .toList());
+    return _firestore.collection('transactions').snapshots().map((snapshot) {
+      final list = snapshot.docs
+          .where((doc) {
+            final d = doc.data();
+            return d['userId'] == user.uid || d['providerId'] == user.uid;
+          })
+          .map((doc) => TransactionModel.fromJson(doc.data(), doc.id))
+          .toList();
+      list.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+      return list;
+    });
   }
 
   // --- Feedback System ---
 
-  /// Save feedback and notify provider
+  /// Save feedback (preventing duplicates per booking), update service rating, and notify provider
   Future<void> saveFeedback(FeedbackModel feedback) async {
-    // 1. Save feedback to 'feedbacks' collection
-    final feedbackRef = await _firestore.collection('feedbacks').add(feedback.toJson());
+    if (feedback.bookingId.trim().isNotEmpty) {
+      final existing = await _firestore
+          .collection('feedbacks')
+          .where('booking_id', isEqualTo: feedback.bookingId)
+          .limit(1)
+          .get();
+      if (existing.docs.isNotEmpty) {
+        throw Exception('Feedback has already been submitted for this booking.');
+      }
+    }
 
-    // 2. Identify current user for notification
     final user = _auth.currentUser;
+    final payload = feedback.toJson();
+    if (user != null) {
+      payload['customer_id'] = user.uid;
+    }
+
+    final feedbackRef = await _firestore.collection('feedbacks').add(payload);
+
+    // Recalculate average rating for the service
+    if (feedback.serviceId.trim().isNotEmpty) {
+      try {
+        final serviceFeedbacks = await _firestore
+            .collection('feedbacks')
+            .where('service_id', isEqualTo: feedback.serviceId)
+            .get();
+        if (serviceFeedbacks.docs.isNotEmpty) {
+          final total = serviceFeedbacks.docs.fold<double>(
+            0,
+            (sum, d) => sum + (double.tryParse(d.data()['rating']?.toString() ?? '0') ?? 0),
+          );
+          final avg = double.parse((total / serviceFeedbacks.docs.length).toStringAsFixed(1));
+          await _firestore
+              .collection(servicesCollection)
+              .doc(feedback.serviceId)
+              .update({'rating': avg});
+        }
+      } catch (e) {
+        debugPrint("Error updating service rating: $e");
+      }
+    }
+
     final userData = await getUserData(user?.uid ?? '');
     final customerName = userData?['name'] ?? 'A Customer';
 
-    // 3. Notify the provider (only when feedback targets a valid provider)
     if (feedback.providerId.trim().isNotEmpty) {
       await sendNotification(
         feedback.providerId,
         "New Feedback Received!",
-        "$customerName has given feedback on '${feedback.comment.length > 20 ? feedback.comment.substring(0, 20) + '...' : feedback.comment}'",
+        "$customerName has given feedback on '${feedback.comment.length > 20 ? '${feedback.comment.substring(0, 20)}...' : feedback.comment}'",
         "feedback",
         {'feedbackId': feedbackRef.id, 'serviceId': feedback.serviceId},
       );
     }
   }
 
-  /// Stream feedbacks for a provider or all (for admin/customer view)
+  /// Update feedback status / provider reply
+  Future<void> updateFeedbackStatus(String feedbackId, {String? status, String? reply}) async {
+    final updates = <String, dynamic>{};
+    if (status != null) updates['status'] = status;
+    if (reply != null) updates['provider_reply'] = reply;
+    if (updates.isNotEmpty) {
+      await _firestore.collection('feedbacks').doc(feedbackId).update(updates);
+    }
+  }
+
+  /// Stream feedbacks submitted by current Customer
+  Stream<List<FeedbackModel>> getCustomerFeedbacks() {
+    final user = _auth.currentUser;
+    if (user == null) return const Stream.empty();
+    return _firestore
+        .collection('feedbacks')
+        .where('customer_id', isEqualTo: user.uid)
+        .snapshots()
+        .map((snapshot) {
+      final list = snapshot.docs
+          .map((doc) => FeedbackModel.fromJson(doc.data(), docId: doc.id))
+          .toList();
+      list.sort((a, b) => (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0)));
+      return list;
+    });
+  }
+
+  /// Stream feedbacks for a provider or all
   Stream<List<FeedbackModel>> getFeedbacks({String? providerId}) {
     Query query = _firestore.collection('feedbacks');
 
@@ -661,10 +800,9 @@ class FirestoreService {
     }
 
     return query.snapshots().map((snapshot) {
-      debugPrint("Firestore: getFeedbacks found ${snapshot.docs.length} docs (Provider: $providerId)");
       final list = snapshot.docs.map((doc) {
         try {
-          return FeedbackModel.fromJson(doc.data() as Map<String, dynamic>);
+          return FeedbackModel.fromJson(doc.data() as Map<String, dynamic>, docId: doc.id);
         } catch (e) {
           debugPrint("Error parsing feedback doc ${doc.id}: $e");
           return null;
@@ -673,7 +811,6 @@ class FirestoreService {
       .where((item) => item != null)
       .cast<FeedbackModel>()
       .toList();
-      // Sort in-memory to avoid composite index requirements
       list.sort((a, b) => (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0)));
       return list;
     });

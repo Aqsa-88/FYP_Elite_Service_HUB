@@ -50,6 +50,10 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   void _initChatRoom() async {
+    if (widget.receiverId.trim().isEmpty) {
+      debugPrint("ChatScreen: receiverId is empty");
+      return;
+    }
     try {
       final roomId = await _firestoreService.getChatRoomId(
         widget.receiverId, 
@@ -121,6 +125,16 @@ class _ChatScreenState extends State<ChatScreen> {
       _firestoreService.markAsRead(_chatRoomId!);
     } catch (e) {
       debugPrint("Error sending message: $e");
+      _messageController.text = text;
+      if (mounted) {
+        if (e.toString().toLowerCase().contains('permission')) {
+          _showPermissionErrorDialog();
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text("Failed to send message: $e"), backgroundColor: Colors.red),
+          );
+        }
+      }
     }
   }
 

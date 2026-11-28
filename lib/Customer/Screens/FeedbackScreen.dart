@@ -27,6 +27,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   final ImagePicker _picker = ImagePicker();
   final FirestoreService _firestoreService = FirestoreService();
   bool _isSubmitting = false;
+  Map<String, dynamic>? _selectedBooking;
   void _onItemTapped(int index) {
     setState(() => _selectedIndex = index);
   }
@@ -62,18 +63,23 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     try {
       String providerId = '';
       String serviceId = '';
+      String effectiveBookingId = widget.bookingId?.trim() ?? '';
       String? imageBase64;
 
       if (_imageBytes != null) {
         imageBase64 = base64Encode(_imageBytes!);
       }
 
-      if (widget.bookingId != null && widget.bookingId!.trim().isNotEmpty) {
+      if (effectiveBookingId.isEmpty && _selectedBooking != null) {
+        effectiveBookingId = _selectedBooking!['id']?.toString() ?? '';
+        providerId = _selectedBooking!['providerId']?.toString() ?? '';
+        serviceId = _selectedBooking!['serviceId']?.toString() ?? '';
+      } else if (effectiveBookingId.isNotEmpty) {
         final bookingDoc = await FirebaseFirestore.instance
             .collection('bookings')
-            .doc(widget.bookingId)
+            .doc(effectiveBookingId)
             .get();
-        
+
         if (bookingDoc.exists) {
           final data = bookingDoc.data()!;
           providerId = data['providerId'] ?? '';
@@ -86,7 +92,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
         rating: _rating.toDouble(),
         comment: _commentController.text,
         createdAt: DateTime.now(),
-        bookingId: widget.bookingId ?? '',
+        bookingId: effectiveBookingId,
         providerId: providerId,
         serviceId: serviceId,
         imageUrl: null,
@@ -139,26 +145,63 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text("Feedback", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 28, color: Colors.black)),
+        title: const Text("Feedback", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22, color: Colors.black)),
         backgroundColor: Colors.white,
         elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black),
-          onPressed: () => Navigator.pop(context),
-        ),
+        leading: Navigator.canPop(context)
+            ? IconButton(
+                icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black),
+                onPressed: () => Navigator.pop(context),
+              )
+            : null,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 16.0),
-            Text(
-              widget.transactionTitle.trim().isNotEmpty
-                  ? 'How would you rate this Service?\n[${widget.transactionTitle}]'
-                  : 'How would you rate our Service?',
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 16.0),
+                if (widget.bookingId == null || widget.bookingId!.trim().isEmpty) ...[
+                  StreamBuilder<List<Map<String, dynamic>>>(
+                    stream: _firestoreService.getBookings(),
+                    builder: (context, snap) {
+                      final bookings = snap.data ?? [];
+                      if (bookings.isEmpty) return const SizedBox.shrink();
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 16.0),
+                        child: DropdownButtonFormField<String>(
+                          value: _selectedBooking?['id']?.toString(),
+                          decoration: InputDecoration(
+                            labelText: 'Select Booking (Optional)',
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          items: bookings
+                              .map((b) => DropdownMenuItem<String>(
+                                    value: b['id'].toString(),
+                                    child: Text(b['title']?.toString() ?? 'Booking'),
+                                  ))
+                              .toList(),
+                          onChanged: (val) {
+                            setState(() {
+                              _selectedBooking = bookings.firstWhere((b) => b['id'].toString() == val);
+                            });
+                          },
+                        ),
+                      );
+                    },
+                  ),
+                ],
+                Text(
+                  widget.transactionTitle.trim().isNotEmpty
+                      ? 'How would you rate this Service?\n[${widget.transactionTitle}]'
+                      : (_selectedBooking != null
+                          ? 'How would you rate [${_selectedBooking!['title']}]?'
+                          : 'How would you rate our Service?'),
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
             const SizedBox(height: 16.0),
             
             Row(
@@ -254,9 +297,74 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                 ),
               ),
             ),
+            const SizedBox(height: 24.0),
+            const Divider(),
+            const SizedBox(height: 12.0),
+            const Text(
+              'My Submitted Feedbacks',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 10.0),
+            StreamBuilder<List<FeedbackModel>>(
+              stream: _firestoreService.getCustomerFeedbacks(),
+              builder: (context, snap) {
+                if (snap.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final myFeedbacks = snap.data ?? [];
+                if (myFeedbacks.isEmpty) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12.0),
+                    child: Text('No feedbacks submitted yet.', style: TextStyle(color: Colors.grey)),
+                  );
+                }
+                return Column(
+                  children: myFeedbacks.map((f) {
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      child: ListTile(
+                        title: Row(
+                          children: [
+                            const Icon(Icons.star, color: Colors.amber, size: 18),
+                            const SizedBox(width: 4),
+                            Text('${f.rating} / 5', style: const TextStyle(fontWeight: FontWeight.bold)),
+                            const Spacer(),
+                            Text(
+                              f.status ?? 'Pending',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: (f.status ?? '').toLowerCase() == 'reviewed' ? Colors.green : Colors.orange,
+                              ),
+                            ),
+                          ],
+                        ),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (f.comment.isNotEmpty) Text(f.comment),
+                            if (f.providerReply != null && f.providerReply!.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Text(
+                                  'Provider Reply: ${f.providerReply}',
+                                  style: const TextStyle(color: Color(0xFF00675B), fontWeight: FontWeight.w600),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                );
+              },
+            ),
             const SizedBox(height: 20.0),
           ],
         ),
+      ),
+      ),
       ),
       bottomNavigationBar: CustomNavBar(
         selectedIndex: _selectedIndex,

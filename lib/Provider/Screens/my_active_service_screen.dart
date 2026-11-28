@@ -42,26 +42,9 @@ class _MyActiveServiceScreenState extends State<MyActiveServiceScreen> {
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade700),
               onPressed: () async {
-                 // Here we would effectively "deactivate" it in Firestore
-                 // For now, let's assume deactivation means setting isActive to false or status to paused?
-                 // The requirement didn't specify the exact logic, but let's assume we delete or update status.
-                 // For safety, I'll just show the success message and pop since I haven't implemented a 'deactivate' method in FirestoreService yet
-                 // Or better: Delete it for now as per "RemoveWhere" logic in your dummy code.
-                 
-                 // However, "Deactivate" usually implies status change. 
-                 // Let's UPDATE the service to set isActive = false.
-                 // But I don't have updateService method yet visible in snippet.
-                 // I'll stick to deletion if that's what the dummy code implied, 
-                 // OR I can just close the dialog.
-                 // The dummy code did: services.removeWhere. So I will DELETE it from Firestore for now to match behavior, 
-                 // or effectively "hide" it.
-                 
                 Navigator.pop(context);
-                
-                // Perform Deletion (or Deactivation if backend supported it)
-                await FirestoreService().deleteService(service.id);
-
-                if (mounted) _showDeactivateSuccess(context);
+                await FirestoreService().deactivateService(service.id);
+                if (mounted) _showDeactivateSuccess(this.context);
               },
               child: const Text("Yes, Deactivate", style: TextStyle(color: Colors.white)),
             ),
@@ -75,8 +58,10 @@ class _MyActiveServiceScreenState extends State<MyActiveServiceScreen> {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) {
-        Future.delayed(const Duration(seconds: 2), () => Navigator.pop(context));
+      builder: (dialogContext) {
+        Future.delayed(const Duration(seconds: 2), () {
+          if (dialogContext.mounted) Navigator.pop(dialogContext);
+        });
         return AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           content: Column(
@@ -84,7 +69,7 @@ class _MyActiveServiceScreenState extends State<MyActiveServiceScreen> {
             children: [
               const Icon(Icons.check_circle, color: Colors.green, size: 60),
               const SizedBox(height: 15),
-              const Text("Your Service are Deactivate", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const Text("Your service has been deactivated", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
               const SizedBox(height: 10),
               const LinearProgressIndicator(color: Colors.red),
             ],

@@ -670,8 +670,9 @@ class _CustomerDashboard extends State<CustomerDashboard> {
     final status = booking['bookingStatus'] ?? 'Pending';
     final location = booking['location'] ?? 'Not specified';
     final description = booking['description'] ?? 'No additional description.';
-    final createdAt = booking['createdAt'] != null 
-        ? (booking['createdAt'] as Timestamp).toDate().toString().substring(0, 16)
+    final rawTs = booking['timestamp'] ?? booking['createdAt'];
+    final createdAt = rawTs is Timestamp
+        ? rawTs.toDate().toString().substring(0, 16)
         : 'N/A';
         
     showDialog(

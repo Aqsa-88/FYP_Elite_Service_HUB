@@ -1,69 +1,73 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:intl/intl.dart';
 import 'package:elite_services_hub/widgets/animated_button.dart';
-import 'package:elite_services_hub/models/transaction_model.dart';
+import 'package:elite_services_hub/constants/app_categories.dart';
+import 'package:elite_services_hub/models/service_model.dart';
 import 'package:elite_services_hub/services/firestore_service.dart';
 
-// Payment Info Model (reused from payment_confirmation_screen)
-class PaymentInfo {
-  final String serviceName;
-  final String total;
-  final String featured;
-  final String boosted;
-  final String status;
-  final String requestDate;
-
-  const PaymentInfo({
-    required this.serviceName,
-    required this.total,
-    required this.featured,
-    required this.boosted,
-    required this.status,
-    required this.requestDate,
-  });
-}
-
-// Payment Method Enum
 enum PaymentMethod { debitCard, creditCard, payPal, jazzCash }
 
 class ActivationAdsScreen extends StatefulWidget {
-  // Use a parameter to determine if the payment is complete (showing the right screen state)
   final bool isPaymentComplete;
+  final ServiceModel? service;
 
-  const ActivationAdsScreen({Key? key, this.isPaymentComplete = false}) : super(key: key);
+  const ActivationAdsScreen({
+    super.key,
+    this.isPaymentComplete = false,
+    this.service,
+  });
 
   @override
   State<ActivationAdsScreen> createState() => _ActivationAdsScreenState();
 }
 
 class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
-  // --- Theme Colors ---
-  final Color primaryColor = const Color(0xFF00675B); // Teal
-  final Color alertColor = const Color(0xFFE6A700); // Orange/Yellow for Alert
+  final Color primaryColor = const Color(0xFF00675B);
+  final Color alertColor = const Color(0xFFE6A700);
   final Color errorColor = Colors.red;
+  final FirestoreService _firestoreService = FirestoreService();
 
-  // --- State Variables ---
   PaymentMethod? _selectedMethod = PaymentMethod.debitCard;
   bool _showPaymentFailed = false;
-  late bool _isComplete; // Determines which layout to show
-
-  // --- Dummy Data ---
-  final PaymentInfo paymentData = const PaymentInfo(
-    serviceName: "Spacious Family House",
-    total: "PKR 1500",
-    featured: "PKR 500",
-    boosted: "PKR 1000",
-    status: "Inactive",
-    requestDate: "Date: 20 June 2025",
-  );
+  bool _isProcessing = false;
+  late bool _isComplete;
+  int _selectedPlanIdx = 0;
+  ServiceModel? _selectedService;
 
   @override
   void initState() {
     super.initState();
     _isComplete = widget.isPaymentComplete;
+    _selectedService = widget.service;
   }
 
-  // --- Helper Row for Service Details (Copied from previous file for consistency) ---
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_selectedService == null) {
+      final args = ModalRoute.of(context)?.settings.arguments;
+      if (args is ServiceModel) {
+        _selectedService = args;
+      }
+    }
+  }
+
+  String _methodLabel(PaymentMethod? m) {
+    switch (m) {
+      case PaymentMethod.debitCard:
+        return 'Debit Card';
+      case PaymentMethod.creditCard:
+        return 'Credit Card';
+      case PaymentMethod.payPal:
+        return 'PayPal';
+      case PaymentMethod.jazzCash:
+        return 'JazzCash';
+      default:
+        return 'Card';
+    }
+  }
+
   Widget _buildDetailRow(String label, String value, {bool isTotal = false, bool isSub = false}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4.0),
@@ -71,7 +75,7 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 100, // Fixed width for the label column
+            width: 110,
             child: Text(
               label,
               style: TextStyle(
@@ -98,8 +102,13 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
     );
   }
 
-  // --- Service Info Details Card ---
-  Widget _buildServiceDetailsCard(String subtitle) {
+  Widget _buildServiceDetailsCard(ServiceModel service, String subtitle) {
+    final plan = AppCategories.boostOptions[_selectedPlanIdx];
+    final planPrice = plan['price'] as int;
+    final dateStr = service.createdDate != null
+        ? DateFormat('dd MMM yyyy').format(service.createdDate!)
+        : DateFormat('dd MMM yyyy').format(DateTime.now());
+
     return Card(
       elevation: 4,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
@@ -108,61 +117,69 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              "Service Info:",
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
+            const Text("Service Info:", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             const Divider(height: 10, color: Colors.transparent),
-
-            // Instruction Text
-            Text(
-              subtitle,
-              style: TextStyle(
-                fontSize: 14,
-                color: Colors.grey.shade700,
-                height: 1.4,
-              ),
-            ),
+            Text(subtitle, style: TextStyle(fontSize: 14, color: Colors.grey.shade700, height: 1.4)),
             const Divider(height: 20, color: Colors.transparent),
-
-            // Details List
-            _buildDetailRow("Service Info:", paymentData.serviceName),
+            _buildDetailRow("Service:", service.title),
+            _buildDetailRow("Category:", service.categoryId, isSub: true),
             const Divider(height: 10, thickness: 1, color: Colors.grey),
-            _buildDetailRow("Total:", paymentData.total, isTotal: true),
-            _buildDetailRow("Featured:", paymentData.featured, isSub: true),
-            _buildDetailRow("Boosted:", paymentData.boosted, isSub: true),
+            _buildDetailRow("Boost Plan:", "${plan['label']}", isSub: true),
+            _buildDetailRow("Total:", "PKR $planPrice", isTotal: true),
             const Divider(height: 10, thickness: 1, color: Colors.grey),
-            _buildDetailRow("Status:", paymentData.status),
-            _buildDetailRow("Request:", paymentData.requestDate),
+            _buildDetailRow("Approval:", service.approvedStatus ?? 'Pending'),
+            _buildDetailRow("Featured:", service.isFeatured ? 'Yes (${service.boostDays}d)' : 'Standard'),
+            _buildDetailRow("Created:", dateStr),
           ],
         ),
       ),
     );
   }
 
-  // --- Payment Method Selector (Left Screen Content) ---
+  Widget _buildBoostPlanSelector() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 18),
+        const Text("Select Boost Duration", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        ...List.generate(AppCategories.boostOptions.length, (i) {
+          final opt = AppCategories.boostOptions[i];
+          final isSelected = _selectedPlanIdx == i;
+          return Card(
+            elevation: isSelected ? 3 : 1,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+              side: BorderSide(color: isSelected ? primaryColor : Colors.grey.shade300),
+            ),
+            child: RadioListTile<int>(
+              value: i,
+              groupValue: _selectedPlanIdx,
+              activeColor: primaryColor,
+              onChanged: (val) => setState(() => _selectedPlanIdx = val ?? 0),
+              title: Text(opt['label'].toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
+              secondary: Text(
+                "PKR ${opt['price']}",
+                style: TextStyle(fontWeight: FontWeight.bold, color: primaryColor),
+              ),
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
   Widget _buildPaymentSelector() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 20),
-        const Text(
-          "Select Payment Method",
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
+        const SizedBox(height: 18),
+        const Text("Select Payment Method", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
         const SizedBox(height: 10),
-
-        // Payment Options Grid (2 columns)
         GridView.count(
           shrinkWrap: true,
           crossAxisCount: 2,
-          childAspectRatio: 2.5, // Adjust size ratio
+          childAspectRatio: 2.5,
           crossAxisSpacing: 10,
           mainAxisSpacing: 10,
           physics: const NeverScrollableScrollPhysics(),
@@ -177,47 +194,37 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
     );
   }
 
-  // --- Single Payment Option Widget ---
   Widget _buildPaymentOption(PaymentMethod method, IconData icon, String title) {
-    bool isSelected = _selectedMethod == method;
+    final isSelected = _selectedMethod == method;
     return GestureDetector(
-      onTap: () {
-        setState(() {
-          _selectedMethod = method;
-        });
-      },
+      onTap: () => setState(() => _selectedMethod = method),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
-          color: isSelected ? primaryColor.withOpacity(0.1) : Colors.white,
+          color: isSelected ? primaryColor.withValues(alpha: 0.1) : Colors.white,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: isSelected ? primaryColor : Colors.grey.shade300,
             width: 1.5,
           ),
-          boxShadow: isSelected ? [
-            BoxShadow(
-              color: primaryColor.withOpacity(0.2),
-              blurRadius: 4,
-              offset: const Offset(0, 2),
-            ),
-          ] : null,
         ),
         child: Row(
           children: [
             Icon(icon, color: isSelected ? primaryColor : Colors.black87),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(title, style: TextStyle(color: isSelected ? primaryColor : Colors.black87, fontWeight: FontWeight.w600)),
+              child: Text(
+                title,
+                style: TextStyle(
+                  color: isSelected ? primaryColor : Colors.black87,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
             Radio<PaymentMethod>(
               value: method,
               groupValue: _selectedMethod,
-              onChanged: (PaymentMethod? newValue) {
-                setState(() {
-                  _selectedMethod = newValue;
-                });
-              },
+              onChanged: (val) => setState(() => _selectedMethod = val),
               activeColor: primaryColor,
             ),
           ],
@@ -226,48 +233,93 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
     );
   }
 
-  // --- Left Screen Layout (Payment Form) ---
-  Widget _buildLeftLayout(BuildContext context) {
+  Widget _buildLeftLayout(BuildContext context, List<ServiceModel> providerServices) {
+    final activeService = _selectedService ?? (providerServices.isNotEmpty ? providerServices.first : null);
+
+    if (activeService == null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.campaign_outlined, size: 64, color: Colors.grey.shade400),
+              const SizedBox(height: 12),
+              const Text(
+                "Add a service first to boost or promote it.",
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              AnimatedButton(
+                onPressed: () => Navigator.pushNamed(context, '/add_services'),
+                text: "Add Service",
+                color: primaryColor,
+                width: 180,
+                height: 44,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Column(
       children: [
-        if (_showPaymentFailed)
-          _buildPaymentFailedMessage(),
-
+        if (_showPaymentFailed) _buildPaymentFailedMessage(),
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(16.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Alert Box
+                if (providerServices.length > 1) ...[
+                  const Text("Select Service", style: TextStyle(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 6),
+                  DropdownButtonFormField<String>(
+                    value: activeService.id,
+                    decoration: InputDecoration(
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    ),
+                    items: providerServices
+                        .map((s) => DropdownMenuItem(value: s.id, child: Text(s.title)))
+                        .toList(),
+                    onChanged: (id) {
+                      if (id != null) {
+                        setState(() {
+                          _selectedService = providerServices.firstWhere((s) => s.id == id);
+                        });
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 14),
+                ],
                 _buildAlertBox(
-                  "This service is Currently Inactive\nTo make it Live and visible to User, Please pay the boosted activation to admin.",
-                  icon: Icons.warning_amber_rounded,
+                  activeService.isFeatured
+                      ? "This listing is currently Featured (${activeService.boostDays} days). You can extend its boost below."
+                      : "Promote your listing with a Featured badge to stand out in Customer search results.",
+                  icon: Icons.campaign,
                   color: alertColor,
                 ),
-                const SizedBox(height: 20),
-
-                // Service Info
+                const SizedBox(height: 16),
                 _buildServiceDetailsCard(
-                  "To active this services and make it visible to visible to User, Please Pay the Boosted below.",
+                  activeService,
+                  "Review your service details and choose an ad boost package below.",
                 ),
-
-                // Payment Method Selector
+                _buildBoostPlanSelector(),
                 _buildPaymentSelector(),
-                const SizedBox(height: 40),
+                const SizedBox(height: 28),
               ],
             ),
           ),
         ),
-
-        // Action Buttons
-        _buildActionButtons(context),
+        _buildActionButtons(context, activeService),
       ],
     );
   }
 
-  // --- Right Screen Layout (Payment Complete) ---
-  Widget _buildRightLayout(BuildContext context) {
+  Widget _buildRightLayout(BuildContext context, ServiceModel? activeService) {
     return Column(
       children: [
         Expanded(
@@ -275,63 +327,44 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
             padding: const EdgeInsets.all(16.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.center,
-              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const SizedBox(height: 50),
+                const SizedBox(height: 40),
                 Icon(Icons.check_circle_outline, color: primaryColor, size: 100),
                 const SizedBox(height: 20),
                 const Text(
-                  "Payment Successful!",
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black87,
-                  ),
+                  "Ad Boost Activated!",
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.black87),
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  "Your service has been successfully activated and is now live and visible to all users.",
+                  "Your featured ad boost has been saved and Admin has been notified.",
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 16,
-                    color: Colors.grey.shade600,
+                  style: TextStyle(fontSize: 15, color: Colors.grey.shade600),
+                ),
+                const SizedBox(height: 30),
+                if (activeService != null)
+                  _buildServiceDetailsCard(
+                    activeService,
+                    "Boost transaction recorded successfully.",
                   ),
-                ),
-                const SizedBox(height: 40),
-
-                // Service Info (using the same details card but adjusting subtitle)
-                _buildServiceDetailsCard(
-                  "The payment has been processed successfully. Your service is now Active.",
-                ),
               ],
             ),
           ),
         ),
-
-        // Go Back Button
         Padding(
           padding: const EdgeInsets.all(16.0),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 320),
               child: ElevatedButton(
-                onPressed: () {
-                  // Action to go back to Home/Dashboard
-                  Navigator.of(context).pop();
-                },
+                onPressed: () => Navigator.of(context).pop(),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: primaryColor,
                   foregroundColor: Colors.white,
                   minimumSize: const Size(double.infinity, 44),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  elevation: 3,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
-                child: const Text(
-                  "Go Back to Home Screen",
-                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
-                ),
+                child: const Text("Go Back", style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
               ),
             ),
           ),
@@ -340,42 +373,31 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
     );
   }
 
-  // --- Alert Box Widget (Reusable) ---
   Widget _buildAlertBox(String text, {required IconData icon, required Color color}) {
     return Container(
       padding: const EdgeInsets.all(12.0),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withOpacity(0.7), width: 1),
+        border: Border.all(color: color.withValues(alpha: 0.7), width: 1),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(icon, color: color, size: 20),
           const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              text,
-              style: TextStyle(
-                color: Colors.black87,
-                fontSize: 14,
-                height: 1.4,
-              ),
-            ),
-          ),
+          Expanded(child: Text(text, style: const TextStyle(color: Colors.black87, fontSize: 14, height: 1.4))),
         ],
       ),
     );
   }
 
-  // --- Payment Failed Message (Top of Left Screen) ---
   Widget _buildPaymentFailedMessage() {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
       decoration: BoxDecoration(
-        color: errorColor.withOpacity(0.1),
-        border: Border(bottom: BorderSide(color: errorColor.withOpacity(0.3))),
+        color: errorColor.withValues(alpha: 0.1),
+        border: Border(bottom: BorderSide(color: errorColor.withValues(alpha: 0.3))),
       ),
       child: Row(
         children: [
@@ -383,7 +405,7 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              "Failed: Payment failed. Please try again later.",
+              "Please select a payment method and try again.",
               style: TextStyle(color: errorColor, fontWeight: FontWeight.w600),
             ),
           ),
@@ -392,56 +414,59 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
     );
   }
 
-  // --- Action Buttons Widget (Bottom of Left Screen) ---
-  Widget _buildActionButtons(BuildContext context) {
+  Widget _buildActionButtons(BuildContext context, ServiceModel activeService) {
+    final plan = AppCategories.boostOptions[_selectedPlanIdx];
     return Padding(
       padding: const EdgeInsets.all(16.0),
       child: Row(
         children: [
-          // Pay & Activate Ad Button: Standardized Animated Button
           Expanded(
             child: AnimatedButton(
-              onPressed: () async {
-                if (_selectedMethod == null) {
-                  setState(() => _showPaymentFailed = true);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text("Please select a payment method.")),
-                  );
-                  return;
-                }
-                final user = FirebaseAuth.instance.currentUser;
-                if (user != null) {
-                  await FirestoreService().saveTransaction(TransactionModel(
-                    id: '',
-                    title: 'Ad Activation: ${paymentData.serviceName}',
-                    amount: paymentData.total.replaceAll('PKR ', ''),
-                    timestamp: DateTime.now(),
-                    status: 'Completed',
-                    userId: user.uid,
-                    providerId: user.uid,
-                  ));
-                }
-                if (mounted) {
-                  setState(() {
-                    _isComplete = true;
-                    _showPaymentFailed = false;
-                  });
-                }
-              },
-              text: "Pay & Activate Ad",
+              onPressed: _isProcessing
+                  ? () {}
+                  : () async {
+                      if (_selectedMethod == null) {
+                        setState(() => _showPaymentFailed = true);
+                        return;
+                      }
+                      setState(() => _isProcessing = true);
+                      try {
+                        await _firestoreService.activateServiceBoost(
+                          serviceId: activeService.id,
+                          serviceTitle: activeService.title,
+                          days: plan['days'] as int,
+                          amount: plan['price'] as int,
+                          paymentMethod: _methodLabel(_selectedMethod),
+                        );
+                        if (mounted) {
+                          setState(() {
+                            _isProcessing = false;
+                            _isComplete = true;
+                            _showPaymentFailed = false;
+                          });
+                        }
+                      } catch (e) {
+                        if (mounted) {
+                          setState(() {
+                            _isProcessing = false;
+                            _showPaymentFailed = true;
+                          });
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text("Error activating boost: $e"), backgroundColor: Colors.red),
+                          );
+                        }
+                      }
+                    },
+              text: _isProcessing ? "Activating..." : "Pay & Activate Ad",
               color: primaryColor,
               height: 44,
               fontSize: 14,
             ),
           ),
           const SizedBox(width: 12),
-
-          // Cancel Button: Retains original style with theme primaryColor
           Expanded(
             child: ElevatedButton(
-              onPressed: () {
-                Navigator.of(context).pop();
-              },
+              onPressed: () => Navigator.of(context).pop(),
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.white,
                 foregroundColor: primaryColor,
@@ -452,10 +477,7 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
                 ),
                 elevation: 0,
               ),
-              child: const Text(
-                "Cancel",
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-              ),
+              child: const Text("Cancel", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
             ),
           ),
         ],
@@ -465,23 +487,32 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      return const Scaffold(body: Center(child: Text("Please Login")));
+    }
+
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text(
-          "Activation Ad's",
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 24,
-            color: Colors.black,
-          ),
-        ),
+        title: const Text("Boost & Ad Activation", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22, color: Colors.black)),
         backgroundColor: Colors.white,
         elevation: 0,
-        centerTitle: false,
-        automaticallyImplyLeading: true,
+        iconTheme: const IconThemeData(color: Colors.black),
       ),
-      body: _isComplete ? _buildRightLayout(context) : _buildLeftLayout(context),
+      body: StreamBuilder<List<ServiceModel>>(
+        stream: _firestoreService.getProviderServices(user.uid),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting && _selectedService == null) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final services = snapshot.data ?? [];
+          final activeService = _selectedService ?? (services.isNotEmpty ? services.first : null);
+          return _isComplete
+              ? _buildRightLayout(context, activeService)
+              : _buildLeftLayout(context, services);
+        },
+      ),
     );
   }
 }

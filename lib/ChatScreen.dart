@@ -6,7 +6,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../services/firestore_service.dart';
 import 'models/message.dart';
-import 'widgets/animated_button.dart';
 
 class ChatScreen extends StatefulWidget {
   final String receiverId;
@@ -88,7 +87,6 @@ class _ChatScreenState extends State<ChatScreen> {
 
   void _sendMessage() async {
     debugPrint("Send button pressed");
-    final currentUser = FirebaseAuth.instance.currentUser;
 
     if (_messageController.text.trim().isEmpty) return;
     

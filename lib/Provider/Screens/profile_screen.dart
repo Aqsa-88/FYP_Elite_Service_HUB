@@ -191,6 +191,57 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  void _showDeleteAccountDialog() {
+    final passCtrl = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text("Delete Account", style: GoogleFonts.poppins(fontWeight: FontWeight.bold, color: Colors.red)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              "Enter your current password to permanently delete your account. This cannot be undone.",
+              style: GoogleFonts.poppins(fontSize: 13),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: passCtrl,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: "Current Password"),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text("Cancel")),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () async {
+              final pwd = passCtrl.text.trim();
+              if (pwd.isEmpty) return;
+              try {
+                await _authService.deleteAccount(currentPassword: pwd);
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+                if (mounted) {
+                  Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text("Delete failed: $e"), backgroundColor: Colors.red),
+                  );
+                }
+              }
+            },
+            child: const Text("Delete Permanently", style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -293,6 +344,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               label: Text(
                                 "Change Password",
                                 style: GoogleFonts.poppins(color: primaryColor, fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                            if (FirebaseAuth.instance.currentUser?.emailVerified != true)
+                              TextButton.icon(
+                                onPressed: () async {
+                                  try {
+                                    await _authService.resendEmailVerification();
+                                    if (mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(content: Text("Verification email sent!"), backgroundColor: Colors.green),
+                                      );
+                                    }
+                                  } catch (e) {
+                                    if (mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(content: Text("Error: $e"), backgroundColor: Colors.red),
+                                      );
+                                    }
+                                  }
+                                },
+                                icon: const Icon(Icons.mark_email_unread_outlined, color: Colors.orange),
+                                label: Text(
+                                  "Verify Email",
+                                  style: GoogleFonts.poppins(color: Colors.orange.shade800, fontWeight: FontWeight.w600),
+                                ),
+                              ),
+                            TextButton.icon(
+                              onPressed: _showDeleteAccountDialog,
+                              icon: const Icon(Icons.delete_forever_outlined, color: Colors.red),
+                              label: Text(
+                                "Delete Account",
+                                style: GoogleFonts.poppins(color: Colors.red, fontWeight: FontWeight.w600),
                               ),
                             ),
                           ],

@@ -36,6 +36,11 @@ class AuthService {
         password: password,
       );
       await userCredential.user?.updateDisplayName(name);
+      try {
+        await userCredential.user?.sendEmailVerification();
+      } catch (e) {
+        debugPrint("Verification email skipped/rate-limited: $e");
+      }
       debugPrint("✅ Firebase Auth user created: ${userCredential.user!.uid}");
 
       // 2. Save User Details in Firestore (rollback Auth user if Firestore write fails)
@@ -47,6 +52,7 @@ class AuthService {
           'email': email,
           'phone': phone,
           'role': role,
+          'isSuspended': false,
           'createdAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
       } catch (firestoreError) {
@@ -149,6 +155,47 @@ class AuthService {
       );
       await user.reauthenticateWithCredential(cred);
       await user.updatePassword(newPassword);
+    } on FirebaseAuthException catch (e) {
+      throw _handleAuthException(e);
+    }
+  }
+
+  /// Fetch user suspension flag
+  Future<bool> isUserSuspended(String uid) async {
+    try {
+      final doc = await _firestore.collection('users').doc(uid).get();
+      if (doc.exists && doc.data() != null) {
+        final data = doc.data() as Map<String, dynamic>;
+        return data['isSuspended'] == true;
+      }
+      return false;
+    } catch (e) {
+      debugPrint("Error checking suspension status: $e");
+      return false;
+    }
+  }
+
+  /// Resend verification email
+  Future<void> resendEmailVerification() async {
+    final user = _auth.currentUser;
+    if (user == null) throw 'No signed-in user found.';
+    await user.sendEmailVerification();
+  }
+
+  /// Permanently delete the currently signed-in account after re-authentication
+  Future<void> deleteAccount({required String currentPassword}) async {
+    final user = _auth.currentUser;
+    if (user == null || user.email == null) {
+      throw 'No signed-in user found.';
+    }
+    try {
+      final cred = EmailAuthProvider.credential(
+        email: user.email!,
+        password: currentPassword,
+      );
+      await user.reauthenticateWithCredential(cred);
+      await _firestore.collection('users').doc(user.uid).delete();
+      await user.delete();
     } on FirebaseAuthException catch (e) {
       throw _handleAuthException(e);
     }

@@ -7,7 +7,8 @@ import 'package:elite_services_hub/models/feedback.dart';
 import 'package:elite_services_hub/models/service_model.dart';
 import 'package:elite_services_hub/models/chat.dart';
 import 'package:elite_services_hub/models/message.dart';
-import 'package:flutter/material.dart';
+import 'package:elite_services_hub/models/complaint.dart';
+import 'package:elite_services_hub/constants/app_categories.dart';
 import 'package:flutter/foundation.dart';
 
 class FirestoreService {
@@ -64,6 +65,7 @@ class FirestoreService {
       
       final Map<String, dynamic> data = service.toJson();
       data['service_id'] = docRef.id; // Sync ID
+      data['category_id'] = AppCategories.normalize(service.categoryId);
       data['image_base64'] = base64Image; // Store base64 image directly
       data['image_url'] = null; // No Storage URL needed
       data['provider_id'] = _auth.currentUser?.uid ?? service.providerId;
@@ -88,7 +90,7 @@ class FirestoreService {
         'description': service.description,
         'price': service.price,
         'location': service.location,
-        'category_id': service.categoryId,
+        'category_id': AppCategories.normalize(service.categoryId),
         'account_number': service.accountNumber,
         'updated_date': FieldValue.serverTimestamp(),
       };
@@ -112,6 +114,73 @@ class FirestoreService {
       'approved_status': 'Inactive',
       'updated_date': FieldValue.serverTimestamp(),
     });
+  }
+
+  /// Activate paid Ad Boost / Featured placement on a service
+  Future<void> activateServiceBoost({
+    required String serviceId,
+    required String serviceTitle,
+    required int days,
+    required int amount,
+    required String paymentMethod,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null) throw Exception('User not logged in');
+
+    final expiresAt = DateTime.now().add(Duration(days: days));
+    if (serviceId.trim().isNotEmpty) {
+      await _firestore.collection(servicesCollection).doc(serviceId).update({
+        'is_featured': true,
+        'boost_days': days,
+        'boost_expires_at': Timestamp.fromDate(expiresAt),
+        'updated_date': FieldValue.serverTimestamp(),
+      });
+    }
+
+    await saveTransaction(TransactionModel(
+      id: '',
+      title: 'Ad Boost ($days Days - $paymentMethod): $serviceTitle',
+      amount: amount.toString(),
+      timestamp: DateTime.now(),
+      status: 'Completed',
+      userId: user.uid,
+      providerId: user.uid,
+    ));
+
+    final adminUid = await getAdminUid();
+    if (adminUid != null) {
+      await sendNotification(
+        adminUid,
+        'Service Boost Activated',
+        'Provider activated $days-day boost (PKR $amount via $paymentMethod) for "$serviceTitle".',
+        'boost',
+        {'serviceId': serviceId},
+      );
+    }
+  }
+
+  /// Request Admin activation review for an inactive/pending service
+  Future<void> requestServiceActivation(ServiceModel service) async {
+    final user = _auth.currentUser;
+    if (user == null) throw Exception('User not logged in');
+
+    if (service.id.trim().isNotEmpty) {
+      await _firestore.collection(servicesCollection).doc(service.id).update({
+        'activation_requested': true,
+        'updated_date': FieldValue.serverTimestamp(),
+      });
+    }
+
+    final adminUid = await getAdminUid();
+    if (adminUid != null) {
+      await sendNotification(
+        adminUid,
+        'Activation Request',
+        'Provider requested approval/activation for "${service.title}".',
+        'activation_request',
+        {'serviceId': service.id},
+      );
+    }
   }
 
   /// Get services for a specific provider
@@ -674,7 +743,77 @@ class FirestoreService {
 
     return query.docs.any((doc) {
       final st = (doc.data()['bookingStatus'] ?? '').toString().toLowerCase();
-      return st == 'active' || st == 'pending';
+      return st == 'active' || st == 'pending' || st == 'confirmed';
+    });
+  }
+
+  /// Check if a specific scheduled date + time slot is already taken for a service
+  Future<bool> isTimeSlotTaken(String serviceId, String scheduledDate, String scheduledTime) async {
+    final query = await _firestore
+        .collection('bookings')
+        .where('serviceId', isEqualTo: serviceId)
+        .get();
+
+    return query.docs.any((doc) {
+      final d = doc.data();
+      final st = (d['bookingStatus'] ?? '').toString().toLowerCase();
+      final isOccupied = st == 'pending' || st == 'confirmed' || st == 'active';
+      return isOccupied &&
+          (d['scheduledDate']?.toString() ?? '') == scheduledDate &&
+          (d['scheduledTime']?.toString() ?? '') == scheduledTime;
+    });
+  }
+
+  /// Submit a booking complaint/dispute to Admin
+  Future<void> submitComplaint({
+    required String bookingId,
+    required String subject,
+    required String reason,
+    required String providerId,
+    String serviceTitle = '',
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null) throw Exception('User not logged in');
+
+    final docRef = await _firestore.collection('complaints').add({
+      'booking_id': bookingId,
+      'subject': subject.trim(),
+      'reason': reason.trim(),
+      'customer_id': user.uid,
+      'provider_id': providerId,
+      'service_title': serviceTitle,
+      'status': 'Open',
+      'admin_response': null,
+      'created_at': FieldValue.serverTimestamp(),
+    });
+
+    final adminUid = await getAdminUid();
+    if (adminUid != null) {
+      await sendNotification(
+        adminUid,
+        'New Dispute / Complaint',
+        'Complaint filed for "${serviceTitle.isNotEmpty ? serviceTitle : bookingId}": $subject',
+        'complaint',
+        {'complaintId': docRef.id, 'bookingId': bookingId},
+      );
+    }
+  }
+
+  /// Stream complaints where current user is the filer or involved provider
+  Stream<List<Complaint>> getMyComplaints() {
+    final user = _auth.currentUser;
+    if (user == null) return Stream.value([]);
+
+    return _firestore
+        .collection('complaints')
+        .where('customer_id', isEqualTo: user.uid)
+        .snapshots()
+        .map((snap) {
+      final list = snap.docs
+          .map((doc) => Complaint.fromJson(doc.data(), docId: doc.id))
+          .toList();
+      list.sort((a, b) => (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0)));
+      return list;
     });
   }
 

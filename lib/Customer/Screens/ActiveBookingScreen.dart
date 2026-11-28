@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'dart:convert';
 import '../../widgets/animated_button.dart';
 import '../../services/firestore_service.dart';
+import '../../models/complaint.dart';
 import 'FeedbackScreen.dart';
 
 class ActiveBookingScreen extends StatefulWidget {
@@ -174,6 +174,13 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
           "Active Booking", 
           style: GoogleFonts.poppins(color: Colors.black, fontWeight: FontWeight.bold)
         ),
+        actions: [
+          IconButton(
+            tooltip: 'My Complaints',
+            icon: const Icon(Icons.report_problem_outlined, color: Color(0xFF00675B)),
+            onPressed: _showMyComplaintsSheet,
+          ),
+        ],
       ),
       body: StreamBuilder<List<Map<String, dynamic>>>(
         stream: _firestoreService.getBookings(),
@@ -322,15 +329,20 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                       fontSize: 14,
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: AnimatedButton(
-                      onPressed: () => _confirmDelete(booking['id']),
-                      text: "Delete",
-                      color: Colors.red[400]!,
+                      onPressed: () => _showCancelAndChatPopup(booking),
+                      text: "Cancel",
+                      color: Colors.orange[700]!,
                       height: 45,
                       fontSize: 14,
                     ),
+                  ),
+                  IconButton(
+                    tooltip: 'Delete',
+                    icon: Icon(Icons.delete_outline, color: Colors.red[400]),
+                    onPressed: () => _confirmDelete(booking['id']),
                   ),
                 ],
                 if (status == 'Active' || status == 'Confirmed') ...[
@@ -343,7 +355,7 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                       fontSize: 13.5,
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: AnimatedButton(
                       onPressed: () => _showCancelAndChatPopup(booking),
@@ -352,6 +364,11 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                       height: 40,
                       fontSize: 13.5,
                     ),
+                  ),
+                  IconButton(
+                    tooltip: 'Report Issue',
+                    icon: const Icon(Icons.flag_outlined, color: Colors.red),
+                    onPressed: () => _showComplaintDialog(booking),
                   ),
                 ],
                 if (status == 'Completed') ...[
@@ -374,10 +391,166 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                       fontSize: 13.5,
                     ),
                   ),
+                  const SizedBox(width: 6),
+                  IconButton(
+                    tooltip: 'Report Issue',
+                    icon: const Icon(Icons.flag_outlined, color: Colors.red),
+                    onPressed: () => _showComplaintDialog(booking),
+                  ),
                 ],
               ],
             )
           ],
+        ),
+      ),
+    );
+  }
+
+  void _showComplaintDialog(Map<String, dynamic> booking) {
+    final subjectCtrl = TextEditingController();
+    final reasonCtrl = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text('Report Issue / Dispute', style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: subjectCtrl,
+              decoration: const InputDecoration(labelText: 'Subject (e.g. Late arrival / Poor quality)'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: reasonCtrl,
+              maxLines: 3,
+              decoration: const InputDecoration(labelText: 'Describe the issue'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF00675B)),
+            onPressed: () async {
+              final subj = subjectCtrl.text.trim();
+              final reason = reasonCtrl.text.trim();
+              if (subj.isEmpty || reason.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Please fill both subject and description.')),
+                );
+                return;
+              }
+              try {
+                await _firestoreService.submitComplaint(
+                  bookingId: booking['id']?.toString() ?? '',
+                  subject: subj,
+                  reason: reason,
+                  providerId: booking['providerId']?.toString() ?? '',
+                  serviceTitle: booking['title']?.toString() ?? '',
+                );
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Complaint submitted to Admin.'), backgroundColor: Colors.green),
+                  );
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+                  );
+                }
+              }
+            },
+            child: const Text('Submit', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showMyComplaintsSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => DraggableScrollableSheet(
+        initialChildSize: 0.6,
+        minChildSize: 0.4,
+        maxChildSize: 0.9,
+        expand: false,
+        builder: (_, scrollCtrl) => Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('My Complaints & Disputes', style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.bold)),
+              const Divider(),
+              Expanded(
+                child: StreamBuilder<List<Complaint>>(
+                  stream: _firestoreService.getMyComplaints(),
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    final items = snapshot.data ?? [];
+                    if (items.isEmpty) {
+                      return Center(child: Text('No complaints submitted.', style: GoogleFonts.poppins(color: Colors.grey)));
+                    }
+                    return ListView.builder(
+                      controller: scrollCtrl,
+                      itemCount: items.length,
+                      itemBuilder: (_, i) {
+                        final c = items[i];
+                        final resolved = c.status.toLowerCase() == 'resolved';
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          child: ListTile(
+                            title: Text(c.subject, style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
+                            subtitle: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (c.serviceTitle != null && c.serviceTitle!.isNotEmpty)
+                                  Text('Service: ${c.serviceTitle}', style: const TextStyle(fontSize: 12)),
+                                Text(c.reason, style: const TextStyle(fontSize: 12.5)),
+                                if (c.adminResponse != null && c.adminResponse!.trim().isNotEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 6),
+                                    child: Text(
+                                      'Admin Response: ${c.adminResponse}',
+                                      style: const TextStyle(color: Color(0xFF00675B), fontWeight: FontWeight.w600, fontSize: 12),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            trailing: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: resolved ? Colors.green.withValues(alpha: 0.12) : Colors.orange.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                c.status,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: resolved ? Colors.green : Colors.orange.shade800,
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

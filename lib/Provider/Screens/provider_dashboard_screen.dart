@@ -6,44 +6,6 @@ import 'package:elite_services_hub/models/service_model.dart';
 import 'package:elite_services_hub/services/firestore_service.dart';
 import 'package:elite_services_hub/models/transaction_model.dart';
 import 'custom_nav_bar.dart';
-// ---------------------------------------------------------
-// 1. GLOBAL DATA STORE (Simple way to sync listings)
-// ---------------------------------------------------------
-// Jab aap naya item add karenge, is list mein add karein
-List<Service> globalListings = [
-  Service(
-    id: '1',
-    category: 'Photography',
-    title: 'Event Photographer',
-    price: '15000',
-    priceType: 'Event',
-    imageUrl:
-        "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?q=80&w=500",
-  ),
-  Service(
-    id: '2',
-    category: 'Travel',
-    title: 'Lahore to Multan',
-    price: '15000',
-    priceType: 'ticket',
-    imageUrl:
-        "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?q=80&w=500",
-  ),
-];
-
-class Service {
-  final String id, category, title, price, priceType, imageUrl;
-  Service({
-    required this.id,
-    required this.category,
-    required this.title,
-    required this.price,
-    required this.priceType,
-    required this.imageUrl,
-  });
-
-  String get formattedPrice => 'PKR $price/$priceType';
-}
 
 class ProviderDashboardScreen extends StatefulWidget {
   const ProviderDashboardScreen({super.key});
@@ -529,7 +491,7 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
 // ---------------------------------------------------------
 class _HoverWrapper extends StatefulWidget {
   final Widget Function(bool isHovered) builder;
-  const _HoverWrapper({required this.builder, super.key});
+  const _HoverWrapper({required this.builder});
   @override
   State<_HoverWrapper> createState() => _HoverWrapperState();
 }

@@ -4,8 +4,8 @@ Replace your Firestore Security Rules in [Firebase Console](https://console.fire
 
 ## Key Protections Included
 - **Users**: Users can read signed-in profiles and edit only their own `name`/`phone`/`profileImage` (cannot self-promote `role` to `'Admin'`).
-- **Services**: Providers can create and edit their own services, but only an `'Admin'` can change `approved_status`.
-- **Bookings & Transactions**: Scoped to the Customer (`userId`), Provider (`providerId`), or `Admin`.
-- **Feedbacks, Chats, Notifications**: Scoped to signed-in participants and recipients.
+- **Services**: Providers can create and edit their own services, Customers can update only `rating` via feedback, and only an `'Admin'` can change `approved_status`.
+- **Bookings & Transactions**: Scoped to the Customer (`userId`), Provider (`providerId`), or `Admin` (non-Admins cannot alter booking owner IDs or price).
+- **Complaints, Feedbacks, Chats, Notifications**: Chat messages are restricted to chat participants or `Admin`; complaints can only be resolved/updated by `Admin`.
 
 > Copy the full contents of [`firestore.rules`](firestore.rules) into Firebase Console → Firestore → Rules and click **Publish**.

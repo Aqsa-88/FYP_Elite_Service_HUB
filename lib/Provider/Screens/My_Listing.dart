@@ -220,9 +220,9 @@ class _AnimatedListingCardState extends State<_AnimatedListingCard> {
                     alignment: Alignment.center,
                     child: AnimatedButton(
                       onPressed: () {
-                        Navigator.pushNamed(context, '/activation_ads');
+                        Navigator.pushNamed(context, '/activation_ads', arguments: widget.listing);
                       },
-                      text: "Proceed to Payment",
+                      text: widget.listing.isFeatured ? "Boosted • Renew Ad" : "Boost / Activate Ad",
                       color: widget.tealColor,
                       width: 210,
                       height: 40,

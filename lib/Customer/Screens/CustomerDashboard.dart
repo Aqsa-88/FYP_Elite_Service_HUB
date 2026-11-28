@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart'; // Added for Timestamp
 import '../../models/service_model.dart';
 import '../../models/transaction_model.dart'; // Added for TransactionModel
@@ -116,8 +115,8 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                     'Real Estate',
                     'Car Rental',
                     'House Rental',
-                    'Photographer',
-                    'Cafe & restaurants',
+                    'Photography',
+                    'Cafe & Restaurants',
                     'Flight Booking',
                   ];
 
@@ -504,11 +503,6 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                   final serviceImage = booking['serviceImage'] as String?;
                   final title = booking['title'] ?? 'Service';
                   final price = booking['price'] ?? '0';
-                  final status = booking['bookingStatus'] ?? 'Pending';
-                  final location = booking['location'] ?? 'Not specified';
-                  final createdAt = booking['createdAt'] != null 
-                      ? (booking['createdAt'] as Timestamp).toDate().toString().substring(0, 16)
-                      : 'N/A';
 
                   return ActiveBookingCard(
                     imageWidget: _buildBookingImage(serviceImage, 150, 100),

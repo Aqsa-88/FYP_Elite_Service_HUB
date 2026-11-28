@@ -1,86 +1,82 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:intl/intl.dart';
 import 'package:elite_services_hub/widgets/animated_button.dart';
-import 'package:elite_services_hub/models/transaction_model.dart';
+import 'package:elite_services_hub/constants/app_categories.dart';
+import 'package:elite_services_hub/models/service_model.dart';
 import 'package:elite_services_hub/services/firestore_service.dart';
 
-// Payment Info Model for display
-class PaymentInfo {
-  final String serviceName;
-  final String total;
-  final String featured;
-  final String boosted;
-  final String status;
-  final String requestDate;
-
-  const PaymentInfo({
-    required this.serviceName,
-    required this.total,
-    required this.featured,
-    required this.boosted,
-    required this.status,
-    required this.requestDate,
-  });
-}
-
 class PaymentConfirmationScreen extends StatelessWidget {
-  const PaymentConfirmationScreen({Key? key}) : super(key: key);
+  final ServiceModel? service;
+  const PaymentConfirmationScreen({super.key, this.service});
 
-  // --- Theme Colors ---
-  final Color primaryColor = const Color(0xFF00675B); // Teal
-
-  // --- Dummy Data ---
-  final PaymentInfo paymentData = const PaymentInfo(
-    serviceName: "Spacious Family House",
-    total: "PKR 1500",
-    featured: "PKR 500",
-    boosted: "PKR 1000",
-    status: "Inactive",
-    requestDate: "Date: 20 June 2025",
-  );
+  final Color primaryColor = const Color(0xFF00675B);
 
   @override
   Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      return const Scaffold(body: Center(child: Text("Please Login")));
+    }
+
+    final argService = service ?? (ModalRoute.of(context)?.settings.arguments as ServiceModel?);
+
     return Scaffold(
       backgroundColor: Colors.white,
-     appBar: AppBar(
+      appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black), // Back Arrow
+          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text("Payment Confirmation",style: TextStyle(fontWeight: FontWeight.bold, fontSize: 28, color: Colors.black)),
-      ),   
-      
-      body: Column(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // --- Instruction Text Card ---
-                  _buildInstructionCard(),
-                  const SizedBox(height: 20),
+        title: const Text(
+          "Payment Confirmation",
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22, color: Colors.black),
+        ),
+      ),
+      body: StreamBuilder<List<ServiceModel>>(
+        stream: FirestoreService().getProviderServices(user.uid),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting && argService == null) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final services = snapshot.data ?? [];
+          final target = argService ?? (services.isNotEmpty ? services.first : null);
 
-                  // --- Service Info Details Card ---
-                  _buildServiceDetailsCard(),
-                  const SizedBox(height: 40),
-                ],
+          if (target == null) {
+            return const Center(child: Text("No provider service found to confirm payment."));
+          }
+
+          final defaultBoost = AppCategories.boostOptions.first;
+          final dateStr = target.createdDate != null
+              ? DateFormat('dd MMM yyyy').format(target.createdDate!)
+              : DateFormat('dd MMM yyyy').format(DateTime.now());
+
+          return Column(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildInstructionCard(),
+                      const SizedBox(height: 20),
+                      _buildServiceDetailsCard(target, defaultBoost, dateStr),
+                      const SizedBox(height: 40),
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ),
-
-          // --- Action Buttons ---
-          _buildActionButtons(context),
-        ],
+              _buildActionButtons(context, target, defaultBoost),
+            ],
+          );
+        },
       ),
     );
   }
 
-  // --- Instruction Card Widget ---
   Widget _buildInstructionCard() {
     return Card(
       elevation: 4,
@@ -88,19 +84,14 @@ class PaymentConfirmationScreen extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Text(
-          "To active this services and make it visible to visible to User, Please Pay the commission below.",
-          style: TextStyle(
-            fontSize: 16,
-            color: Colors.grey.shade800,
-            height: 1.5,
-          ),
+          "Review the boost summary below to promote your service in Customer search listings.",
+          style: TextStyle(fontSize: 15, color: Colors.grey.shade800, height: 1.5),
         ),
       ),
     );
   }
 
-  // --- Service Details Widget ---
-  Widget _buildServiceDetailsCard() {
+  Widget _buildServiceDetailsCard(ServiceModel target, Map<String, dynamic> plan, String dateStr) {
     return Card(
       elevation: 4,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
@@ -109,31 +100,22 @@ class PaymentConfirmationScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              "Service info:",
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
+            const Text("Service Info:", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             const Divider(height: 20, color: Colors.transparent),
-
-            // Details List
-            _buildDetailRow("Service Name:", paymentData.serviceName),
+            _buildDetailRow("Service Name:", target.title),
+            _buildDetailRow("Price:", "PKR ${target.price}", isSub: true),
             const Divider(height: 10, thickness: 1, color: Colors.grey),
-            _buildDetailRow("Total:", paymentData.total, isTotal: true),
-            _buildDetailRow("Featured:", paymentData.featured, isSub: true),
-            _buildDetailRow("Boosted:", paymentData.boosted, isSub: true),
+            _buildDetailRow("Boost Plan:", plan['label'].toString(), isSub: true),
+            _buildDetailRow("Total Fee:", "PKR ${plan['price']}", isTotal: true),
             const Divider(height: 10, thickness: 1, color: Colors.grey),
-            _buildDetailRow("Status:", paymentData.status),
-            _buildDetailRow("Request:", paymentData.requestDate),
+            _buildDetailRow("Status:", target.approvedStatus ?? 'Pending'),
+            _buildDetailRow("Created:", dateStr),
           ],
         ),
       ),
     );
   }
 
-  // --- Helper Row for Service Details ---
   Widget _buildDetailRow(String label, String value, {bool isTotal = false, bool isSub = false}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4.0),
@@ -141,7 +123,7 @@ class PaymentConfirmationScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 100, // Fixed width for the label column
+            width: 110,
             child: Text(
               label,
               style: TextStyle(
@@ -168,33 +150,26 @@ class PaymentConfirmationScreen extends StatelessWidget {
     );
   }
 
-  // --- Action Buttons Widget ---
-  Widget _buildActionButtons(BuildContext context) {
+  Widget _buildActionButtons(BuildContext context, ServiceModel target, Map<String, dynamic> plan) {
     return Padding(
       padding: const EdgeInsets.all(16.0),
       child: Row(
         children: [
-          // Pay & Activate Ad Button: Standardized Animated Button
           Expanded(
             child: AnimatedButton(
               onPressed: () async {
-                final user = FirebaseAuth.instance.currentUser;
-                if (user != null) {
-                  await FirestoreService().saveTransaction(TransactionModel(
-                    id: '',
-                    title: 'Ad Boost: ${paymentData.serviceName}',
-                    amount: paymentData.total.replaceAll('PKR ', ''),
-                    timestamp: DateTime.now(),
-                    status: 'Completed',
-                    userId: user.uid,
-                    providerId: user.uid,
-                  ));
-                }
+                await FirestoreService().activateServiceBoost(
+                  serviceId: target.id,
+                  serviceTitle: target.title,
+                  days: plan['days'] as int,
+                  amount: plan['price'] as int,
+                  paymentMethod: 'Card',
+                );
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(content: Text("Ad payment recorded!"), backgroundColor: Colors.green),
                   );
-                  Navigator.pushReplacementNamed(context, '/activation_ads');
+                  Navigator.pushReplacementNamed(context, '/activation_ads', arguments: target);
                 }
               },
               text: "Pay & Activate Ad",
@@ -204,14 +179,9 @@ class PaymentConfirmationScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-
-          // Cancel Button: Retains original style with theme primaryColor
           Expanded(
             child: ElevatedButton(
-              onPressed: () {
-                // Action to cancel payment and go back
-                Navigator.of(context).pop();
-              },
+              onPressed: () => Navigator.of(context).pop(),
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.white,
                 foregroundColor: primaryColor,
@@ -222,10 +192,7 @@ class PaymentConfirmationScreen extends StatelessWidget {
                 ),
                 elevation: 0,
               ),
-              child: const Text(
-                "Cancel",
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-              ),
+              child: const Text("Cancel", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
             ),
           ),
         ],

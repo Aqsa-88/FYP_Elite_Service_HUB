@@ -1,13 +1,11 @@
-import 'dart:io';
 import 'dart:convert';
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../widgets/animated_button.dart';
 import '../../models/service_model.dart';
+import '../../constants/app_categories.dart';
 import '../../services/firestore_service.dart';
 
 class AddServicesScreen extends StatefulWidget {
@@ -46,7 +44,6 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
   String? _selectedCategory;
   String? _selectedPriceType;
   String? _selectedFeature;
-  String? _pickedImagePath;
   Uint8List? _pickedImageBytes;
 
   bool _isLoading = false;
@@ -58,13 +55,9 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
   final Color focusColor = const Color(0xFF00675B);
   final Color defaultBorderColor = Colors.grey.shade300;
 
-  final List<String> categories = ['Car Rental', 'Visa Services', 'Tour Packages', 'Real Estate', 'House Rental', 'Flight Booking'];
+  final List<String> categories = AppCategories.serviceCategories;
   final List<String> priceTypes = ['Per Day', 'Per Event', 'Per Service', 'Per Ticket'];
-  final List<Map<String, dynamic>> featureOptions = [
-    {"label": "Boost Ad For 7 Days", "value": "7", "price": 500},
-    {"label": "Boost Ad For 15 Days", "value": "15", "price": 1000},
-    {"label": "Boost Ad For 30 Days", "value": "30", "price": 2500},
-  ];
+  final List<Map<String, dynamic>> featureOptions = AppCategories.boostOptions;
 
   final ImagePicker _picker = ImagePicker();
 
@@ -200,19 +193,15 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
 
     try {
       if (kIsWeb) {
-        // WEB: Use bytes directly, no file path
         final bytes = await pickedFile.readAsBytes();
         setState(() {
           _pickedImageBytes = bytes;
-          _pickedImagePath = null; // Web doesn't use file paths
         });
         debugPrint("📸 [WEB] Image picked - Size: ${bytes.lengthInBytes / 1024} KB");
       } else {
-        // MOBILE / DESKTOP: Use file path
         final bytes = await pickedFile.readAsBytes();
         setState(() {
           _pickedImageBytes = bytes;
-          _pickedImagePath = pickedFile.path;
         });
         debugPrint("📸 [MOBILE] Image picked - Size: ${bytes.lengthInBytes / 1024} KB - Path: ${pickedFile.path}");
       }

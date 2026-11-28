@@ -41,7 +41,20 @@ class _LoginPageState extends State<LoginPage> {
         password: password,
       );
 
-      // 2. Fetch User Role using AuthService
+      // 2. Check suspension and fetch User Role using AuthService
+      if (await _authService.isUserSuspended(userCredential.user!.uid)) {
+        await _authService.signOut();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Your account has been suspended by Admin.'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+        return;
+      }
+
       String? role = await _authService.getUserRole(userCredential.user!.uid);
 
       if (mounted) {

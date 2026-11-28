@@ -2,7 +2,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../models/service_model.dart';
-import '../../widgets/animated_button.dart';
+import '../../constants/app_categories.dart';
+import '../../utils/validators.dart';
 import '../../services/firestore_service.dart';
 
 class ServicesListingScreen extends StatefulWidget {
@@ -14,29 +15,16 @@ class ServicesListingScreen extends StatefulWidget {
 }
 
 class _ServicesListingScreenState extends State<ServicesListingScreen> {
-  final List<String> _categories = [
-    'All',
-    'Saved',
-    'Real Estate',
-    'Car Rental',
-    'House Rental',
-    'Photography',
-    'Cafe & Restaurants',
-    'Flight Booking',
-    'Visa Services',
-    'Tour Packages',
-  ];
+  final List<String> _categories = AppCategories.listingFilters;
   int _selectedCategoryIndex = 0;
   String _sortBy = 'Default'; // Default | PriceLow | PriceHigh | Rating
+  String _selectedLocation = 'All';
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   bool _showSearch = false;
   final FirestoreService _firestoreService = FirestoreService();
 
-  double _extractPrice(String price) {
-    final match = RegExp(r'[\d.]+').firstMatch(price.replaceAll(',', ''));
-    return double.tryParse(match?.group(0) ?? '0') ?? 0;
-  }
+  double _extractPrice(String price) => AppValidators.extractNumericPrice(price);
 
   @override
   void initState() {
@@ -155,25 +143,30 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                           return const Center(child: CircularProgressIndicator());
                         }
                         final services = snapshot.data ?? [];
+                        final locations = <String>{
+                          'All',
+                          ...services
+                              .map((s) => s.location.trim())
+                              .where((loc) => loc.isNotEmpty),
+                        }.toList();
+                        final activeLoc = locations.contains(_selectedLocation) ? _selectedLocation : 'All';
 
-                        // Category + Saved + Search Filtering Logic
+                        // Category + Saved + Location + Search Filtering Logic
                         final selectedLabel = _categories[_selectedCategoryIndex];
                         final filteredServices = services.where((service) {
                           bool matchesCategory = true;
                           if (selectedLabel == 'Saved') {
                             matchesCategory = favoriteIds.contains(service.id);
                           } else if (_selectedCategoryIndex != 0) {
-                            final category = selectedLabel.toLowerCase();
-                            final serviceCategory = service.categoryId.toLowerCase();
-                            matchesCategory = serviceCategory.contains(category) ||
-                                category.contains(serviceCategory) ||
-                                (category.contains('photo') && serviceCategory.contains('photo'));
+                            matchesCategory = AppCategories.matches(service.categoryId, selectedLabel);
                           }
+                          final matchesLoc = activeLoc == 'All' ||
+                              service.location.trim().toLowerCase() == activeLoc.toLowerCase();
                           final matchesSearch = _searchQuery.isEmpty ||
                               service.title.toLowerCase().contains(_searchQuery) ||
                               service.categoryId.toLowerCase().contains(_searchQuery) ||
                               service.location.toLowerCase().contains(_searchQuery);
-                          return matchesCategory && matchesSearch;
+                          return matchesCategory && matchesLoc && matchesSearch;
                         }).toList();
 
                         if (_sortBy == 'PriceLow') {
@@ -182,31 +175,47 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                           filteredServices.sort((a, b) => _extractPrice(b.price).compareTo(_extractPrice(a.price)));
                         } else if (_sortBy == 'Rating') {
                           filteredServices.sort((a, b) => b.rating.compareTo(a.rating));
+                        } else {
+                          filteredServices.sort((a, b) => (b.isFeatured ? 1 : 0).compareTo(a.isFeatured ? 1 : 0));
                         }
 
                         if (filteredServices.isEmpty) {
-                          return Center(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.search_off, size: 64, color: Colors.grey[300]),
-                                const SizedBox(height: 16),
-                                Text(
-                                  "No services in '$selectedLabel'",
-                                  style: GoogleFonts.poppins(color: Colors.grey),
+                          return Column(
+                            children: [
+                              _buildLocationFilterBar(locations, activeLoc),
+                              Expanded(
+                                child: Center(
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(Icons.search_off, size: 64, color: Colors.grey[300]),
+                                      const SizedBox(height: 16),
+                                      Text(
+                                        "No services in '$selectedLabel'",
+                                        style: GoogleFonts.poppins(color: Colors.grey),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           );
                         }
 
-                        return ListView.builder(
-                          padding: const EdgeInsets.all(16),
-                          itemCount: filteredServices.length,
-                          itemBuilder: (context, index) {
-                            final svc = filteredServices[index];
-                            return _buildServiceCard(svc, favoriteIds.contains(svc.id));
-                          },
+                        return Column(
+                          children: [
+                            _buildLocationFilterBar(locations, activeLoc),
+                            Expanded(
+                              child: ListView.builder(
+                                padding: const EdgeInsets.all(16),
+                                itemCount: filteredServices.length,
+                                itemBuilder: (context, index) {
+                                  final svc = filteredServices[index];
+                                  return _buildServiceCard(svc, favoriteIds.contains(svc.id));
+                                },
+                              ),
+                            ),
+                          ],
                         );
                       },
                     );
@@ -216,6 +225,33 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildLocationFilterBar(List<String> locations, String activeLoc) {
+    if (locations.length <= 2) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            'City / Location:',
+            style: GoogleFonts.poppins(fontSize: 12.5, color: Colors.grey.shade700, fontWeight: FontWeight.w500),
+          ),
+          DropdownButton<String>(
+            value: activeLoc,
+            underline: const SizedBox.shrink(),
+            style: GoogleFonts.poppins(fontSize: 12.5, color: const Color(0xFF00675B), fontWeight: FontWeight.w600),
+            items: locations
+                .map((loc) => DropdownMenuItem(value: loc, child: Text(loc == 'All' ? 'All Locations' : loc)))
+                .toList(),
+            onChanged: (val) {
+              if (val != null) setState(() => _selectedLocation = val);
+            },
+          ),
+        ],
       ),
     );
   }
@@ -291,16 +327,35 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Title
-                  Text(
-                    service.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.poppins(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                      color: Colors.black87,
-                    ),
+                  // Title + Featured Badge
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          service.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.poppins(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                            color: Colors.black87,
+                          ),
+                        ),
+                      ),
+                      if (service.isFeatured)
+                        Container(
+                          margin: const EdgeInsets.only(left: 6),
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: Colors.amber.shade100,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            'Featured',
+                            style: GoogleFonts.poppins(fontSize: 9.5, fontWeight: FontWeight.w700, color: Colors.amber.shade900),
+                          ),
+                        ),
+                    ],
                   ),
                   const SizedBox(height: 4),
                   

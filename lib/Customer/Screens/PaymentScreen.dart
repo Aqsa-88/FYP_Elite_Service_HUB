@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:intl/intl.dart';
 import 'package:elite_services_hub/widgets/animated_button.dart';
 import '../../models/service_model.dart';
 import '../../models/transaction_model.dart';
 import '../../services/firestore_service.dart';
+import '../../utils/validators.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -37,7 +38,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
   void _handlePayment(BuildContext context, String? bookingId, String title, String price, String? providerId) async {
     if (_selectedMethod == 'Debit Card' || _selectedMethod == 'Credit Card') {
       final holder = _holderNameController.text.trim();
-      final cardDigits = _cardNumberController.text.replaceAll(RegExp(r'\D'), '');
+      final cardRaw = _cardNumberController.text;
       final expiry = _expiryController.text.trim();
       final cvv = _cvvController.text.trim();
 
@@ -47,19 +48,19 @@ class _PaymentScreenState extends State<PaymentScreen> {
         );
         return;
       }
-      if (cardDigits.length < 13 || cardDigits.length > 19) {
+      if (!AppValidators.isValidCardNumber(cardRaw)) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Please enter a valid 13-19 digit card number')),
+          const SnackBar(content: Text('Invalid card number (failed Luhn check)')),
         );
         return;
       }
-      if (!RegExp(r'^(0[1-9]|1[0-2])\/\d{2}$').hasMatch(expiry)) {
+      if (!AppValidators.isValidExpiry(expiry)) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Please enter expiry as MM/YY')),
+          const SnackBar(content: Text('Card is expired or invalid MM/YY format')),
         );
         return;
       }
-      if (!RegExp(r'^\d{3,4}$').hasMatch(cvv)) {
+      if (!AppValidators.isValidCvv(cvv)) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Please enter a valid 3 or 4 digit CVV')),
         );
@@ -102,7 +103,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
       if (mounted) {
         setState(() => _isProcessing = false);
-        _showSuccessDialog(context);
+        _showSuccessDialog(context, title: title, price: price, method: _selectedMethod);
       }
     } catch (e) {
       debugPrint("Error processing payment: $e");
@@ -115,7 +116,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
     }
   }
 
-  void _showSuccessDialog(BuildContext context) {
+  void _showSuccessDialog(BuildContext context, {required String title, required String price, required String method}) {
+    final nowStr = DateFormat('dd MMM yyyy, hh:mm a').format(DateTime.now());
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -124,12 +126,33 @@ class _PaymentScreenState extends State<PaymentScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.check_circle, color: Colors.green, size: 80),
-            const SizedBox(height: 20),
+            const Icon(Icons.check_circle, color: Colors.green, size: 72),
+            const SizedBox(height: 14),
             Text("Payment Successful!", style: GoogleFonts.poppins(fontSize: 20, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 10),
-            Text("Your booking for the service is now active.", textAlign: TextAlign.center, style: GoogleFonts.poppins(color: Colors.grey)),
-            const SizedBox(height: 25),
+            const SizedBox(height: 6),
+            Text("Your booking is now Active.", textAlign: TextAlign.center, style: GoogleFonts.poppins(color: Colors.grey, fontSize: 13)),
+            const SizedBox(height: 14),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.grey.shade50,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.grey.shade200),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text("Receipt Summary", style: GoogleFonts.poppins(fontWeight: FontWeight.bold, fontSize: 12.5)),
+                  const Divider(height: 12),
+                  Text("Service: $title", style: GoogleFonts.poppins(fontSize: 12)),
+                  Text("Amount: PKR $price", style: GoogleFonts.poppins(fontSize: 12, fontWeight: FontWeight.w600, color: const Color(0xFF00675B))),
+                  Text("Method: $method (Sandbox)", style: GoogleFonts.poppins(fontSize: 12)),
+                  Text("Date: $nowStr", style: GoogleFonts.poppins(fontSize: 11.5, color: Colors.grey.shade700)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
             AnimatedButton(
               onPressed: () {
                 Navigator.pop(context); // Close dialog

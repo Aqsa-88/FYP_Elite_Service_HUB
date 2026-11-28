@@ -1,30 +1,136 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:elite_services_hub/main.dart';
+import 'package:elite_services_hub/constants/app_categories.dart';
+import 'package:elite_services_hub/models/complaint.dart';
+import 'package:elite_services_hub/models/feedback.dart';
+import 'package:elite_services_hub/models/service_model.dart';
+import 'package:elite_services_hub/models/transaction_model.dart';
+import 'package:elite_services_hub/utils/validators.dart';
+import 'package:elite_services_hub/widgets/animated_button.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  group('AppCategories', () {
+    test('normalizes legacy category names consistently', () {
+      expect(AppCategories.normalize('Photographer'), 'Photography');
+      expect(AppCategories.normalize('cafe & restaurants'), 'Cafe & Restaurants');
+      expect(AppCategories.normalize('Car Rental'), 'Car Rental');
+    });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    test('matches filters accurately across casing and variants', () {
+      expect(AppCategories.matches('Car Rental', 'All'), isTrue);
+      expect(AppCategories.matches('Photographer', 'Photography'), isTrue);
+      expect(AppCategories.matches('Visa Services', 'Real Estate'), isFalse);
+    });
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
+  group('AppValidators', () {
+    test('validates Luhn card numbers and rejects invalid ones', () {
+      expect(AppValidators.isValidCardNumber('4532 0151 1283 0366'), isTrue);
+      expect(AppValidators.isValidCardNumber('4532 0151 1283 0367'), isFalse);
+      expect(AppValidators.isValidCardNumber('0000000000000000'), isFalse);
+      expect(AppValidators.isValidCardNumber('12345'), isFalse);
+    });
+
+    test('validates MM/YY expiry against reference date', () {
+      final ref = DateTime(2026, 6, 15);
+      expect(AppValidators.isValidExpiry('06/26', now: ref), isTrue);
+      expect(AppValidators.isValidExpiry('12/28', now: ref), isTrue);
+      expect(AppValidators.isValidExpiry('05/26', now: ref), isFalse);
+      expect(AppValidators.isValidExpiry('13/28', now: ref), isFalse);
+      expect(AppValidators.isValidExpiry('2026', now: ref), isFalse);
+    });
+
+    test('extracts numeric price from formatted strings', () {
+      expect(AppValidators.extractNumericPrice('15,000 / Per Day'), 15000.0);
+      expect(AppValidators.extractNumericPrice('PKR 2500.50'), 2500.50);
+      expect(AppValidators.extractNumericPrice('Free'), 0.0);
+    });
+  });
+
+  group('Models serialization', () {
+    test('ServiceModel parses rejection reason and boost fields', () {
+      final model = ServiceModel.fromJson({
+        'id': 'svc-1',
+        'title': 'Studio Shoot',
+        'description': 'Full day',
+        'price': '12000 / Per Event',
+        'location': 'Lahore',
+        'category_id': 'Photography',
+        'provider_id': 'prov-1',
+        'approved_status': 'Rejected',
+        'rejection_reason': 'Image unclear',
+        'is_featured': true,
+        'boost_days': 15,
+      });
+
+      expect(model.id, 'svc-1');
+      expect(model.rejectionReason, 'Image unclear');
+      expect(model.isFeatured, isTrue);
+      expect(model.boostDays, 15);
+      expect(model.toJson()['is_featured'], isTrue);
+    });
+
+    test('Complaint and FeedbackModel parse JSON safely', () {
+      final complaint = Complaint.fromJson({
+        'subject': 'Late arrival',
+        'booking_id': 'bk-9',
+        'customer_id': 'cust-1',
+        'provider_id': 'prov-2',
+        'reason': 'Arrived 2 hours late',
+        'status': 'Resolved',
+        'admin_response': 'Partial credit issued',
+      }, docId: 'cmp-1');
+
+      expect(complaint.id, 'cmp-1');
+      expect(complaint.status, 'Resolved');
+      expect(complaint.adminResponse, 'Partial credit issued');
+
+      final fb = FeedbackModel.fromJson({
+        'rating': 4.0,
+        'comment': 'Great work',
+        'booking_id': 'bk-9',
+        'service_id': 'svc-1',
+        'provider_id': 'prov-2',
+        'provider_reply': 'Thank you!',
+      }, docId: 'fb-1');
+      expect(fb.id, 'fb-1');
+      expect(fb.providerReply, 'Thank you!');
+    });
+
+    test('TransactionModel preserves provider and booking IDs', () {
+      final tx = TransactionModel(
+        id: 'tx-1',
+        title: 'Studio Shoot',
+        amount: '12000',
+        timestamp: DateTime(2026, 6, 1),
+        status: 'Completed',
+        userId: 'cust-1',
+        providerId: 'prov-2',
+        bookingId: 'bk-9',
+      );
+      final map = tx.toJson();
+      expect(map['providerId'], 'prov-2');
+      expect(map['bookingId'], 'bk-9');
+    });
+  });
+
+  testWidgets('AnimatedButton renders label and handles tap', (tester) async {
+    var tapped = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AnimatedButton(
+            text: 'Confirm Booking',
+            color: const Color(0xFF00675B),
+            onPressed: () => tapped = true,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Confirm Booking'), findsOneWidget);
+    await tester.tap(find.text('Confirm Booking'));
     await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(tapped, isTrue);
   });
 }

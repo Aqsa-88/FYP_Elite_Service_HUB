@@ -20,6 +20,9 @@ class ServiceModel {
   final String? timeRange;
   final String? accountNumber;
   final String? rejectionReason;
+  final bool isFeatured;
+  final int boostDays;
+  final DateTime? boostExpiresAt;
 
   ServiceModel({
     required this.id,
@@ -41,6 +44,9 @@ class ServiceModel {
     this.timeRange,
     this.accountNumber,
     this.rejectionReason,
+    this.isFeatured = false,
+    this.boostDays = 0,
+    this.boostExpiresAt,
   });
 
   factory ServiceModel.fromJson(Map<String, dynamic> json) {
@@ -71,6 +77,9 @@ class ServiceModel {
       timeRange: json['timeRange'] ?? json['time_range'],
       accountNumber: json['account_number'] ?? json['accountNumber'],
       rejectionReason: json['rejection_reason']?.toString() ?? json['rejectionReason']?.toString(),
+      isFeatured: json['is_featured'] == true || json['isFeatured'] == true,
+      boostDays: int.tryParse((json['boost_days'] ?? json['boostDays'] ?? '0').toString()) ?? 0,
+      boostExpiresAt: parseDate(json['boost_expires_at'] ?? json['boostExpiresAt']),
     );
   }
 
@@ -92,5 +101,8 @@ class ServiceModel {
     'rating': rating,
     'time_range': timeRange,
     'account_number': accountNumber,
+    'is_featured': isFeatured,
+    'boost_days': boostDays,
+    if (boostExpiresAt != null) 'boost_expires_at': boostExpiresAt!.toIso8601String(),
   };
 }

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:elite_services_hub/firebase_options.dart';
 import 'package:elite_services_hub/models/service_model.dart' as m;
 
@@ -274,15 +273,20 @@ class _RoleGuard extends StatelessWidget {
       return const LoginPage();
     }
 
-    return FutureBuilder<String?>(
-      future: AuthService().getUserRole(user.uid),
+    return FutureBuilder<Map<String, dynamic>?>(
+      future: AuthService().getUserDetails(user.uid),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
             body: Center(child: CircularProgressIndicator()),
           );
         }
-        final role = (snapshot.data ?? '').trim().toLowerCase();
+        final data = snapshot.data;
+        if (data?['isSuspended'] == true) {
+          AuthService().signOut();
+          return const LoginPage();
+        }
+        final role = (data?['role'] ?? '').toString().trim().toLowerCase();
         if (allowedRoles.contains(role)) {
           return child;
         }

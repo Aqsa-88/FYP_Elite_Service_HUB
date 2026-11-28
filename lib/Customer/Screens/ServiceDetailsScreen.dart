@@ -556,6 +556,26 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
         return;
       }
 
+      final scheduledDate = DateFormat('dd MMM yyyy').format(_selectedDate!);
+      final scheduledTime = _selectedTime!.format(context);
+
+      final slotTaken = await _firestoreService.isTimeSlotTaken(
+        widget.service.id,
+        scheduledDate,
+        scheduledTime,
+      );
+      if (slotTaken) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text("This date & time slot is already booked. Please choose another slot."),
+              backgroundColor: Colors.orange,
+            ),
+          );
+        }
+        return;
+      }
+
       await _firestoreService.createBooking(
         providerId: widget.service.providerId,
         serviceId: widget.service.id,
@@ -564,8 +584,8 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
         location: widget.service.location,
         description: widget.service.description,
         serviceImage: widget.service.imageBase64 ?? widget.service.imageUrl,
-        scheduledDate: DateFormat('dd MMM yyyy').format(_selectedDate!),
-        scheduledTime: _selectedTime!.format(context),
+        scheduledDate: scheduledDate,
+        scheduledTime: scheduledTime,
       );
       
       if (mounted) {

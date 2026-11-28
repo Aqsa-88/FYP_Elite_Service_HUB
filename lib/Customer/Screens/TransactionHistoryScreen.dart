@@ -190,29 +190,70 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
               ],
             ),
             const SizedBox(height: 16.0),
-            Align(
-              alignment: Alignment.bottomRight,
-              child: AnimatedButton(
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => FeedbackScreen(
-                        transactionTitle: transaction.title,
-                        bookingId: transaction.bookingId,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () => _showReceiptDialog(transaction, dateStr),
+                  icon: const Icon(Icons.receipt_long, size: 16, color: Color(0xFF00675B)),
+                  label: const Text('Receipt', style: TextStyle(color: Color(0xFF00675B), fontSize: 12)),
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: Color(0xFF00675B)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    minimumSize: const Size(90, 35),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                AnimatedButton(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => FeedbackScreen(
+                          transactionTitle: transaction.title,
+                          bookingId: transaction.bookingId,
+                        ),
                       ),
-                    ),
-                  );
-                },
-                text: 'Feedback',
-                color: const Color(0xFF00675B),
-                width: 100,
-                height: 35,
-                fontSize: 12,
-              ),
+                    );
+                  },
+                  text: 'Feedback',
+                  color: const Color(0xFF00675B),
+                  width: 100,
+                  height: 35,
+                  fontSize: 12,
+                ),
+              ],
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  void _showReceiptDialog(TransactionModel t, String dateStr) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Payment Receipt', style: TextStyle(fontWeight: FontWeight.bold)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Receipt ID: ${t.id.isNotEmpty ? t.id : 'TXN'}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+            const Divider(),
+            Text('Service: ${t.title}', style: const TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 6),
+            Text('Amount: PKR ${t.amount}', style: const TextStyle(color: Color(0xFF00675B), fontWeight: FontWeight.bold)),
+            const SizedBox(height: 6),
+            Text('Status: ${t.status}'),
+            const SizedBox(height: 6),
+            Text('Date: $dateStr'),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+        ],
       ),
     );
   }

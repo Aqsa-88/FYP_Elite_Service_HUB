@@ -31,6 +31,12 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Run Flutter tests
+        run: flutter test
+
+      - name: Run static analysis
+        run: flutter analyze --no-fatal-infos
+
       - name: Build web release
         run: flutter build web --release --base-href "/FYP_Elite_Service_HUB/"
 

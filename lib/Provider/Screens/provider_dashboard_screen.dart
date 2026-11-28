@@ -5,6 +5,8 @@ import 'package:elite_services_hub/widgets/animated_button.dart';
 import 'package:elite_services_hub/models/service_model.dart';
 import 'package:elite_services_hub/services/firestore_service.dart';
 import 'package:elite_services_hub/models/transaction_model.dart';
+import 'package:elite_services_hub/models/complaint.dart';
+import 'package:elite_services_hub/services/auth_service.dart';
 import 'custom_nav_bar.dart';
 
 class ProviderDashboardScreen extends StatefulWidget {
@@ -58,83 +60,142 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
             return StreamBuilder<List<TransactionModel>>(
               stream: FirestoreService().getTransactions(),
               builder: (context, transactionSnapshot) {
-                final transactions = transactionSnapshot.data ?? [];
-                final bookings = bookingSnapshot.data ?? [];
-                final uniqueCustomersCount = bookings
-                    .map((b) => b['userId']?.toString() ?? '')
-                    .where((id) => id.isNotEmpty)
-                    .toSet()
-                    .length;
-                final totalEarnings = transactions.fold<double>(
-                  0,
-                  (sum, t) =>
-                      sum +
-                      (double.tryParse(t.amount.replaceAll(RegExp(r'[^0-9.]'), '')) ??
-                          0),
-                );
-                final reviewServices = services
-                    .where((s) => s.approvedStatus != 'Approved')
-                    .take(2)
-                    .toList();
+                return StreamBuilder<List<Complaint>>(
+                  stream: FirestoreService().getProviderComplaints(providerId: user.uid),
+                  builder: (context, complaintSnapshot) {
+                    final complaints = complaintSnapshot.data ?? [];
+                    final transactions = transactionSnapshot.data ?? [];
+                    final bookings = bookingSnapshot.data ?? [];
+                    final uniqueCustomersCount = bookings
+                        .map((b) => b['userId']?.toString() ?? '')
+                        .where((id) => id.isNotEmpty)
+                        .toSet()
+                        .length;
+                    final totalEarnings = transactions.fold<double>(
+                      0,
+                      (sum, t) =>
+                          sum +
+                          (double.tryParse(t.amount.replaceAll(RegExp(r'[^0-9.]'), '')) ??
+                              0),
+                    );
+                    final reviewServices = services
+                        .where((s) => s.approvedStatus != 'Approved')
+                        .take(2)
+                        .toList();
 
-                // Calculate Counts
-                final pendingServicesCount = services.where((s) => s.approvedStatus == 'Pending').length;
-                final activeServicesCount = services.where((s) => s.approvedStatus == 'Approved').length;
+                    // Calculate Counts
+                    final pendingServicesCount = services.where((s) => s.approvedStatus == 'Pending').length;
+                    final activeServicesCount = services.where((s) => s.approvedStatus == 'Approved').length;
 
-                return Scaffold(
-                  backgroundColor: Colors.white,
-                  appBar: AppBar(
-                    automaticallyImplyLeading: false,
-                    title: const Text(
-                      "Welcome",
-                      style: TextStyle(
-                        color: Colors.black,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 22,
+                    return Scaffold(
+                      backgroundColor: Colors.white,
+                      appBar: AppBar(
+                        automaticallyImplyLeading: false,
+                        title: const Text(
+                          "Welcome",
+                          style: TextStyle(
+                            color: Colors.black,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 22,
+                          ),
+                        ),
+                        backgroundColor: Colors.white,
+                        elevation: 0,
+                        actions: [
+                          IconButton(
+                            tooltip: "Disputes & Complaints",
+                            onPressed: () => _showComplaintsSheet(context, user.uid),
+                            icon: const Icon(Icons.report_problem_outlined, color: Colors.black),
+                          ),
+                          IconButton(
+                            onPressed: () => _goTo('/notification'),
+                            icon: const Icon(Icons.notifications_none, color: Colors.black),
+                          ),
+                        ],
                       ),
-                    ),
-                    backgroundColor: Colors.white,
-                    elevation: 0,
-                    actions: [
-                      IconButton(
-                        onPressed: () => _goTo('/notification'),
-                        icon: const Icon(Icons.notifications_none, color: Colors.black),
-                      ),
-                    ],
-                  ),
-                  body: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 720),
-                      child: Stack(
-                        children: [
-                          SingleChildScrollView(
-                            physics: const BouncingScrollPhysics(),
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                            // Tiles
-                            _buildCompactStatTile(
-                              "My Listings",
-                              services.length,
-                              '/details_services',
-                            ),
-                            _buildCompactStatTile(
-                              "Booking Details",
-                              bookingCount,
-                              '/booking_details_service',
-                            ),
-                            _buildCompactStatTile(
-                              "Approve Services",
-                              pendingServicesCount,
-                              '/approve_services',
-                            ),
-                            _buildCompactStatTile(
-                              "My Active Service",
-                              activeServicesCount, // Showing Approved/Active services count
-                              '/my_active_service',
-                            ),
-                            _buildCompactStatTile("Payments", transactions.length, '/transaction_history'),
+                      body: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 720),
+                          child: Stack(
+                            children: [
+                              SingleChildScrollView(
+                                physics: const BouncingScrollPhysics(),
+                                padding: const EdgeInsets.symmetric(horizontal: 16),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                if (!user.emailVerified) ...[
+                                  Container(
+                                    margin: const EdgeInsets.only(bottom: 12),
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                    decoration: BoxDecoration(
+                                      color: Colors.amber.shade50,
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(color: Colors.amber.shade400),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.mark_email_unread_outlined, color: Colors.amber.shade900, size: 20),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                "Email Unverified",
+                                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: Colors.amber.shade900),
+                                              ),
+                                              const Text(
+                                                "Verify your email to secure your account recovery.",
+                                                style: TextStyle(fontSize: 11, color: Colors.black87),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        TextButton(
+                                          onPressed: () async {
+                                            try {
+                                              await AuthService().resendEmailVerification();
+                                              if (context.mounted) {
+                                                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                                                    content: Text("Verification email sent! Check your inbox/spam folder.")));
+                                              }
+                                            } catch (e) {
+                                              if (context.mounted) {
+                                                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error: $e")));
+                                              }
+                                            }
+                                          },
+                                          child: const Text("Resend", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+
+                                // Tiles
+                                _buildCompactStatTile(
+                                  "My Listings",
+                                  services.length,
+                                  '/details_services',
+                                ),
+                                _buildCompactStatTile(
+                                  "Booking Details",
+                                  bookingCount,
+                                  '/booking_details_service',
+                                ),
+                                _buildCompactStatTile(
+                                  "Approve Services",
+                                  pendingServicesCount,
+                                  '/approve_services',
+                                ),
+                                _buildCompactStatTile(
+                                  "My Active Service",
+                                  activeServicesCount, // Showing Approved/Active services count
+                                  '/my_active_service',
+                                ),
+                                _buildCompactStatTile("Payments", transactions.length, '/transaction_history'),
+                                _buildDisputeTile(complaints.length, () => _showComplaintsSheet(context, user.uid)),
 
                         const SizedBox(height: 20),
                         const Text(
@@ -247,6 +308,8 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                 onItemTapped: _onItemTapped,
               ),
             );
+          },
+        );
           },
         );
           },
@@ -482,6 +545,193 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
       height: height,
       color: Colors.grey.shade200,
       child: const Icon(Icons.image),
+    );
+  }
+
+  Widget _buildDisputeTile(int count, VoidCallback onTap) {
+    return _HoverWrapper(
+      builder: (isHovered) => AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isHovered
+                ? primaryTeal.withOpacity(0.5)
+                : Colors.grey.shade200,
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: const [
+                Text(
+                  "Disputes & Complaints",
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                ),
+                SizedBox(height: 3),
+                Text(
+                  "Customer claims & reports",
+                  style: TextStyle(color: Colors.grey, fontSize: 11),
+                ),
+              ],
+            ),
+            InkWell(
+              onTap: onTap,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: count > 0 ? Colors.orange.shade800 : primaryTeal,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  count > 0 ? "$count Filed" : "0 Active",
+                  style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showComplaintsSheet(BuildContext context, String providerId) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => DraggableScrollableSheet(
+        initialChildSize: 0.65,
+        minChildSize: 0.4,
+        maxChildSize: 0.9,
+        expand: false,
+        builder: (_, scrollCtrl) => Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Disputes & Complaints Against You',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+              const Text(
+                'Customer complaints forwarded to Admin for resolution',
+                style: TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+              const Divider(height: 20),
+              Expanded(
+                child: StreamBuilder<List<Complaint>>(
+                  stream: FirestoreService().getProviderComplaints(providerId: providerId),
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    final items = snapshot.data ?? [];
+                    if (items.isEmpty) {
+                      return const Center(
+                        child: Text(
+                          'No complaints filed against your services.\nYour record is clean! 🎉',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.grey),
+                        ),
+                      );
+                    }
+                    return ListView.builder(
+                      controller: scrollCtrl,
+                      itemCount: items.length,
+                      itemBuilder: (_, i) {
+                        final c = items[i];
+                        final isResolved = c.status.toLowerCase() == 'resolved';
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        c.subject,
+                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: isResolved ? Colors.green.shade50 : Colors.orange.shade50,
+                                        borderRadius: BorderRadius.circular(6),
+                                        border: Border.all(
+                                          color: isResolved ? Colors.green : Colors.orange,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        c.status,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold,
+                                          color: isResolved ? Colors.green.shade800 : Colors.orange.shade800,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                if (c.serviceTitle != null && c.serviceTitle!.isNotEmpty)
+                                  Text(
+                                    'Service: ${c.serviceTitle}',
+                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                                  ),
+                                Text(
+                                  c.reason,
+                                  style: const TextStyle(fontSize: 12, color: Colors.black87),
+                                ),
+                                if (c.adminResponse != null && c.adminResponse!.trim().isNotEmpty) ...[
+                                  const SizedBox(height: 6),
+                                  Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.all(8),
+                                    decoration: BoxDecoration(
+                                      color: Colors.blue.shade50,
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      'Admin Resolution: ${c.adminResponse}',
+                                      style: TextStyle(fontSize: 11.5, color: Colors.blue.shade900),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

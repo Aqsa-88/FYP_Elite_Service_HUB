@@ -265,17 +265,50 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
         accountNumber: _accountController.text.trim(),
       );
 
+      String createdId = _isEditMode ? _editingService!.id : '';
       if (_isEditMode) {
         debugPrint("🔄 Calling FirestoreService.updateService...");
         await FirestoreService().updateService(service, _pickedImageBytes);
       } else {
         debugPrint("📦 Calling FirestoreService.addService...");
-        await FirestoreService().addService(service, _pickedImageBytes!);
+        createdId = await FirestoreService().addService(service, _pickedImageBytes!);
       }
       debugPrint("✅ Service upload completed successfully!");
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_isEditMode ? 'Service Updated Successfully!' : 'Service added Successfully!')));
+        if (_selectedFeature != null) {
+          final serviceForAd = ServiceModel(
+            id: createdId.isNotEmpty ? createdId : service.id,
+            title: service.title,
+            description: service.description,
+            price: service.price,
+            location: service.location,
+            categoryId: service.categoryId,
+            providerId: service.providerId,
+            approvedStatus: service.approvedStatus,
+            isActive: service.isActive,
+            createdDate: service.createdDate,
+            imageUrl: service.imageUrl,
+            imageBase64: service.imageBase64 ?? (_pickedImageBytes != null ? base64Encode(_pickedImageBytes!) : null),
+            rating: service.rating,
+            accountNumber: service.accountNumber,
+          );
+
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(_isEditMode
+                ? 'Service Updated! Redirecting to Ad Boost activation...'
+                : 'Service Added! Redirecting to Ad Boost activation...'),
+          ));
+          Navigator.pushReplacementNamed(
+            context,
+            '/activation_ads',
+            arguments: serviceForAd,
+          );
+          return;
+        }
+
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(_isEditMode ? 'Service Updated Successfully!' : 'Service added Successfully!')));
         Navigator.pop(context, true); // Return true to trigger refresh
       }
     } catch (e) {

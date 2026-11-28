@@ -41,7 +41,7 @@ class FirestoreService {
   // --- SERVICE OPERATIONS ---
 
   /// Add a new service to Firestore with base64 image (NO Storage needed!)
-  Future<void> addService(ServiceModel service, Uint8List? imageBytes) async {
+  Future<String> addService(ServiceModel service, Uint8List? imageBytes) async {
     try {
       String? base64Image;
 
@@ -74,6 +74,7 @@ class FirestoreService {
       debugPrint("💾 Saving service with base64 image to Firestore...");
       await docRef.set(data);
       debugPrint("✅ Service successfully uploaded to Firestore: ${docRef.id}");
+      return docRef.id;
     } catch (e, stackTrace) {
       debugPrint("❌ Error adding service: $e");
       debugPrint("📍 Stack trace: $stackTrace");
@@ -807,6 +808,24 @@ class FirestoreService {
     return _firestore
         .collection('complaints')
         .where('customer_id', isEqualTo: user.uid)
+        .snapshots()
+        .map((snap) {
+      final list = snap.docs
+          .map((doc) => Complaint.fromJson(doc.data(), docId: doc.id))
+          .toList();
+      list.sort((a, b) => (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0)));
+      return list;
+    });
+  }
+
+  /// Stream complaints filed against services of a specific provider
+  Stream<List<Complaint>> getProviderComplaints({String? providerId}) {
+    final uid = providerId ?? _auth.currentUser?.uid;
+    if (uid == null || uid.isEmpty) return Stream.value([]);
+
+    return _firestore
+        .collection('complaints')
+        .where('provider_id', isEqualTo: uid)
         .snapshots()
         .map((snap) {
       final list = snap.docs

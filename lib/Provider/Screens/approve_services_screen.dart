@@ -50,6 +50,15 @@ class _ApproveServicesScreenState extends State<ApproveServicesScreen> {
             child: StreamBuilder<List<ServiceModel>>(
               stream: FirestoreService().getProviderServices(user.uid),
               builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Text(
+                      "Unable to load services: ${snapshot.error}",
+                      style: const TextStyle(color: Colors.red),
+                      textAlign: TextAlign.center,
+                    ),
+                  );
+                }
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());
                 }

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'dart:convert';
 import '../../services/firestore_service.dart';
+import '../../utils/image_utils.dart';
 
 class CustomNavBar extends StatelessWidget {
   final int selectedIndex;
@@ -110,6 +110,8 @@ class CustomNavBar extends StatelessWidget {
                           profileImage = data?['profileImage'];
                         }
 
+                        final avatarImg = ImageUtils.safeImageProvider(profileImage);
+
                         return Container(
                           padding: selectedIndex == 4 ? const EdgeInsets.all(1.5) : EdgeInsets.zero,
                           decoration: BoxDecoration(
@@ -120,11 +122,9 @@ class CustomNavBar extends StatelessWidget {
                           ),
                           child: CircleAvatar(
                             radius: 10.5,
-                            backgroundColor: Colors.white.withOpacity(0.2),
-                            backgroundImage: profileImage != null && profileImage.isNotEmpty
-                                ? MemoryImage(base64Decode(profileImage))
-                                : null,
-                            child: profileImage == null || profileImage.isEmpty
+                            backgroundColor: Colors.white.withValues(alpha: 0.2),
+                            backgroundImage: avatarImg,
+                            child: avatarImg == null
                                 ? const Icon(Icons.person, color: Colors.white, size: 14)
                                 : null,
                           ),

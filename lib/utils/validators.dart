@@ -52,6 +52,70 @@ class AppValidators {
     return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(input.trim());
   }
 
+  /// Password must be at least 8 characters with at least one letter and one digit.
+  static bool isStrongPassword(String input) {
+    final trimmed = input.trim();
+    if (trimmed.length < 8) return false;
+    return RegExp(r'[A-Za-z]').hasMatch(trimmed) && RegExp(r'\d').hasMatch(trimmed);
+  }
+
+  /// Parses a numeric service price and returns it only if > 0; otherwise returns null.
+  static double? parsePositivePrice(String raw) {
+    final cleaned = raw.replaceAll(',', '').replaceAll(RegExp(r'PKR', caseSensitive: false), '').trim();
+    final match = RegExp(r'^-?[\d]+(?:\.\d+)?$').firstMatch(cleaned);
+    if (match == null) return null;
+    final val = double.tryParse(cleaned);
+    if (val == null || val <= 0) return null;
+    return val;
+  }
+
+  /// Formats numeric price input consistently without duplicate prefixes.
+  static String formatRawPriceAmount(String raw) {
+    final parsed = parsePositivePrice(raw);
+    if (parsed == null) return raw.trim();
+    return parsed == parsed.roundToDouble() ? parsed.toInt().toString() : parsed.toStringAsFixed(2);
+  }
+
+  /// Validates Pakistani bank account / IBAN / mobile wallet number (10 to 24 alphanumeric/digit characters).
+  static bool isValidAccountNumber(String input) {
+    final cleaned = input.replaceAll(RegExp(r'[\s-]'), '');
+    return RegExp(r'^[A-Za-z0-9]{10,24}$').hasMatch(cleaned);
+  }
+
+  /// Standard fixed hourly booking slots to avoid overlapping sub-hour collisions.
+  static const List<String> standardHourlySlots = [
+    '09:00 AM',
+    '10:00 AM',
+    '11:00 AM',
+    '12:00 PM',
+    '01:00 PM',
+    '02:00 PM',
+    '03:00 PM',
+    '04:00 PM',
+    '05:00 PM',
+    '06:00 PM',
+    '07:00 PM',
+    '08:00 PM',
+    '09:00 PM',
+  ];
+
+  /// Converts a slot string like `02:00 PM` + date into an exact local [DateTime].
+  static DateTime? parseSlotDateTime(DateTime date, String slotLabel) {
+    final match = RegExp(r'^(\d{1,2}):(\d{2})\s*(AM|PM)$', caseSensitive: true).firstMatch(slotLabel.trim());
+    if (match == null) return null;
+    var hour = int.parse(match.group(1)!);
+    final minute = int.parse(match.group(2)!);
+    final period = match.group(3)!.toUpperCase();
+    if (period == 'PM' && hour != 12) hour += 12;
+    if (period == 'AM' && hour == 12) hour = 0;
+    return DateTime(date.year, date.month, date.day, hour, minute);
+  }
+
+  /// Returns true only if the chosen booking date + time slot is strictly in the future.
+  static bool isFutureSlot(DateTime scheduledDateTime, {DateTime? now}) {
+    return scheduledDateTime.isAfter(now ?? DateTime.now());
+  }
+
   static double extractNumericPrice(String rawPrice) {
     final cleaned = rawPrice.replaceAll(',', '');
     final match = RegExp(r'[\d]+(?:\.\d+)?').firstMatch(cleaned);

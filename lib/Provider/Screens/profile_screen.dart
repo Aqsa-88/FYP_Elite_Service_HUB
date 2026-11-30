@@ -5,7 +5,9 @@ import 'custom_nav_bar.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../services/auth_service.dart';
 import '../../services/firestore_service.dart';
+import '../../utils/image_utils.dart';
 import '../../widgets/animated_button.dart';
+import '../../widgets/profile_security_dialogs.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -41,6 +43,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void initState() {
     super.initState();
     _fetchUserData();
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    _phoneController.dispose();
+    super.dispose();
   }
 
   Future<void> _fetchUserData() async {
@@ -138,123 +149,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _showChangePasswordDialog() {
-    final currentCtrl = TextEditingController();
-    final newCtrl = TextEditingController();
-    final confirmCtrl = TextEditingController();
-
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text("Change Password", style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: currentCtrl,
-              obscureText: true,
-              decoration: const InputDecoration(labelText: "Current Password"),
-            ),
-            TextField(
-              controller: newCtrl,
-              obscureText: true,
-              decoration: const InputDecoration(labelText: "New Password (min 6 chars)"),
-            ),
-            TextField(
-              controller: confirmCtrl,
-              obscureText: true,
-              decoration: const InputDecoration(labelText: "Confirm New Password"),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text("Cancel"),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: primaryColor),
-            onPressed: () async {
-              final cur = currentCtrl.text.trim();
-              final next = newCtrl.text.trim();
-              final conf = confirmCtrl.text.trim();
-              if (cur.isEmpty || next.length < 6 || next != conf) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text("Check password fields (min 6 chars & must match).")),
-                );
-                return;
-              }
-              try {
-                await _authService.changePassword(currentPassword: cur, newPassword: next);
-                if (dialogContext.mounted) Navigator.pop(dialogContext);
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text("Password updated successfully!"), backgroundColor: Colors.green),
-                  );
-                }
-              } catch (e) {
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text("Error: $e"), backgroundColor: Colors.red),
-                  );
-                }
-              }
-            },
-            child: const Text("Update", style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
+    ProfileSecurityDialogs.showChangePassword(
+      context,
+      authService: _authService,
+      primaryColor: primaryColor,
     );
   }
 
   void _showDeleteAccountDialog() {
-    final passCtrl = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text("Delete Account", style: GoogleFonts.poppins(fontWeight: FontWeight.bold, color: Colors.red)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              "Enter your current password to permanently delete your account. This cannot be undone.",
-              style: GoogleFonts.poppins(fontSize: 13),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: passCtrl,
-              obscureText: true,
-              decoration: const InputDecoration(labelText: "Current Password"),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text("Cancel")),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () async {
-              final pwd = passCtrl.text.trim();
-              if (pwd.isEmpty) return;
-              try {
-                await _authService.deleteAccount(currentPassword: pwd);
-                if (dialogContext.mounted) Navigator.pop(dialogContext);
-                if (mounted) {
-                  Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
-                }
-              } catch (e) {
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text("Delete failed: $e"), backgroundColor: Colors.red),
-                  );
-                }
-              }
-            },
-            child: const Text("Delete Permanently", style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
+    ProfileSecurityDialogs.showDeleteAccount(
+      context,
+      authService: _authService,
     );
   }
 
@@ -290,15 +195,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       children: [
                         GestureDetector(
                           onTap: _pickImage,
-                          child: CircleAvatar(
-                            radius: 40,
-                            backgroundColor: primaryColor.withOpacity(0.1),
-                            backgroundImage: _profileImageUrl != null && _profileImageUrl!.isNotEmpty
-                                ? MemoryImage(base64Decode(_profileImageUrl!))
-                                : null,
-                            child: _profileImageUrl == null || _profileImageUrl!.isEmpty
-                                ? const Icon(Icons.person, size: 40, color: Color(0xFF00675B))
-                                : null,
+                          child: Builder(
+                            builder: (_) {
+                              final avatarImg = ImageUtils.safeImageProvider(_profileImageUrl);
+                              return CircleAvatar(
+                                radius: 40,
+                                backgroundColor: primaryColor.withValues(alpha: 0.1),
+                                backgroundImage: avatarImg,
+                                child: avatarImg == null
+                                    ? const Icon(Icons.person, size: 40, color: Color(0xFF00675B))
+                                    : null,
+                              );
+                            },
                           ),
                         ),
                         const SizedBox(width: 15),

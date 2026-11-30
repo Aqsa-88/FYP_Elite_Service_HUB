@@ -71,36 +71,56 @@ class _AnimatedButtonState extends State<AnimatedButton>
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTapDown: _onTapDown,
-      onTapUp: _onTapUp,
-      onTapCancel: _onTapCancel,
-      child: ScaleTransition(
-        scale: _scaleAnimation,
-        child: Container(
-          width: widget.width,
-          height: widget.height,
-          padding: widget.padding ?? const EdgeInsets.symmetric(horizontal: 18),
-          decoration: BoxDecoration(
-            color: widget.onPressed == null ? Colors.grey : widget.color,
-            borderRadius: BorderRadius.circular(widget.borderRadius),
-            boxShadow: widget.onPressed == null
-                ? []
-                : [
-                    BoxShadow(
-                      color: widget.color.withOpacity(0.22),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            widget.text,
-            style: GoogleFonts.poppins(
-              fontSize: widget.fontSize,
-              fontWeight: widget.fontWeight,
-              color: widget.textColor,
+    final isEnabled = widget.onPressed != null;
+    return Semantics(
+      button: true,
+      enabled: isEnabled,
+      label: widget.text,
+      child: FocusableActionDetector(
+        enabled: isEnabled,
+        mouseCursor: isEnabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+        actions: isEnabled
+            ? <Type, Action<Intent>>{
+                ActivateIntent: CallbackAction<ActivateIntent>(
+                  onInvoke: (_) {
+                    widget.onPressed?.call();
+                    return null;
+                  },
+                ),
+              }
+            : const <Type, Action<Intent>>{},
+        child: GestureDetector(
+          onTapDown: isEnabled ? _onTapDown : null,
+          onTapUp: isEnabled ? _onTapUp : null,
+          onTapCancel: isEnabled ? _onTapCancel : null,
+          child: ScaleTransition(
+            scale: _scaleAnimation,
+            child: Container(
+              width: widget.width,
+              height: widget.height,
+              padding: widget.padding ?? const EdgeInsets.symmetric(horizontal: 18),
+              decoration: BoxDecoration(
+                color: !isEnabled ? Colors.grey : widget.color,
+                borderRadius: BorderRadius.circular(widget.borderRadius),
+                boxShadow: !isEnabled
+                    ? []
+                    : [
+                        BoxShadow(
+                          color: widget.color.withValues(alpha: 0.22),
+                          blurRadius: 8,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                widget.text,
+                style: GoogleFonts.poppins(
+                  fontSize: widget.fontSize,
+                  fontWeight: widget.fontWeight,
+                  color: widget.textColor,
+                ),
+              ),
             ),
           ),
         ),

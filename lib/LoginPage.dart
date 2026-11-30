@@ -19,6 +19,13 @@ class _LoginPageState extends State<LoginPage> {
   bool _obscurePassword = true; 
   bool _isLoading = false;
 
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
   Future<void> _login() async {
     final email = _emailController.text.trim();
     final password = _passwordController.text.trim();
@@ -181,6 +188,7 @@ class _LoginPageState extends State<LoginPage> {
                         TextField(
                           controller: _emailController,
                           keyboardType: TextInputType.emailAddress,
+                          textInputAction: TextInputAction.next,
                           autofillHints: const [AutofillHints.email],
                           style: GoogleFonts.poppins(
                             fontSize: 16,
@@ -224,6 +232,10 @@ class _LoginPageState extends State<LoginPage> {
                         TextField(
                           controller: _passwordController,
                           obscureText: _obscurePassword,
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: (_) {
+                            if (!_isLoading) _login();
+                          },
                           style: GoogleFonts.poppins(
                             fontSize: 16,
                             fontWeight: FontWeight.w500,
@@ -286,59 +298,7 @@ class _LoginPageState extends State<LoginPage> {
                         onPressed: () {
                           showDialog(
                             context: context,
-                            builder: (context) {
-                              final TextEditingController emailController =
-                              TextEditingController();
-                              return AlertDialog(
-                                backgroundColor: const Color(0xFFCAEEEF),
-                                title: Text('Reset Password', style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
-                                content: TextField(
-                                  controller: emailController,
-                                  keyboardType: TextInputType.emailAddress,
-                                  style: GoogleFonts.poppins(),
-                                  decoration: InputDecoration(
-                                    labelText: 'Enter your email',
-                                    labelStyle: GoogleFonts.poppins(),
-                                    border: const OutlineInputBorder(),
-                                  ),
-                                ),
-                                actions: [
-                                  TextButton(
-                                    onPressed: () {
-                                      Navigator.of(context).pop(); 
-                                    },
-                                    child: Text('Cancel', style: GoogleFonts.poppins(color: Colors.black)),
-                                  ),
-                                  AnimatedButton(
-                                    onPressed: () async {
-                                      String email = emailController.text.trim();
-                                      if (email.isNotEmpty) {
-                                         try {
-                                          await _authService.sendPasswordResetEmail(email); // Use Service
-                                          if (mounted) {
-                                            Navigator.of(context).pop();
-                                            ScaffoldMessenger.of(context).showSnackBar(
-                                              SnackBar(content: Text('Password reset email sent to $email')),
-                                            );
-                                          }
-                                        } catch (e) {
-                                           if (mounted) {
-                                            ScaffoldMessenger.of(context).showSnackBar(
-                                              SnackBar(content: Text('Error: $e')),
-                                            );
-                                          }
-                                        }
-                                      }
-                                    },
-                                    text: 'Send',
-                                    color: const Color(0xFF00675B),
-                                    width: 96,
-                                    height: 38,
-                                    fontSize: 14,
-                                  ),
-                                ],
-                              );
-                            },
+                            builder: (_) => _ForgotPasswordDialog(authService: _authService),
                           );
                         },
                         child: Text(
@@ -411,6 +371,79 @@ class _LoginPageState extends State<LoginPage> {
         ],
       ),
       ),
+    );
+  }
+}
+
+class _ForgotPasswordDialog extends StatefulWidget {
+  final AuthService authService;
+  const _ForgotPasswordDialog({required this.authService});
+
+  @override
+  State<_ForgotPasswordDialog> createState() => _ForgotPasswordDialogState();
+}
+
+class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
+  final TextEditingController _emailController = TextEditingController();
+  bool _sending = false;
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: const Color(0xFFCAEEEF),
+      title: Text('Reset Password', style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
+      content: TextField(
+        controller: _emailController,
+        keyboardType: TextInputType.emailAddress,
+        style: GoogleFonts.poppins(),
+        decoration: InputDecoration(
+          labelText: 'Enter your email',
+          labelStyle: GoogleFonts.poppins(),
+          border: const OutlineInputBorder(),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text('Cancel', style: GoogleFonts.poppins(color: Colors.black)),
+        ),
+        AnimatedButton(
+          onPressed: _sending
+              ? null
+              : () async {
+                  final email = _emailController.text.trim();
+                  if (email.isEmpty) return;
+                  setState(() => _sending = true);
+                  try {
+                    await widget.authService.sendPasswordResetEmail(email);
+                    if (mounted) {
+                      Navigator.of(context).pop();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Password reset email sent to $email')),
+                      );
+                    }
+                  } catch (e) {
+                    if (mounted) {
+                      setState(() => _sending = false);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Error: $e')),
+                      );
+                    }
+                  }
+                },
+          text: _sending ? '...' : 'Send',
+          color: const Color(0xFF00675B),
+          width: 96,
+          height: 38,
+          fontSize: 14,
+        ),
+      ],
     );
   }
 }

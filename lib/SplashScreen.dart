@@ -13,10 +13,22 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMixin {
   late AnimationController _controller;
+  Timer? _navTimer;
+  late final List<({double size, double topFactor, double leftFactor})> _bubbles;
 
   @override
   void initState() {
     super.initState();
+
+    final rng = Random(42);
+    _bubbles = List.generate(
+      14,
+      (_) => (
+        size: 60.0 + rng.nextInt(60),
+        topFactor: rng.nextDouble(),
+        leftFactor: rng.nextDouble(),
+      ),
+    );
 
     // 1. Animation Controller for moving bubbles
     _controller = AnimationController(
@@ -25,7 +37,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
     )..repeat();
 
     // 2. Navigation Logic (Auth & Role Check)
-    Timer(const Duration(seconds: 4), _checkAuthAndNavigate);
+    _navTimer = Timer(const Duration(seconds: 4), _checkAuthAndNavigate);
   }
 
   Future<void> _checkAuthAndNavigate() async {
@@ -68,6 +80,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
 
   @override
   void dispose() {
+    _navTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }
@@ -138,13 +151,12 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
     );
   }
 
-  // Floating Bubble Widget with Text/Icon
+  // Floating Bubble Widget with precomputed stable layout offsets
   Widget _buildFloatingBubble(int index) {
-    final random = Random();
-    // Random positions and sizes
-    double size = 60.0 + random.nextInt(60);
-    double startTop = random.nextDouble() * MediaQuery.of(context).size.height;
-    double startLeft = random.nextDouble() * MediaQuery.of(context).size.width;
+    final spec = _bubbles[index];
+    final size = spec.size;
+    final startTop = spec.topFactor * MediaQuery.of(context).size.height;
+    final startLeft = spec.leftFactor * MediaQuery.of(context).size.width;
 
     return AnimatedBuilder(
       animation: _controller,

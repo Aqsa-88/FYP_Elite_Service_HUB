@@ -3,7 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:elite_services_hub/widgets/animated_button.dart';
 import 'package:elite_services_hub/services/firestore_service.dart';
 import 'package:elite_services_hub/models/service_model.dart';
-import 'dart:convert';
+import 'package:elite_services_hub/utils/image_utils.dart';
 
 class MyActiveServiceScreen extends StatefulWidget {
   const MyActiveServiceScreen({super.key});
@@ -104,6 +104,15 @@ class _MyActiveServiceScreenState extends State<MyActiveServiceScreen> {
               child: StreamBuilder<List<ServiceModel>>(
                 stream: FirestoreService().getProviderServices(user.uid),
                 builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return Center(
+                      child: Text(
+                        "Unable to load services: ${snapshot.error}",
+                        style: const TextStyle(color: Colors.red),
+                        textAlign: TextAlign.center,
+                      ),
+                    );
+                  }
                   if (snapshot.connectionState == ConnectionState.waiting) {
                     return const Center(child: CircularProgressIndicator());
                   }
@@ -285,32 +294,15 @@ class _HoverServiceCardState extends State<_HoverServiceCard> {
   }
 
   Widget _buildServiceImage(ServiceModel service) {
-    if (service.imageBase64 != null && service.imageBase64!.isNotEmpty) {
-      try {
-        return Image.memory(
-          base64Decode(service.imageBase64!),
-          width: 80,
-          height: 80,
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) => _placeholder(),
-        );
-      } catch (e) {
-        return _placeholder();
-      }
-    } else if (service.imageUrl != null && service.imageUrl!.isNotEmpty) {
-      return Image.network(
-        service.imageUrl!,
-        width: 80,
-        height: 80,
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => _placeholder(),
-        loadingBuilder: (context, child, loadingProgress) {
-          if (loadingProgress == null) return child;
-          return Container(width: 80, height: 80, color: Colors.grey.shade100, child: const Center(child: CircularProgressIndicator()));
-        },
-      );
-    }
-    return _placeholder();
+    final source = (service.imageBase64 != null && service.imageBase64!.isNotEmpty)
+        ? service.imageBase64
+        : service.imageUrl;
+    return ImageUtils.buildImage(
+      source,
+      width: 80,
+      height: 80,
+      fallback: _placeholder(),
+    );
   }
 
   Widget _placeholder() {

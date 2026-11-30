@@ -1,5 +1,7 @@
 # Stage 1: Build Stage
-FROM debian:latest AS build-env
+FROM debian:bookworm-slim AS build-env
+
+ARG BASE_HREF=/
 
 # Install dependencies
 RUN apt-get update && apt-get install -y \
@@ -11,25 +13,25 @@ RUN apt-get update && apt-get install -y \
     libglu1-mesa \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Flutter
-RUN git clone https://github.com/flutter/flutter.git /usr/local/flutter
+# Install pinned stable Flutter SDK
+RUN git clone --depth 1 -b stable https://github.com/flutter/flutter.git /usr/local/flutter
 ENV PATH="/usr/local/flutter/bin:/usr/local/flutter/bin/cache/dart-sdk/bin:${PATH}"
 
-# Run flutter doctor to download dependencies
-RUN flutter doctor -v
-
-# Enable web support
-RUN flutter config --enable-web
+# Pre-cache web artifacts
+RUN flutter config --enable-web && flutter precache --web
 
 # Set working directory
 WORKDIR /app
 
-# Copy the project files
+# Copy pubspec first for layer caching, then fetch packages
+COPY pubspec.* ./
+RUN flutter pub get
+
+# Copy the rest of the project files
 COPY . .
 
-# Get dependencies and build the web app
-RUN flutter pub get
-RUN flutter build web --release
+# Build release web bundle (override BASE_HREF for subpath hosting)
+RUN flutter build web --release --base-href "${BASE_HREF}"
 
 # Stage 2: Production Stage
 FROM nginx:alpine

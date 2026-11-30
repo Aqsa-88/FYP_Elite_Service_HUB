@@ -1,10 +1,11 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../models/service_model.dart';
 import '../../constants/app_categories.dart';
+import '../../utils/image_utils.dart';
 import '../../utils/validators.dart';
 import '../../services/firestore_service.dart';
+import 'user_custom_nav_bar.dart';
 
 class ServicesListingScreen extends StatefulWidget {
   final String? initialCategory;
@@ -139,6 +140,15 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                     return StreamBuilder<List<ServiceModel>>(
                       stream: _firestoreService.getAllServices(),
                       builder: (context, snapshot) {
+                        if (snapshot.hasError) {
+                          return Center(
+                            child: Text(
+                              "Unable to load services: ${snapshot.error}",
+                              style: GoogleFonts.poppins(color: Colors.red),
+                              textAlign: TextAlign.center,
+                            ),
+                          );
+                        }
                         if (snapshot.connectionState == ConnectionState.waiting) {
                           return const Center(child: CircularProgressIndicator());
                         }
@@ -225,6 +235,10 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
             ],
           ),
         ),
+      ),
+      bottomNavigationBar: CustomNavBar(
+        selectedIndex: 0,
+        onItemTapped: (_) {},
       ),
     );
   }
@@ -465,39 +479,15 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
   }
 
   Widget _buildServiceImage(ServiceModel service, double width, double height) {
-    if (service.imageBase64 != null && service.imageBase64!.isNotEmpty) {
-      try {
-        return Image.memory(
-          base64Decode(service.imageBase64!),
-          width: width,
-          height: height,
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) => _buildPlaceholder(width, height),
-        );
-      } catch (e) {
-        debugPrint("Image Decode Error: $e");
-      }
-    }
-    
-    if (service.imageUrl != null && service.imageUrl!.isNotEmpty) {
-      return service.imageUrl!.startsWith('http')
-          ? Image.network(
-              service.imageUrl!,
-              width: width,
-              height: height,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) => _buildPlaceholder(width, height),
-            )
-          : Image.asset(
-              service.imageUrl!,
-              width: width,
-              height: height,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) => _buildPlaceholder(width, height),
-            );
-    }
-
-    return _buildPlaceholder(width, height);
+    final source = (service.imageBase64 != null && service.imageBase64!.isNotEmpty)
+        ? service.imageBase64
+        : service.imageUrl;
+    return ImageUtils.buildImage(
+      source,
+      width: width,
+      height: height,
+      fallback: _buildPlaceholder(width, height),
+    );
   }
 
   Widget _buildPlaceholder(double width, double height) {

@@ -7,6 +7,8 @@ import '../../widgets/animated_button.dart';
 import '../../models/service_model.dart';
 import '../../constants/app_categories.dart';
 import '../../services/firestore_service.dart';
+import '../../utils/image_utils.dart';
+import '../../utils/validators.dart';
 
 class AddServicesScreen extends StatefulWidget {
   final ServiceModel? existingService;
@@ -26,6 +28,7 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
   final TextEditingController _descriptionController = TextEditingController();
   final TextEditingController _accountController = TextEditingController();
   final TextEditingController _dateController = TextEditingController();
+  final TextEditingController _timeRangeController = TextEditingController();
 
   // Focus nodes
   final FocusNode _titleFocus = FocusNode();
@@ -36,6 +39,7 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
   final FocusNode _categoryFocus = FocusNode();
   final FocusNode _priceTypeFocus = FocusNode();
   final FocusNode _dateFocus = FocusNode();
+  final FocusNode _timeRangeFocus = FocusNode();
   final FocusNode _featureFocus = FocusNode();
   final FocusNode _imageFocus = FocusNode();
 
@@ -73,6 +77,7 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
     _categoryFocus.addListener(_refresh);
     _priceTypeFocus.addListener(_refresh);
     _dateFocus.addListener(_refresh);
+    _timeRangeFocus.addListener(_refresh);
     _featureFocus.addListener(_refresh);
     _imageFocus.addListener(_refresh);
   }
@@ -98,30 +103,28 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
     _descriptionController.text = _editingService!.description;
     _locationController.text = _editingService!.location;
     _accountController.text = _editingService!.accountNumber ?? '';
+    _dateController.text = _editingService!.availableDays ?? '';
+    _timeRangeController.text = _editingService!.timeRange ?? '';
     _selectedCategory = categories.contains(_editingService!.categoryId) ? _editingService!.categoryId : categories.first;
 
-    // Parse Price and PriceType (Format: "Amount / Type")
+    // Parse Price and PriceType cleanly without duplicating PKR prefix
     try {
       if (_editingService!.price.contains('/')) {
         final parts = _editingService!.price.split('/');
-        _priceController.text = parts[0].trim();
+        _priceController.text = AppValidators.formatRawPriceAmount(parts[0]);
         final type = parts[1].trim();
         _selectedPriceType = priceTypes.contains(type) ? type : priceTypes.first;
       } else {
-        _priceController.text = _editingService!.price;
+        _priceController.text = AppValidators.formatRawPriceAmount(_editingService!.price);
         _selectedPriceType = priceTypes.first;
       }
     } catch (e) {
       debugPrint("Error parsing price: $e");
     }
 
-    // Handle Image
+    // Safe Base64 decode
     if (_editingService!.imageBase64 != null && _editingService!.imageBase64!.isNotEmpty) {
-      try {
-        _pickedImageBytes = base64Decode(_editingService!.imageBase64!);
-      } catch (e) {
-        debugPrint("Error decoding existing image: $e");
-      }
+      _pickedImageBytes = ImageUtils.tryDecodeBase64(_editingService!.imageBase64);
     }
   }
 
@@ -140,6 +143,7 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
     _categoryFocus.removeListener(_refresh);
     _priceTypeFocus.removeListener(_refresh);
     _dateFocus.removeListener(_refresh);
+    _timeRangeFocus.removeListener(_refresh);
     _featureFocus.removeListener(_refresh);
     _imageFocus.removeListener(_refresh);
 
@@ -149,6 +153,7 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
     _descriptionController.dispose();
     _accountController.dispose();
     _dateController.dispose();
+    _timeRangeController.dispose();
 
     _titleFocus.dispose();
     _priceFocus.dispose();
@@ -158,6 +163,7 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
     _categoryFocus.dispose();
     _priceTypeFocus.dispose();
     _dateFocus.dispose();
+    _timeRangeFocus.dispose();
     _featureFocus.dispose();
     _imageFocus.dispose();
     super.dispose();
@@ -247,11 +253,15 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
       }
       debugPrint("📱 Platform: ${kIsWeb ? 'WEB' : defaultTargetPlatform.toString()}");
 
+      final cleanPrice = AppValidators.formatRawPriceAmount(_priceController.text);
+      final availableDays = _dateController.text.trim().isNotEmpty ? _dateController.text.trim() : null;
+      final timeRange = _timeRangeController.text.trim().isNotEmpty ? _timeRangeController.text.trim() : null;
+
       final service = ServiceModel(
         id: _isEditMode ? _editingService!.id : '', // Use existing ID if editing
         title: _titleController.text.trim(),
         description: _descriptionController.text.trim(),
-        price: "${_priceController.text.trim()} / $_selectedPriceType",
+        price: "$cleanPrice / $_selectedPriceType",
         location: _locationController.text.trim(),
         categoryId: _selectedCategory!,
         providerId: user.uid,
@@ -262,6 +272,8 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
         imageBase64: _isEditMode ? _editingService!.imageBase64 : null,
         rating: _isEditMode ? _editingService!.rating : 4.5,
         accountNumber: _accountController.text.trim(),
+        availableDays: availableDays,
+        timeRange: timeRange,
       );
 
       String createdId = _isEditMode ? _editingService!.id : '';
@@ -291,6 +303,8 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
             imageBase64: service.imageBase64 ?? (_pickedImageBytes != null ? base64Encode(_pickedImageBytes!) : null),
             rating: service.rating,
             accountNumber: service.accountNumber,
+            availableDays: service.availableDays,
+            timeRange: service.timeRange,
           );
 
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -365,17 +379,39 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
               _buildLabel("Price & Type"),
               Row(
                 children: [
-                  Expanded(flex: 2, child: _buildHoverInput(focusNode: _priceFocus, child: _buildTextField(controller: _priceController, hintText: "Amount", focusNode: _priceFocus, keyboardType: TextInputType.number))),
+                  Expanded(
+                    flex: 2,
+                    child: _buildHoverInput(
+                      focusNode: _priceFocus,
+                      child: _buildTextField(
+                        controller: _priceController,
+                        hintText: "Amount",
+                        focusNode: _priceFocus,
+                        keyboardType: TextInputType.number,
+                        validator: (v) => AppValidators.parsePositivePrice(v ?? '') == null
+                            ? 'Enter valid amount > 0'
+                            : null,
+                      ),
+                    ),
+                  ),
                   const SizedBox(width: 10),
                   Expanded(flex: 3, child: _buildHoverInput(focusNode: _priceTypeFocus, child: _buildDropdownField<String>(value: _selectedPriceType, hint: "Per Event", items: priceTypes, focusNode: _priceTypeFocus, onChanged: (v) => setState(() => _selectedPriceType = v)))),
                 ],
               ),
               const SizedBox(height: 15),
 
-              _buildLabel("Account Number"),
+              _buildLabel("Account Number / IBAN"),
               _buildHoverInput(
                 focusNode: _accountFocus,
-                child: _buildTextField(controller: _accountController, hintText: "Enter Account Number", focusNode: _accountFocus, keyboardType: TextInputType.number),
+                child: _buildTextField(
+                  controller: _accountController,
+                  hintText: "10-24 digit Account / IBAN",
+                  focusNode: _accountFocus,
+                  keyboardType: TextInputType.text,
+                  validator: (v) => AppValidators.isValidAccountNumber(v ?? '')
+                      ? null
+                      : 'Enter a valid 10-24 character account or IBAN',
+                ),
               ),
               const SizedBox(height: 15),
 
@@ -390,8 +426,20 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
               _buildAddPictureSection(),
               const SizedBox(height: 20),
 
-              _buildLabel("Select Date"),
+              _buildLabel("Available From Date"),
               _buildHoverInput(focusNode: _dateFocus, child: _buildDateField()), // Date picker hover
+              const SizedBox(height: 15),
+
+              _buildLabel("Working Hours (Optional)"),
+              _buildHoverInput(
+                focusNode: _timeRangeFocus,
+                child: _buildTextField(
+                  controller: _timeRangeController,
+                  hintText: "e.g. 09:00 AM - 06:00 PM",
+                  focusNode: _timeRangeFocus,
+                  validator: (_) => null,
+                ),
+              ),
               const SizedBox(height: 20),
 
               _buildLabel("Feature This Ad (Optional)"),
@@ -436,14 +484,14 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
 
   Widget _buildLabel(String text) => Padding(padding: const EdgeInsets.only(bottom: 8.0, left: 4), child: Text(text, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.black87)));
 
-  Widget _buildTextField({required TextEditingController controller, required String hintText, required FocusNode focusNode, int maxLines = 1, TextInputType keyboardType = TextInputType.text}) {
+  Widget _buildTextField({required TextEditingController controller, required String hintText, required FocusNode focusNode, int maxLines = 1, TextInputType keyboardType = TextInputType.text, String? Function(String?)? validator}) {
     return TextFormField(
       controller: controller,
       maxLines: maxLines,
       keyboardType: keyboardType,
       focusNode: focusNode,
       decoration: InputDecoration(hintText: hintText, border: InputBorder.none, contentPadding: const EdgeInsets.all(16)),
-      validator: (v) => (v == null || v.isEmpty) ? 'Required' : null,
+      validator: validator ?? (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
     );
   }
 

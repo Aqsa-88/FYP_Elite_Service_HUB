@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import 'dart:convert';
 import '../../models/service_model.dart';
 import '../../models/feedback.dart';
 import '../../services/firestore_service.dart';
+import '../../utils/image_utils.dart';
+import '../../utils/validators.dart';
 import '../../widgets/animated_button.dart';
 
 class ServiceDetailsScreen extends StatefulWidget {
@@ -25,7 +26,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
   String? _providerImage;
   String? _providerPhone;
   DateTime? _selectedDate;
-  TimeOfDay? _selectedTime;
+  String? _selectedSlot;
 
   @override
   void initState() {
@@ -131,34 +132,15 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
     );
   }
 
-  // Helper method for Image Display (Base64 + URL support)
+  // Helper method for Image Display (safe Base64 + URL support)
   Widget _buildServiceImage(ServiceModel service) {
-    if (service.imageBase64 != null && service.imageBase64!.isNotEmpty) {
-      try {
-        return Image.memory(
-          base64Decode(service.imageBase64!),
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) => _buildPlaceholder(),
-        );
-      } catch (e) {
-        debugPrint("Image Decode Error: $e");
-      }
-    }
-    
-    if (service.imageUrl != null && service.imageUrl!.isNotEmpty) {
-      return service.imageUrl!.startsWith('http')
-          ? Image.network(
-              service.imageUrl!,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) => _buildPlaceholder(),
-            )
-          : Image.asset(
-              service.imageUrl!,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) => _buildPlaceholder(),
-            );
-    }
-    return _buildPlaceholder();
+    final source = (service.imageBase64 != null && service.imageBase64!.isNotEmpty)
+        ? service.imageBase64
+        : service.imageUrl;
+    return ImageUtils.buildImage(
+      source,
+      fallback: _buildPlaceholder(),
+    );
   }
 
   Widget _buildPlaceholder() {
@@ -306,10 +288,8 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                 CircleAvatar(
                   radius: 25,
                   backgroundColor: const Color(0xFFCAEEEF),
-                  backgroundImage: (_providerImage != null && _providerImage!.isNotEmpty)
-                      ? MemoryImage(base64Decode(_providerImage!))
-                      : null,
-                  child: (_providerImage == null || _providerImage!.isEmpty)
+                  backgroundImage: ImageUtils.safeImageProvider(_providerImage),
+                  child: ImageUtils.safeImageProvider(_providerImage) == null
                       ? const Icon(Icons.person, color: Color(0xFF00675B))
                       : null,
                 ),
@@ -373,24 +353,86 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
 
   Future<void> _pickScheduleDate() async {
     final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
     final picked = await showDatePicker(
       context: context,
-      initialDate: _selectedDate ?? now,
-      firstDate: now,
-      lastDate: now.add(const Duration(days: 180)),
+      initialDate: _selectedDate ?? today,
+      firstDate: today,
+      lastDate: today.add(const Duration(days: 180)),
     );
     if (picked != null && mounted) {
-      setState(() => _selectedDate = picked);
+      setState(() {
+        _selectedDate = picked;
+        if (_selectedSlot != null) {
+          final slotDt = AppValidators.parseSlotDateTime(picked, _selectedSlot!);
+          if (slotDt == null || !AppValidators.isFutureSlot(slotDt)) {
+            _selectedSlot = null;
+          }
+        }
+      });
     }
   }
 
-  Future<void> _pickScheduleTime() async {
-    final picked = await showTimePicker(
+  Future<void> _pickScheduleSlot() async {
+    final selected = await showModalBottomSheet<String>(
       context: context,
-      initialTime: _selectedTime ?? TimeOfDay.now(),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Select Hourly Time Slot',
+              style: GoogleFonts.poppins(fontSize: 17, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              _selectedDate != null
+                  ? 'Available slots for ${DateFormat('dd MMM yyyy').format(_selectedDate!)}'
+                  : 'Standard hourly slots (past slots today are disabled)',
+              style: GoogleFonts.poppins(fontSize: 12, color: Colors.grey[600]),
+            ),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: AppValidators.standardHourlySlots.map((slot) {
+                final dateRef = _selectedDate ?? DateTime.now();
+                final slotDt = AppValidators.parseSlotDateTime(dateRef, slot);
+                final enabled = slotDt != null &&
+                    (_selectedDate != null
+                        ? AppValidators.isFutureSlot(slotDt)
+                        : true);
+                final isSelected = _selectedSlot == slot;
+                return ChoiceChip(
+                  label: Text(
+                    slot,
+                    style: GoogleFonts.poppins(
+                      fontSize: 12.5,
+                      color: !enabled
+                          ? Colors.grey
+                          : (isSelected ? Colors.white : const Color(0xFF00675B)),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  selected: isSelected,
+                  selectedColor: const Color(0xFF00675B),
+                  backgroundColor: enabled ? const Color(0xFFE0F2F1) : Colors.grey.shade200,
+                  onSelected: enabled ? (_) => Navigator.pop(sheetCtx, slot) : null,
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 12),
+          ],
+        ),
+      ),
     );
-    if (picked != null && mounted) {
-      setState(() => _selectedTime = picked);
+    if (selected != null && mounted) {
+      setState(() => _selectedSlot = selected);
     }
   }
 
@@ -398,9 +440,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
     final dateText = _selectedDate != null
         ? DateFormat('dd MMM yyyy').format(_selectedDate!)
         : 'Select Date';
-    final timeText = _selectedTime != null
-        ? _selectedTime!.format(context)
-        : 'Select Time';
+    final timeText = _selectedSlot ?? 'Select Time Slot';
 
     return Card(
       elevation: 2,
@@ -430,7 +470,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: _pickScheduleTime,
+                    onPressed: _pickScheduleSlot,
                     icon: const Icon(Icons.access_time, size: 16, color: Color(0xFF00675B)),
                     label: Text(timeText, style: GoogleFonts.poppins(fontSize: 12.5, color: Colors.black87)),
                     style: OutlinedButton.styleFrom(
@@ -531,10 +571,21 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
   }
 
   void _handleBookNow() async {
-    if (_selectedDate == null || _selectedTime == null) {
+    if (_selectedDate == null || _selectedSlot == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text("Please select your preferred date and time slot first."),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
+    final slotDateTime = AppValidators.parseSlotDateTime(_selectedDate!, _selectedSlot!);
+    if (slotDateTime == null || !AppValidators.isFutureSlot(slotDateTime)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Selected time slot has already passed. Please choose a future slot."),
           backgroundColor: Colors.orange,
         ),
       );
@@ -557,7 +608,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
       }
 
       final scheduledDate = DateFormat('dd MMM yyyy').format(_selectedDate!);
-      final scheduledTime = _selectedTime!.format(context);
+      final scheduledTime = _selectedSlot!;
 
       final slotTaken = await _firestoreService.isTimeSlotTaken(
         widget.service.id,
@@ -610,7 +661,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
         color: Colors.white,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             offset: const Offset(0, -5),
             blurRadius: 10,
           ),

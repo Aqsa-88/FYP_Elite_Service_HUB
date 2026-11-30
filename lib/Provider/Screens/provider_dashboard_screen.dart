@@ -1,12 +1,12 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:elite_services_hub/widgets/animated_button.dart';
+import 'package:elite_services_hub/widgets/email_verification_banner.dart';
 import 'package:elite_services_hub/models/service_model.dart';
 import 'package:elite_services_hub/services/firestore_service.dart';
 import 'package:elite_services_hub/models/transaction_model.dart';
 import 'package:elite_services_hub/models/complaint.dart';
-import 'package:elite_services_hub/services/auth_service.dart';
+import 'package:elite_services_hub/utils/image_utils.dart';
 import 'package:elite_services_hub/utils/validators.dart';
 import 'custom_nav_bar.dart';
 
@@ -50,6 +50,17 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
     return StreamBuilder<List<ServiceModel>>(
       stream: FirestoreService().getProviderServices(user.uid),
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Scaffold(
+            body: Center(
+              child: Text(
+                "Unable to load dashboard: ${snapshot.error}",
+                style: const TextStyle(color: Colors.red),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          );
+        }
         final services = snapshot.data ?? [];
         final isLoading = snapshot.connectionState == ConnectionState.waiting;
 
@@ -120,76 +131,13 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                       body: Center(
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 720),
-                          child: Stack(
-                            children: [
-                              SingleChildScrollView(
-                                physics: const BouncingScrollPhysics(),
-                                padding: const EdgeInsets.symmetric(horizontal: 16),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                if (!user.emailVerified) ...[
-                                  Container(
-                                    margin: const EdgeInsets.only(bottom: 12),
-                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                                    decoration: BoxDecoration(
-                                      color: Colors.amber.shade50,
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(color: Colors.amber.shade400),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Icon(Icons.mark_email_unread_outlined, color: Colors.amber.shade900, size: 20),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                "Email Unverified",
-                                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: Colors.amber.shade900),
-                                              ),
-                                              const Text(
-                                                "Verify your email to secure your account recovery.",
-                                                style: TextStyle(fontSize: 11, color: Colors.black87),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        TextButton(
-                                          onPressed: () async {
-                                            final ok = await AuthService().refreshEmailVerificationStatus();
-                                            if (context.mounted) {
-                                              setState(() {});
-                                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                                                content: Text(ok
-                                                    ? "Email verified! Thank you."
-                                                    : "Not verified yet. Please click the link in your email."),
-                                              ));
-                                            }
-                                          },
-                                          child: const Text("Check", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                                        ),
-                                        TextButton(
-                                          onPressed: () async {
-                                            try {
-                                              await AuthService().resendEmailVerification();
-                                              if (context.mounted) {
-                                                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                                                    content: Text("Verification email sent! Check your inbox/spam folder.")));
-                                              }
-                                            } catch (e) {
-                                              if (context.mounted) {
-                                                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error: $e")));
-                                              }
-                                            }
-                                          },
-                                          child: const Text("Resend", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
+                          child: SingleChildScrollView(
+                            physics: const BouncingScrollPhysics(),
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const EmailVerificationBanner(),
 
                                 // Tiles
                                 _buildCompactStatTile(
@@ -294,32 +242,25 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                             ),
                           ),
 
-                        const SizedBox(height: 110),
+                        const SizedBox(height: 85),
                       ],
                     ),
                   ),
-
-                  // Add Button
-                  Positioned(
-                    bottom: 16,
-                    left: 20,
-                    right: 20,
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 300),
-                        child: AnimatedButton(
-                          onPressed: () => _goTo('/add_services'),
-                          text: "Add New Services",
-                          color: primaryTeal,
-                          height: 44,
-                          fontSize: 14.5,
-                        ),
-                      ),
-                    ),
+                ),
+              ),
+              floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+              floatingActionButton: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 300),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: AnimatedButton(
+                    onPressed: () => _goTo('/add_services'),
+                    text: "Add New Services",
+                    color: primaryTeal,
+                    height: 44,
+                    fontSize: 14.5,
                   ),
-                ],
-              ),
-              ),
+                ),
               ),
               bottomNavigationBar: CustomNavBar(
                 selectedIndex: _selectedIndex,
@@ -518,51 +459,21 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
     );
   }
 
-  // Helper method to build service image from base64 or URL
+  // Helper method to build service image safely from base64 or URL
   Widget _buildServiceImage(ServiceModel service, double width, double height) {
-    // Try base64 first (new method)
-    if (service.imageBase64 != null && service.imageBase64!.isNotEmpty) {
-      try {
-        final bytes = base64Decode(service.imageBase64!);
-        return Image.memory(
-          bytes,
-          width: width,
-          height: height,
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) => Container(
-            width: width,
-            height: height,
-            color: Colors.grey.shade200,
-            child: const Icon(Icons.image_not_supported),
-          ),
-        );
-      } catch (e) {
-        debugPrint("Error decoding base64 image: $e");
-      }
-    }
-    
-    // Fallback to URL (old method)
-    if (service.imageUrl != null && service.imageUrl!.isNotEmpty) {
-      return Image.network(
-        service.imageUrl!,
-        width: width,
-        height: height,
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => Container(
-          width: width,
-          height: height,
-          color: Colors.grey.shade200,
-          child: const Icon(Icons.image_not_supported),
-        ),
-      );
-    }
-    
-    // No image available
-    return Container(
+    final source = (service.imageBase64 != null && service.imageBase64!.isNotEmpty)
+        ? service.imageBase64
+        : service.imageUrl;
+    return ImageUtils.buildImage(
+      source,
       width: width,
       height: height,
-      color: Colors.grey.shade200,
-      child: const Icon(Icons.image),
+      fallback: Container(
+        width: width,
+        height: height,
+        color: Colors.grey.shade200,
+        child: const Icon(Icons.image),
+      ),
     );
   }
 
@@ -657,6 +568,15 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                 child: StreamBuilder<List<Complaint>>(
                   stream: FirestoreService().getProviderComplaints(providerId: providerId),
                   builder: (context, snapshot) {
+                    if (snapshot.hasError) {
+                      return Center(
+                        child: Text(
+                          'Unable to load complaints: ${snapshot.error}',
+                          style: const TextStyle(color: Colors.red),
+                          textAlign: TextAlign.center,
+                        ),
+                      );
+                    }
                     if (snapshot.connectionState == ConnectionState.waiting) {
                       return const Center(child: CircularProgressIndicator());
                     }

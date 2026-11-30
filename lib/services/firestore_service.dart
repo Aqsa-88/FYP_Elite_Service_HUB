@@ -91,6 +91,8 @@ class FirestoreService {
         'location': service.location,
         'category_id': AppCategories.normalize(service.categoryId),
         'account_number': service.accountNumber,
+        'available_days': service.availableDays,
+        'time_range': service.timeRange,
         'updated_date': FieldValue.serverTimestamp(),
       };
 
@@ -188,11 +190,12 @@ class FirestoreService {
     }
   }
 
-  /// Get services for a specific provider
-  Stream<List<ServiceModel>> getProviderServices(String providerId) {
+  /// Get services for a specific provider (bounded query)
+  Stream<List<ServiceModel>> getProviderServices(String providerId, {int limit = 50}) {
     return _firestore
         .collection(servicesCollection)
         .where('provider_id', isEqualTo: providerId)
+        .limit(limit)
         .snapshots()
         .map((snapshot) {
       return snapshot.docs.map((doc) {
@@ -203,11 +206,12 @@ class FirestoreService {
     });
   }
 
-  /// Get all approved & active services for Customers
-  Stream<List<ServiceModel>> getAllServices() {
+  /// Get all approved & active services for Customers (bounded query)
+  Stream<List<ServiceModel>> getAllServices({int limit = 50}) {
     return _firestore
         .collection(servicesCollection)
         .where('is_active', isEqualTo: true)
+        .limit(limit)
         .snapshots()
         .map((snapshot) {
       return snapshot.docs
@@ -599,14 +603,21 @@ class FirestoreService {
   Future<void> updateUserStatus(bool isOnline) async {
     final user = _auth.currentUser;
     if (user == null) return;
+    final payload = {
+      'isOnline': isOnline,
+      'lastSeen': FieldValue.serverTimestamp(),
+    };
     try {
-      await _firestore.collection('users').doc(user.uid).update({
-        'isOnline': isOnline,
-        'lastSeen': FieldValue.serverTimestamp(),
-      });
+      await _firestore.collection('users').doc(user.uid).update(payload);
     } catch (_) {
       // Ignore if profile doc has not been created yet or user was suspended
     }
+    try {
+      await _firestore.collection('public_profiles').doc(user.uid).set({
+        'uid': user.uid,
+        ...payload,
+      }, SetOptions(merge: true));
+    } catch (_) {}
   }
 
   Stream<DocumentSnapshot> getUserStatus(String userId) {
@@ -631,13 +642,14 @@ class FirestoreService {
     });
   }
 
-  Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>> getNotificationsSorted() {
+  Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>> getNotificationsSorted({int limit = 50}) {
     final user = _auth.currentUser;
     if (user == null) return const Stream.empty();
 
     return _firestore
         .collection('notifications')
         .where('userId', isEqualTo: user.uid)
+        .limit(limit)
         .snapshots()
         .map((snapshot) {
       final docs = List<QueryDocumentSnapshot<Map<String, dynamic>>>.from(snapshot.docs);
@@ -650,33 +662,66 @@ class FirestoreService {
     });
   }
 
-  Stream<QuerySnapshot> getNotifications() {
+  Stream<QuerySnapshot> getNotifications({int limit = 50}) {
     final user = _auth.currentUser;
     if (user == null) return const Stream.empty();
 
     return _firestore
         .collection('notifications')
         .where('userId', isEqualTo: user.uid)
+        .limit(limit)
         .snapshots();
   }
 
-  /// Update User Profile (Name, Phone, Base64 Image)
+  Future<void> markAllNotificationsAsRead() async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+    final snap = await _firestore
+        .collection('notifications')
+        .where('userId', isEqualTo: user.uid)
+        .get();
+    final unread = snap.docs.where((d) => d.data()['isRead'] != true).toList();
+    if (unread.isEmpty) return;
+    final batch = _firestore.batch();
+    for (final doc in unread) {
+      batch.update(doc.reference, {'isRead': true});
+    }
+    await batch.commit();
+  }
+
+  Future<void> deleteNotification(String notificationId) async {
+    if (notificationId.trim().isEmpty) return;
+    await _firestore.collection('notifications').doc(notificationId).delete();
+  }
+
+  /// Update User Profile (Name, Phone, Base64 Image) & sync non-PII public profile
   Future<void> updateUserProfile({String? name, String? phone, String? base64Image}) async {
     final user = _auth.currentUser;
     if (user == null) throw Exception("User not logged in");
 
     final Map<String, dynamic> updates = {};
-    if (name != null) updates['name'] = name;
+    final Map<String, dynamic> publicUpdates = {'uid': user.uid};
+    if (name != null) {
+      updates['name'] = name;
+      publicUpdates['name'] = name;
+    }
     if (phone != null) updates['phone'] = phone;
     if (base64Image != null) {
       if (base64Image.length > maxBase64Chars) {
         throw Exception('Profile image is too large. Please choose a smaller photo under 500 KB.');
       }
       updates['profileImage'] = base64Image;
+      publicUpdates['profileImage'] = base64Image;
     }
 
     if (updates.isNotEmpty) {
       await _firestore.collection('users').doc(user.uid).update(updates);
+      if (publicUpdates.length > 1) {
+        await _firestore
+            .collection('public_profiles')
+            .doc(user.uid)
+            .set(publicUpdates, SetOptions(merge: true));
+      }
     }
   }
 
@@ -817,14 +862,15 @@ class FirestoreService {
     return docRef.id;
   }
 
-  /// Stream bookings for the current logged-in user (Customer)
-  Stream<List<Map<String, dynamic>>> getBookings() {
+  /// Stream bookings for the current logged-in user (Customer) (bounded query)
+  Stream<List<Map<String, dynamic>>> getBookings({int limit = 50}) {
     final user = _auth.currentUser;
     if (user == null) return const Stream.empty();
 
     return _firestore
         .collection('bookings')
         .where('userId', isEqualTo: user.uid)
+        .limit(limit)
         .snapshots()
         .map((snapshot) {
       final list = snapshot.docs.map((doc) => {
@@ -840,14 +886,15 @@ class FirestoreService {
     });
   }
 
-  /// Stream bookings for the current logged-in user (Provider)
-  Stream<List<Map<String, dynamic>>> getProviderBookings() {
+  /// Stream bookings for the current logged-in user (Provider) (bounded query)
+  Stream<List<Map<String, dynamic>>> getProviderBookings({int limit = 50}) {
     final user = _auth.currentUser;
     if (user == null) return const Stream.empty();
 
     return _firestore
         .collection('bookings')
         .where('providerId', isEqualTo: user.uid)
+        .limit(limit)
         .snapshots()
         .map((snapshot) {
       final list = snapshot.docs.map((doc) => {
@@ -888,7 +935,7 @@ class FirestoreService {
     return slotDoc.exists;
   }
 
-  /// Submit a booking complaint/dispute to Admin
+  /// Submit a booking complaint/dispute to Admin (prevents duplicate open complaints per booking)
   Future<void> submitComplaint({
     required String bookingId,
     required String subject,
@@ -898,6 +945,21 @@ class FirestoreService {
   }) async {
     final user = _auth.currentUser;
     if (user == null) throw Exception('User not logged in');
+
+    // Prevent spam: allow filing only if there is no active/open complaint for this booking
+    final existing = await _firestore
+        .collection('complaints')
+        .where('customer_id', isEqualTo: user.uid)
+        .get();
+    final hasOpenForBooking = existing.docs.any((doc) {
+      final data = doc.data();
+      if (data['booking_id']?.toString() != bookingId) return false;
+      final st = (data['status'] ?? '').toString().trim().toLowerCase();
+      return st != 'resolved' && st != 'dismissed' && st != 'closed';
+    });
+    if (hasOpenForBooking) {
+      throw Exception('An active complaint is already open for this booking.');
+    }
 
     final docRef = await _firestore.collection('complaints').add({
       'booking_id': bookingId,
@@ -1176,28 +1238,7 @@ class FirestoreService {
 
     final feedbackRef = await _firestore.collection('feedbacks').add(payload);
 
-    // Recalculate average rating for the service
-    if (feedback.serviceId.trim().isNotEmpty) {
-      try {
-        final serviceFeedbacks = await _firestore
-            .collection('feedbacks')
-            .where('service_id', isEqualTo: feedback.serviceId)
-            .get();
-        if (serviceFeedbacks.docs.isNotEmpty) {
-          final total = serviceFeedbacks.docs.fold<double>(
-            0,
-            (acc, d) => acc + (double.tryParse(d.data()['rating']?.toString() ?? '0') ?? 0),
-          );
-          final avg = double.parse((total / serviceFeedbacks.docs.length).toStringAsFixed(1));
-          await _firestore
-              .collection(servicesCollection)
-              .doc(feedback.serviceId)
-              .update({'rating': avg});
-        }
-      } catch (e) {
-        debugPrint("Error updating service rating: $e");
-      }
-    }
+    await _recalculateServiceRating(feedback.serviceId);
 
     final userData = await getUserData(user?.uid ?? '');
     final customerName = userData?['name'] ?? 'A Customer';
@@ -1211,6 +1252,45 @@ class FirestoreService {
         {'feedbackId': feedbackRef.id, 'serviceId': feedback.serviceId},
       );
     }
+  }
+
+  /// Recalculate and persist average star rating on a Service document
+  Future<void> _recalculateServiceRating(String serviceId) async {
+    if (serviceId.trim().isEmpty) return;
+    try {
+      final serviceFeedbacks = await _firestore
+          .collection('feedbacks')
+          .where('service_id', isEqualTo: serviceId)
+          .get();
+      if (serviceFeedbacks.docs.isNotEmpty) {
+        final total = serviceFeedbacks.docs.fold<double>(
+          0,
+          (acc, d) => acc + (double.tryParse(d.data()['rating']?.toString() ?? '0') ?? 0),
+        );
+        final avg = double.parse((total / serviceFeedbacks.docs.length).toStringAsFixed(1));
+        await _firestore
+            .collection(servicesCollection)
+            .doc(serviceId)
+            .update({'rating': avg});
+      }
+    } catch (e) {
+      debugPrint("Error updating service rating: $e");
+    }
+  }
+
+  /// Allow Customer to edit their own review's rating & comment and refresh average score
+  Future<void> updateMyFeedback(
+    String feedbackId, {
+    required double rating,
+    required String comment,
+    required String serviceId,
+  }) async {
+    final clamped = rating.clamp(1, 5).toInt();
+    await _firestore.collection('feedbacks').doc(feedbackId).update({
+      'rating': clamped,
+      'comment': comment.trim(),
+    });
+    await _recalculateServiceRating(serviceId);
   }
 
   /// Update feedback status / provider reply
@@ -1256,15 +1336,15 @@ class FirestoreService {
     });
   }
 
-  /// Stream feedbacks for a provider or all
-  Stream<List<FeedbackModel>> getFeedbacks({String? providerId}) {
+  /// Stream feedbacks for a provider or all (bounded query)
+  Stream<List<FeedbackModel>> getFeedbacks({String? providerId, int limit = 50}) {
     Query query = _firestore.collection('feedbacks');
 
     if (providerId != null && providerId.trim().isNotEmpty) {
       query = query.where('provider_id', isEqualTo: providerId);
     }
 
-    return query.snapshots().map((snapshot) {
+    return query.limit(limit).snapshots().map((snapshot) {
       final list = snapshot.docs.map((doc) {
         try {
           return FeedbackModel.fromJson(doc.data() as Map<String, dynamic>, docId: doc.id);

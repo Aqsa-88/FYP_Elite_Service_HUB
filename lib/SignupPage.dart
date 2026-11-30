@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:elite_services_hub/widgets/animated_button.dart';
+import 'package:elite_services_hub/utils/validators.dart';
 
 class SignupPage extends StatefulWidget {
   const SignupPage({super.key});
@@ -17,6 +18,8 @@ class _SignupPageState extends State<SignupPage> {
   final TextEditingController _phoneController = TextEditingController();
 
   bool _agreeToPrivacyPolicy = false;
+  bool _obscurePassword = true;
+  bool _obscureConfirmPassword = true;
 
   @override
   void dispose() {
@@ -58,9 +61,9 @@ class _SignupPageState extends State<SignupPage> {
       return;
     }
 
-    if (password.length < 6) {
+    if (!AppValidators.isStrongPassword(password)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Password must be at least 6 characters')),
+        const SnackBar(content: Text('Password must be 8+ characters with at least one letter and one number')),
       );
       return;
     }
@@ -184,9 +187,16 @@ class _SignupPageState extends State<SignupPage> {
                     // PASSWORD FIELD
                     _buildTextField(
                       controller: _passwordController,
-                      hintText: 'Password',
+                      hintText: 'Password (min 8 chars, letters & numbers)',
                       iconPath: 'assets/images/Lock.png',
-                      obscureText: true,
+                      obscureText: _obscurePassword,
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscurePassword ? Icons.visibility_off : Icons.visibility,
+                          color: Colors.black54,
+                        ),
+                        onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                      ),
                     ),
                     const SizedBox(height: 16.0),
 
@@ -195,7 +205,14 @@ class _SignupPageState extends State<SignupPage> {
                       controller: _confirmPasswordController,
                       hintText: 'Confirm Password',
                       iconPath: 'assets/images/Lock.png',
-                      obscureText: true,
+                      obscureText: _obscureConfirmPassword,
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscureConfirmPassword ? Icons.visibility_off : Icons.visibility,
+                          color: Colors.black54,
+                        ),
+                        onPressed: () => setState(() => _obscureConfirmPassword = !_obscureConfirmPassword),
+                      ),
                     ),
                     const SizedBox(height: 16.0),
 
@@ -249,8 +266,9 @@ class _SignupPageState extends State<SignupPage> {
                     const SizedBox(height: 16.0),
 
                     // "Already have an account? SignIn"
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
                           'Already have an account? ',
@@ -288,6 +306,7 @@ class _SignupPageState extends State<SignupPage> {
     required String hintText,
     required String iconPath,
     bool obscureText = false,
+    Widget? suffixIcon,
     TextInputType? keyboardType,
     Iterable<String>? autofillHints,
   }) {
@@ -314,6 +333,7 @@ class _SignupPageState extends State<SignupPage> {
             errorBuilder: (context, error, stackTrace) => const Icon(Icons.info, color: Colors.black54),
           ),
         ),
+        suffixIcon: suffixIcon,
         contentPadding: const EdgeInsets.symmetric(
           vertical: 18,
           horizontal: 16,

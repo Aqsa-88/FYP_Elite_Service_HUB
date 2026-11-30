@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'dart:convert';
 import '../../widgets/animated_button.dart';
 import '../../services/firestore_service.dart';
 import '../../models/complaint.dart';
+import '../../utils/image_utils.dart';
 import 'FeedbackScreen.dart';
 
 class ActiveBookingScreen extends StatefulWidget {
@@ -24,7 +24,7 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text("Delete Booking", style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
-        content: Text("Kya aap waqai is booking ko delete karna chahte hain?", style: GoogleFonts.poppins()),
+        content: Text("Are you sure you want to delete this booking?", style: GoogleFonts.poppins()),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: Text("No", style: GoogleFonts.poppins())),
           TextButton(
@@ -407,66 +407,21 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
   }
 
   void _showComplaintDialog(Map<String, dynamic> booking) {
-    final subjectCtrl = TextEditingController();
-    final reasonCtrl = TextEditingController();
     showDialog(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text('Report Issue / Dispute', style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: subjectCtrl,
-              decoration: const InputDecoration(labelText: 'Subject (e.g. Late arrival / Poor quality)'),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: reasonCtrl,
-              maxLines: 3,
-              decoration: const InputDecoration(labelText: 'Describe the issue'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF00675B)),
-            onPressed: () async {
-              final subj = subjectCtrl.text.trim();
-              final reason = reasonCtrl.text.trim();
-              if (subj.isEmpty || reason.isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Please fill both subject and description.')),
-                );
-                return;
-              }
-              try {
-                await _firestoreService.submitComplaint(
-                  bookingId: booking['id']?.toString() ?? '',
-                  subject: subj,
-                  reason: reason,
-                  providerId: booking['providerId']?.toString() ?? '',
-                  serviceTitle: booking['title']?.toString() ?? '',
-                );
-                if (dialogContext.mounted) Navigator.pop(dialogContext);
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Complaint submitted to Admin.'), backgroundColor: Colors.green),
-                  );
-                }
-              } catch (e) {
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
-                  );
-                }
-              }
-            },
-            child: const Text('Submit', style: TextStyle(color: Colors.white)),
-          ),
-        ],
+      builder: (_) => _ComplaintDialog(
+        booking: booking,
+        firestoreService: _firestoreService,
+        onSubmitted: () {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Complaint submitted to Admin.'),
+                backgroundColor: Colors.green,
+              ),
+            );
+          }
+        },
       ),
     );
   }
@@ -557,21 +512,106 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
   }
 
   Widget _buildImage(String imageSource) {
-    if (imageSource.isEmpty) {
-      return Container(color: Colors.grey[200], width: 90, height: 90, child: const Icon(Icons.image, color: Colors.grey));
+    return ImageUtils.buildImage(
+      imageSource,
+      width: 90,
+      height: 90,
+      fallback: Container(
+        color: Colors.grey[200],
+        width: 90,
+        height: 90,
+        child: const Icon(Icons.image, color: Colors.grey),
+      ),
+    );
+  }
+}
+
+class _ComplaintDialog extends StatefulWidget {
+  final Map<String, dynamic> booking;
+  final FirestoreService firestoreService;
+  final VoidCallback onSubmitted;
+
+  const _ComplaintDialog({
+    required this.booking,
+    required this.firestoreService,
+    required this.onSubmitted,
+  });
+
+  @override
+  State<_ComplaintDialog> createState() => _ComplaintDialogState();
+}
+
+class _ComplaintDialogState extends State<_ComplaintDialog> {
+  final TextEditingController _subjectCtrl = TextEditingController();
+  final TextEditingController _reasonCtrl = TextEditingController();
+  bool _submitting = false;
+
+  @override
+  void dispose() {
+    _subjectCtrl.dispose();
+    _reasonCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final subj = _subjectCtrl.text.trim();
+    final reason = _reasonCtrl.text.trim();
+    if (subj.isEmpty || reason.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please fill both subject and description.')),
+      );
+      return;
     }
+    setState(() => _submitting = true);
     try {
-      if (imageSource.length > 200) {
-        return Image.memory(base64Decode(imageSource), width: 90, height: 90, fit: BoxFit.cover);
-      }
-      if (imageSource.startsWith('http')) {
-        return Image.network(imageSource, width: 90, height: 90, fit: BoxFit.cover, 
-          errorBuilder: (_, __, ___) => Container(color: Colors.grey[200], width: 90, height: 90, child: const Icon(Icons.image)));
-      }
-      return Image.asset(imageSource, width: 90, height: 90, fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => Container(color: Colors.grey[200], width: 90, height: 90, child: const Icon(Icons.image)));
+      await widget.firestoreService.submitComplaint(
+        bookingId: widget.booking['id']?.toString() ?? '',
+        subject: subj,
+        reason: reason,
+        providerId: widget.booking['providerId']?.toString() ?? '',
+        serviceTitle: widget.booking['title']?.toString() ?? '',
+      );
+      if (mounted) Navigator.pop(context);
+      widget.onSubmitted();
     } catch (e) {
-      return Container(color: Colors.grey[200], width: 90, height: 90, child: const Icon(Icons.image));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _submitting = false);
     }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      title: Text('Report Issue / Dispute', style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _subjectCtrl,
+            decoration: const InputDecoration(labelText: 'Subject (e.g. Late arrival / Poor quality)'),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _reasonCtrl,
+            maxLines: 3,
+            decoration: const InputDecoration(labelText: 'Describe the issue'),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: _submitting ? null : () => Navigator.pop(context), child: const Text('Cancel')),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF00675B)),
+          onPressed: _submitting ? null : _submit,
+          child: Text(_submitting ? 'Sending...' : 'Submit', style: const TextStyle(color: Colors.white)),
+        ),
+      ],
+    );
   }
 }

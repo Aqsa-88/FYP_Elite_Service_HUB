@@ -1,14 +1,21 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:elite_services_hub/constants/app_categories.dart';
 import 'package:elite_services_hub/models/complaint.dart';
 import 'package:elite_services_hub/models/feedback.dart';
 import 'package:elite_services_hub/models/service_model.dart';
 import 'package:elite_services_hub/models/transaction_model.dart';
+import 'package:elite_services_hub/SignupPage.dart';
+import 'package:elite_services_hub/utils/image_utils.dart';
 import 'package:elite_services_hub/utils/validators.dart';
 import 'package:elite_services_hub/widgets/animated_button.dart';
 
 void main() {
+  setUpAll(() {
+    GoogleFonts.config.allowRuntimeFetching = false;
+  });
   group('AppCategories', () {
     test('normalizes legacy category names consistently', () {
       expect(AppCategories.normalize('Photographer'), 'Photography');
@@ -79,6 +86,61 @@ void main() {
         ),
       ];
       expect(AppValidators.calculateProviderEarnings(txs, 'prov-1'), 3000.0);
+    });
+
+    test('enforces strong passwords, positive prices, valid accounts, and future hourly slots', () {
+      expect(AppValidators.isStrongPassword('Pass1234'), isTrue);
+      expect(AppValidators.isStrongPassword('1234567'), isFalse);
+      expect(AppValidators.isStrongPassword('onlyletters'), isFalse);
+      expect(AppValidators.isStrongPassword('12345678'), isFalse);
+
+      expect(AppValidators.parsePositivePrice('2500'), 2500.0);
+      expect(AppValidators.parsePositivePrice('PKR 1,500'), 1500.0);
+      expect(AppValidators.parsePositivePrice('0'), isNull);
+      expect(AppValidators.parsePositivePrice('-500'), isNull);
+      expect(AppValidators.parsePositivePrice('abc'), isNull);
+      expect(AppValidators.formatRawPriceAmount('PKR 1,500'), '1500');
+
+      expect(AppValidators.isValidAccountNumber('PK36SCBL0000001123456702'), isTrue);
+      expect(AppValidators.isValidAccountNumber('03001234567'), isTrue);
+      expect(AppValidators.isValidAccountNumber('12345'), isFalse);
+
+      expect(AppValidators.standardHourlySlots, contains('09:00 AM'));
+      expect(AppValidators.standardHourlySlots, contains('05:00 PM'));
+      final ref = DateTime(2026, 6, 15, 13, 30);
+      final pastSlot = AppValidators.parseSlotDateTime(DateTime(2026, 6, 15), '10:00 AM')!;
+      final futureSlot = AppValidators.parseSlotDateTime(DateTime(2026, 6, 15), '02:00 PM')!;
+      expect(AppValidators.isFutureSlot(pastSlot, now: ref), isFalse);
+      expect(AppValidators.isFutureSlot(futureSlot, now: ref), isTrue);
+    });
+  });
+
+  group('ImageUtils', () {
+    test('safely decodes valid Base64 and returns null on malformed inputs without throwing', () {
+      final sampleBytes = [1, 2, 3, 4];
+      final b64 = base64Encode(sampleBytes);
+      expect(ImageUtils.tryDecodeBase64(b64), isNotNull);
+      expect(ImageUtils.tryDecodeBase64('data:image/png;base64,$b64'), isNotNull);
+      expect(ImageUtils.tryDecodeBase64('!!!not-valid-base64!!!'), isNull);
+      expect(ImageUtils.tryDecodeBase64('https://example.com/photo.png'), isNull);
+      expect(ImageUtils.safeImageProvider('!!!broken!!!'), isNull);
+      expect(ImageUtils.safeImageProvider('https://example.com/photo.png'), isA<NetworkImage>());
+    });
+
+    testWidgets('ImageUtils.buildImage renders fallback widget when Base64 is corrupted', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ImageUtils.buildImage(
+              'corrupted###base64',
+              width: 80,
+              height: 80,
+              fallback: const Text('FallbackImg'),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('FallbackImg'), findsOneWidget);
     });
   });
 
@@ -207,5 +269,17 @@ void main() {
     await tester.tap(find.text('Confirm Booking'));
     await tester.pump();
     expect(tapped, isTrue);
+  });
+
+  testWidgets('SignupPage validates empty fields cleanly without overflow', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: SignupPage()));
+    await tester.pumpAndSettle();
+
+    final signupBtn = find.widgetWithText(AnimatedButton, 'Sign Up');
+    expect(signupBtn, findsOneWidget);
+    await tester.ensureVisible(signupBtn);
+    await tester.tap(signupBtn);
+    await tester.pump();
+    expect(find.text('Please fill all fields'), findsOneWidget);
   });
 }

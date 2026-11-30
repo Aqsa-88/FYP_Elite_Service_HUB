@@ -40,9 +40,10 @@ service cloud.firestore {
       );
     }
 
-    // Users: signed-in users can read display profiles; strict role & suspension protections on create/update
+    // Users: single-doc lookup for active workflow context; collection listing restricted to Admin (and Admin UID resolution)
     match /users/{userId} {
-      allow read: if isSignedIn();
+      allow get: if isSignedIn();
+      allow list: if isAdmin() || (isSignedIn() && resource.data.role in ['Admin', 'admin']);
       allow create: if isAdmin() || (
         isSignedIn() &&
         request.auth.uid == userId &&
@@ -58,6 +59,18 @@ service cloud.firestore {
         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'name', 'phone', 'profileImage', 'isOnline', 'lastSeen', 'favorites'
         ]) &&
+        validOptionalBase64(request.resource.data, 'profileImage')
+      );
+      allow delete: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
+    }
+
+    // Public display profiles (non-PII): safe lookup for chats, avatars, online presence & service cards
+    match /public_profiles/{userId} {
+      allow read: if isSignedIn();
+      allow create, update: if isAdmin() || (
+        isActiveUser() &&
+        request.auth.uid == userId &&
+        !request.resource.data.keys().hasAny(['email', 'phone']) &&
         validOptionalBase64(request.resource.data, 'profileImage')
       );
       allow delete: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
@@ -207,6 +220,13 @@ service cloud.firestore {
         isActiveUser() &&
         resource.data.provider_id == request.auth.uid &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'provider_reply'])
+      ) || (
+        isActiveUser() &&
+        resource.data.customer_id == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rating', 'comment']) &&
+        request.resource.data.rating is number &&
+        request.resource.data.rating >= 1 &&
+        request.resource.data.rating <= 5
       );
       allow delete: if isAdmin();
     }

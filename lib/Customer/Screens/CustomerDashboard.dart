@@ -1,11 +1,10 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart'; // Added for Timestamp
 import '../../models/service_model.dart';
 import '../../models/transaction_model.dart'; // Added for TransactionModel
 import '../../services/firestore_service.dart';
-import '../../services/auth_service.dart';
+import '../../utils/image_utils.dart';
+import '../../widgets/email_verification_banner.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 import 'user_custom_nav_bar.dart';
 import 'ServicesListingScreen.dart';
@@ -40,7 +39,6 @@ class _CustomerDashboard extends State<CustomerDashboard> {
 
   @override
   Widget build(BuildContext context) {
-    final currentUser = FirebaseAuth.instance.currentUser;
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -63,69 +61,9 @@ class _CustomerDashboard extends State<CustomerDashboard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-            if (currentUser != null && !currentUser.emailVerified) ...[
-              Container(
-                margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                decoration: BoxDecoration(
-                  color: Colors.amber.shade50,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.amber.shade400),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.mark_email_unread_outlined, color: Colors.amber.shade900, size: 20),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            "Email Unverified",
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: Colors.amber.shade900),
-                          ),
-                          const Text(
-                            "Please verify your email address to secure your account recovery.",
-                            style: TextStyle(fontSize: 11, color: Colors.black87),
-                          ),
-                        ],
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () async {
-                        final ok = await AuthService().refreshEmailVerificationStatus();
-                        if (context.mounted) {
-                          setState(() {});
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                            content: Text(ok
-                                ? "Email verified! Thank you."
-                                : "Not verified yet. Please click the link in your email."),
-                          ));
-                        }
-                      },
-                      child: const Text("Check", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                    ),
-                    TextButton(
-                      onPressed: () async {
-                        try {
-                          await AuthService().resendEmailVerification();
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                                content: Text("Verification email sent! Check your inbox/spam folder.")));
-                          }
-                        } catch (e) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error: $e")));
-                          }
-                        }
-                      },
-                      child: const Text("Resend", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 6),
-            ],
+            const EmailVerificationBanner(
+              margin: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            ),
 
             // 1. Horizontal Scrollable Banners (PageView)
             SizedBox(
@@ -486,6 +424,11 @@ class _CustomerDashboard extends State<CustomerDashboard> {
               child: StreamBuilder<List<ServiceModel>>(
                 stream: FirestoreService().getAllServices(),
                 builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return const Center(
+                      child: Text("Unable to load services right now.", style: TextStyle(color: Colors.red)),
+                    );
+                  }
                   if (snapshot.connectionState == ConnectionState.waiting) {
                     return const Center(child: CircularProgressIndicator());
                   }
@@ -630,6 +573,11 @@ class _CustomerDashboard extends State<CustomerDashboard> {
               child: StreamBuilder<List<Map<String, dynamic>>>(
                 stream: FirestoreService().getBookings(),
                 builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return const Center(
+                      child: Text("Unable to load active booking.", style: TextStyle(color: Colors.red)),
+                    );
+                  }
                   if (snapshot.connectionState == ConnectionState.waiting) {
                     return const Center(child: CircularProgressIndicator());
                   }
@@ -688,6 +636,11 @@ class _CustomerDashboard extends State<CustomerDashboard> {
               child: StreamBuilder<List<TransactionModel>>(
                 stream: FirestoreService().getTransactions(),
                 builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return const Center(
+                      child: Text("Unable to load transactions.", style: TextStyle(color: Colors.red)),
+                    );
+                  }
                   if (snapshot.connectionState == ConnectionState.waiting) {
                     return const Center(child: CircularProgressIndicator());
                   }
@@ -725,39 +678,15 @@ class _CustomerDashboard extends State<CustomerDashboard> {
   }
 
   Widget _buildServiceImage(ServiceModel service, double width, double height) {
-    if (service.imageBase64 != null && service.imageBase64!.isNotEmpty) {
-      try {
-        return Image.memory(
-          base64Decode(service.imageBase64!),
-          width: width,
-          height: height,
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) => _buildPlaceholder(width, height),
-        );
-      } catch (e) {
-        debugPrint("Image Decode Error: $e");
-      }
-    }
-    
-    if (service.imageUrl != null && service.imageUrl!.isNotEmpty) {
-      return service.imageUrl!.startsWith('http')
-          ? Image.network(
-              service.imageUrl!,
-              width: width,
-              height: height,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) => _buildPlaceholder(width, height),
-            )
-          : Image.asset(
-              service.imageUrl!,
-              width: width,
-              height: height,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) => _buildPlaceholder(width, height),
-            );
-    }
-
-    return _buildPlaceholder(width, height);
+    final source = (service.imageBase64 != null && service.imageBase64!.isNotEmpty)
+        ? service.imageBase64
+        : service.imageUrl;
+    return ImageUtils.buildImage(
+      source,
+      width: width,
+      height: height,
+      fallback: _buildPlaceholder(width, height),
+    );
   }
 
   Widget _buildPlaceholder(double width, double height) {
@@ -773,29 +702,12 @@ class _CustomerDashboard extends State<CustomerDashboard> {
     if (imageUrl == null || imageUrl.isEmpty) {
       return Image.asset('assets/images/booking4.png', width: width, height: height, fit: BoxFit.cover);
     }
-    
-    // Check if it's Base64
-    if (imageUrl.length > 100 && !imageUrl.startsWith('http')) {
-      try {
-        return Image.memory(
-          base64Decode(imageUrl),
-          width: width,
-          height: height,
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) => _buildPlaceholder(width, height),
-        );
-      } catch (e) {
-        debugPrint("Booking Image Decode Error: $e");
-      }
-    }
-
-    if (imageUrl.startsWith('http')) {
-      return Image.network(imageUrl, width: width, height: height, fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) => _buildPlaceholder(width, height));
-    }
-
-    return Image.asset(imageUrl, width: width, height: height, fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => _buildPlaceholder(width, height));
+    return ImageUtils.buildImage(
+      imageUrl,
+      width: width,
+      height: height,
+      fallback: _buildPlaceholder(width, height),
+    );
   }
 
   void _showBookingDetailsDialog(BuildContext context, Map<String, dynamic> booking) {

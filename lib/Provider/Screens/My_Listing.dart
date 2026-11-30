@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'dart:convert';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:elite_services_hub/widgets/animated_button.dart';
 import 'package:elite_services_hub/models/service_model.dart';
 import 'package:elite_services_hub/services/firestore_service.dart';
+import 'package:elite_services_hub/utils/image_utils.dart';
 
 // 1. PROVIDER LISTING MODEL - Replaced by ServiceModel from elite_services_hub/models/service_model.dart
 
@@ -57,6 +57,15 @@ class _MyListingScreenState extends State<MyListingScreen> {
                 child: StreamBuilder<List<ServiceModel>>(
                   stream: FirestoreService().getProviderServices(user.uid),
                   builder: (context, snapshot) {
+                    if (snapshot.hasError) {
+                      return Center(
+                        child: Text(
+                          "Unable to load listings: ${snapshot.error}",
+                          style: const TextStyle(color: Colors.red),
+                          textAlign: TextAlign.center,
+                        ),
+                      );
+                    }
                     if (snapshot.connectionState == ConnectionState.waiting) {
                       return const Center(child: CircularProgressIndicator());
                     }
@@ -176,7 +185,14 @@ class _AnimatedListingCardState extends State<_AnimatedListingCard> {
                             Text(widget.listing.price, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: widget.tealColor)),
                             const SizedBox(height: 4),
                             _buildIconText(Icons.location_on, widget.listing.location),
-                            _buildIconText(Icons.schedule, "10am - 6pm"), // Fixed or derived from service
+                            _buildIconText(
+                              Icons.schedule,
+                              (widget.listing.timeRange != null && widget.listing.timeRange!.trim().isNotEmpty)
+                                  ? widget.listing.timeRange!
+                                  : 'Flexible hours',
+                            ),
+                            if (widget.listing.availableDays != null && widget.listing.availableDays!.trim().isNotEmpty)
+                              _buildIconText(Icons.calendar_today, widget.listing.availableDays!),
                           ],
                         ),
                       ),
@@ -241,35 +257,15 @@ class _AnimatedListingCardState extends State<_AnimatedListingCard> {
   }
 
   Widget _buildListingImage(ServiceModel listing) {
-    if (listing.imageBase64 != null && listing.imageBase64!.isNotEmpty) {
-      try {
-        return Image.memory(
-          base64Decode(listing.imageBase64!),
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) {
-            debugPrint("Error displaying base64 image: $error");
-            return Container(color: Colors.grey[200], child: const Icon(Icons.broken_image));
-          },
-        );
-      } catch (e) {
-        debugPrint("Base64 decoding error: $e");
-      }
-    }
-    
-    if (listing.imageUrl != null && listing.imageUrl!.isNotEmpty) {
-      return Image.network(
-        listing.imageUrl!,
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => Container(
-          color: Colors.grey[200],
-          child: const Icon(Icons.broken_image),
-        ),
-      );
-    }
-
-    return Container(
-      color: Colors.grey[200],
-      child: const Center(child: Icon(Icons.image, size: 40, color: Colors.grey)),
+    final source = (listing.imageBase64 != null && listing.imageBase64!.isNotEmpty)
+        ? listing.imageBase64
+        : listing.imageUrl;
+    return ImageUtils.buildImage(
+      source,
+      fallback: Container(
+        color: Colors.grey[200],
+        child: const Center(child: Icon(Icons.image, size: 40, color: Colors.grey)),
+      ),
     );
   }
 

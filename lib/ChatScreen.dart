@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'dart:convert';
 import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../services/firestore_service.dart';
+import 'utils/image_utils.dart';
 import 'models/message.dart';
 
 class ChatScreen extends StatefulWidget {
@@ -183,8 +183,10 @@ class _ChatScreenState extends State<ChatScreen> {
                 return CircleAvatar(
                   radius: 18,
                   backgroundColor: const Color(0xFFCAEEEF),
-                  backgroundImage: _getProfileImage(displayImage),
-                  child: displayImage == null ? const Icon(Icons.person, color: Color(0xFF00675B), size: 18) : null,
+                  backgroundImage: ImageUtils.safeImageProvider(displayImage),
+                  child: ImageUtils.safeImageProvider(displayImage) == null
+                      ? const Icon(Icons.person, color: Color(0xFF00675B), size: 18)
+                      : null,
                 );
               }
             ),
@@ -347,6 +349,8 @@ class _ChatScreenState extends State<ChatScreen> {
                 ),
                 child: TextField(
                   controller: _messageController,
+                  textInputAction: TextInputAction.send,
+                  onSubmitted: (_) => _sendMessage(),
                   style: GoogleFonts.poppins(fontSize: 14),
                   decoration: InputDecoration(
                     hintText: 'Type a message...',
@@ -384,16 +388,5 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  ImageProvider? _getProfileImage(String? imageSource) {
-    if (imageSource == null || imageSource.isEmpty) return null;
-    try {
-      if (imageSource.length > 200 && !imageSource.startsWith('http')) {
-        return MemoryImage(base64Decode(imageSource));
-      }
-    } catch (_) {}
-    if (imageSource.startsWith('http')) {
-      return NetworkImage(imageSource);
-    }
-    return AssetImage(imageSource);
-  }
+  // Profile images use ImageUtils.safeImageProvider
 }

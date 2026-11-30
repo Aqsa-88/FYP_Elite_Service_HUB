@@ -52,6 +52,13 @@ class AuthService {
           'isSuspended': false,
           'createdAt': FieldValue.serverTimestamp(),
         });
+        await _firestore.collection('public_profiles').doc(userCredential.user!.uid).set({
+          'uid': userCredential.user!.uid,
+          'name': name.trim(),
+          'role': safeRole,
+          'isOnline': true,
+          'lastSeen': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
       } catch (firestoreError) {
         try {
           await userCredential.user?.delete();
@@ -84,7 +91,28 @@ class AuthService {
         email: email,
         password: password,
       );
-      
+
+      // Sync non-PII public profile (name, role, avatar, presence) for chat/service views
+      try {
+        final uid = result.user?.uid;
+        if (uid != null) {
+          final userDoc = await _firestore.collection('users').doc(uid).get();
+          final uData = userDoc.data();
+          if (uData != null) {
+            await _firestore.collection('public_profiles').doc(uid).set({
+              'uid': uid,
+              'name': uData['name'] ?? result.user?.displayName ?? 'User',
+              'role': uData['role'] ?? 'Customer',
+              if (uData['profileImage'] != null) 'profileImage': uData['profileImage'],
+              'isOnline': true,
+              'lastSeen': FieldValue.serverTimestamp(),
+            }, SetOptions(merge: true));
+          }
+        }
+      } catch (e) {
+        debugPrint("Public profile sync skipped: $e");
+      }
+
       debugPrint("✅ Login successful! UID: ${result.user!.uid}");
       return result;
     } on FirebaseAuthException catch (e) {
@@ -200,6 +228,9 @@ class AuthService {
       );
       await user.reauthenticateWithCredential(cred);
       await FirestoreService().cleanupBeforeAccountDeletion(user.uid);
+      try {
+        await _firestore.collection('public_profiles').doc(user.uid).delete();
+      } catch (_) {}
       await _firestore.collection('users').doc(user.uid).delete();
       await user.delete();
     } on FirebaseAuthException catch (e) {

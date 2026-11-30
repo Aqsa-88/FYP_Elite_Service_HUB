@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'dart:convert';
 import '../../models/chat.dart';
 import '../../services/firestore_service.dart';
+import '../../utils/image_utils.dart';
 import 'custom_nav_bar.dart';
 
 class MessageScreen extends StatefulWidget {
@@ -22,6 +22,12 @@ class _MessageScreenState extends State<MessageScreen> {
   final FirestoreService _firestoreService = FirestoreService();
   final Color primaryColor = const Color(0xFF00675B);
   String get currentUserId => FirebaseAuth.instance.currentUser?.uid ?? '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   void _onItemTapped(int index) {
     setState(() => _selectedIndex = index);
@@ -265,16 +271,15 @@ class _MessageScreenState extends State<MessageScreen> {
                       
                       // Priority: Live Profile Image > Chat Room Saved Image (Service)
                       final displayImage = currentProfileImage ?? chat.serviceImage;
+                      final avatarImg = ImageUtils.safeImageProvider(displayImage);
 
                       return Stack(
                         children: [
                           CircleAvatar(
                             radius: 28,
                             backgroundColor: const Color(0xFFCAEEEF),
-                            backgroundImage: (displayImage != null && displayImage.isNotEmpty)
-                                ? MemoryImage(base64Decode(displayImage))
-                                : null,
-                            child: (displayImage == null || displayImage.isEmpty)
+                            backgroundImage: avatarImg,
+                            child: avatarImg == null
                                 ? const Icon(Icons.person, color: Color(0xFF00675B))
                                 : null,
                           ),

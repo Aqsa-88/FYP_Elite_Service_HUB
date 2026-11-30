@@ -341,6 +341,19 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                                 color: (f.status ?? '').toLowerCase() == 'reviewed' ? Colors.green : Colors.orange,
                               ),
                             ),
+                            IconButton(
+                              tooltip: 'Edit review',
+                              icon: const Icon(Icons.edit_outlined, size: 18, color: Color(0xFF00675B)),
+                              onPressed: () {
+                                showDialog(
+                                  context: context,
+                                  builder: (_) => _EditFeedbackDialog(
+                                    feedback: f,
+                                    firestoreService: _firestoreService,
+                                  ),
+                                );
+                              },
+                            ),
                           ],
                         ),
                         subtitle: Column(
@@ -373,6 +386,107 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
         selectedIndex: _selectedIndex,
         onItemTapped: _onItemTapped,
       ),
+    );
+  }
+}
+
+class _EditFeedbackDialog extends StatefulWidget {
+  final FeedbackModel feedback;
+  final FirestoreService firestoreService;
+
+  const _EditFeedbackDialog({
+    required this.feedback,
+    required this.firestoreService,
+  });
+
+  @override
+  State<_EditFeedbackDialog> createState() => _EditFeedbackDialogState();
+}
+
+class _EditFeedbackDialogState extends State<_EditFeedbackDialog> {
+  late int _rating;
+  late final TextEditingController _commentCtrl;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _rating = widget.feedback.rating.round().clamp(1, 5);
+    _commentCtrl = TextEditingController(text: widget.feedback.comment);
+  }
+
+  @override
+  void dispose() {
+    _commentCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    try {
+      await widget.firestoreService.updateMyFeedback(
+        widget.feedback.id,
+        rating: _rating.toDouble(),
+        comment: _commentCtrl.text,
+        serviceId: widget.feedback.serviceId,
+      );
+      if (mounted) {
+        Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Review updated!'), backgroundColor: Colors.green),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error updating review: $e'), backgroundColor: Colors.red),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      title: const Text('Edit Review', style: TextStyle(fontWeight: FontWeight.bold)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(5, (i) {
+              final star = i + 1;
+              return IconButton(
+                onPressed: _saving ? null : () => setState(() => _rating = star),
+                icon: Icon(
+                  star <= _rating ? Icons.star : Icons.star_border,
+                  color: Colors.amber,
+                  size: 30,
+                ),
+              );
+            }),
+          ),
+          TextField(
+            controller: _commentCtrl,
+            maxLines: 3,
+            decoration: const InputDecoration(
+              labelText: 'Your review comment',
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context), child: const Text('Cancel')),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF00675B)),
+          onPressed: _saving ? null : _save,
+          child: Text(_saving ? 'Saving...' : 'Save', style: const TextStyle(color: Colors.white)),
+        ),
+      ],
     );
   }
 }

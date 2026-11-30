@@ -292,6 +292,15 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
           child: StreamBuilder<List<Map<String, dynamic>>>(
             stream: _firestoreService.getProviderBookings(),
             builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return Center(
+                  child: Text(
+                    "Unable to load bookings: ${snapshot.error}",
+                    style: const TextStyle(color: Colors.red),
+                    textAlign: TextAlign.center,
+                  ),
+                );
+              }
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const Center(child: CircularProgressIndicator());
               }

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'dart:convert';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart'; 
 import 'package:elite_services_hub/services/firestore_service.dart';
 import 'package:elite_services_hub/models/feedback.dart';
+import 'package:elite_services_hub/utils/image_utils.dart';
 import 'custom_nav_bar.dart';
 import 'package:intl/intl.dart';
 
@@ -186,39 +186,86 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   }
 
   void _showReplyDialog(FeedbackModel fb) {
-    final replyCtrl = TextEditingController(text: fb.providerReply ?? '');
     showDialog(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text("Reply to Feedback"),
-        content: TextField(
-          controller: replyCtrl,
-          maxLines: 3,
-          decoration: const InputDecoration(
-            hintText: "Write your response...",
-            border: OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogCtx),
-            child: const Text("Cancel"),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: tealGreenShadow),
-            onPressed: () async {
-              await _firestoreService.updateFeedbackStatus(
-                fb.id,
-                status: 'Reviewed',
-                reply: replyCtrl.text.trim(),
-              );
-              if (dialogCtx.mounted) Navigator.pop(dialogCtx);
-            },
-            child: const Text("Save Reply", style: TextStyle(color: Colors.white)),
-          ),
-        ],
+      builder: (_) => _ReplyFeedbackDialog(
+        feedback: fb,
+        firestoreService: _firestoreService,
+        accentColor: tealGreenShadow,
       ),
+    );
+  }
+}
+
+class _ReplyFeedbackDialog extends StatefulWidget {
+  final FeedbackModel feedback;
+  final FirestoreService firestoreService;
+  final Color accentColor;
+
+  const _ReplyFeedbackDialog({
+    required this.feedback,
+    required this.firestoreService,
+    required this.accentColor,
+  });
+
+  @override
+  State<_ReplyFeedbackDialog> createState() => _ReplyFeedbackDialogState();
+}
+
+class _ReplyFeedbackDialogState extends State<_ReplyFeedbackDialog> {
+  late final TextEditingController _replyCtrl;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _replyCtrl = TextEditingController(text: widget.feedback.providerReply ?? '');
+  }
+
+  @override
+  void dispose() {
+    _replyCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveReply() async {
+    setState(() => _saving = true);
+    try {
+      await widget.firestoreService.updateFeedbackStatus(
+        widget.feedback.id,
+        status: 'Reviewed',
+        reply: _replyCtrl.text.trim(),
+      );
+      if (mounted) Navigator.pop(context);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      title: const Text("Reply to Feedback"),
+      content: TextField(
+        controller: _replyCtrl,
+        maxLines: 3,
+        decoration: const InputDecoration(
+          hintText: "Write your response...",
+          border: OutlineInputBorder(),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.pop(context),
+          child: const Text("Cancel"),
+        ),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(backgroundColor: widget.accentColor),
+          onPressed: _saving ? null : _saveReply,
+          child: Text(_saving ? "Saving..." : "Save Reply", style: const TextStyle(color: Colors.white)),
+        ),
+      ],
     );
   }
 }
@@ -371,25 +418,19 @@ class _FeedbackHoverCardState extends State<_FeedbackHoverCard> {
                   "Picture",
                   ClipRRect(
                     borderRadius: BorderRadius.circular(6.0),
-                    child: widget.feedback.imageBase64 != null 
-                      ? Image.memory(
-                          base64Decode(widget.feedback.imageBase64!),
-                          height: 45,
-                          width: 65,
-                          fit: BoxFit.cover,
-                        )
-                      : Image.network(
-                          widget.feedback.imageUrl!,
-                          height: 45,
-                          width: 65,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) => Container(
-                            height: 45,
-                            width: 65,
-                            color: Colors.grey.shade200,
-                            child: const Icon(Icons.broken_image, size: 20, color: Colors.grey),
-                          ),
-                        ),
+                    child: ImageUtils.buildImage(
+                      (widget.feedback.imageBase64 != null && widget.feedback.imageBase64!.isNotEmpty)
+                          ? widget.feedback.imageBase64
+                          : widget.feedback.imageUrl,
+                      height: 45,
+                      width: 65,
+                      fallback: Container(
+                        height: 45,
+                        width: 65,
+                        color: Colors.grey.shade200,
+                        child: const Icon(Icons.broken_image, size: 20, color: Colors.grey),
+                      ),
+                    ),
                   ),
                 ),
 

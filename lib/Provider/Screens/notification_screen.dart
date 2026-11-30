@@ -40,6 +40,27 @@ class _NotificationScreenState extends State<NotificationScreen> {
             color: Colors.black,
           ),
         ),
+        actions: [
+          TextButton.icon(
+            onPressed: () async {
+              await _firestoreService.markAllNotificationsAsRead();
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('All notifications marked as read')),
+                );
+              }
+            },
+            icon: const Icon(Icons.done_all, size: 18, color: Color(0xFF00675B)),
+            label: Text(
+              'Mark all read',
+              style: GoogleFonts.poppins(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: const Color(0xFF00675B),
+              ),
+            ),
+          ),
+        ],
       ),
       body: SafeArea(
         child: Padding(
@@ -154,12 +175,12 @@ class _NotificationScreenState extends State<NotificationScreen> {
         margin: const EdgeInsets.only(bottom: 15),
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: isRead ? Colors.white : const Color(0xFFCAEEEF).withOpacity(0.3),
+          color: isRead ? Colors.white : const Color(0xFFCAEEEF).withValues(alpha: 0.3),
           borderRadius: BorderRadius.circular(25),
-          border: Border.all(color: Colors.grey.withOpacity(0.1)),
+          border: Border.all(color: Colors.grey.withValues(alpha: 0.1)),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.02),
+              color: Colors.black.withValues(alpha: 0.02),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
@@ -185,6 +206,13 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 Text(
                   timeStr,
                   style: GoogleFonts.poppins(fontSize: 11, color: Colors.grey),
+                ),
+                IconButton(
+                  tooltip: 'Delete notification',
+                  constraints: const BoxConstraints(),
+                  padding: const EdgeInsets.only(left: 6),
+                  icon: const Icon(Icons.delete_outline, size: 18, color: Colors.grey),
+                  onPressed: () => _firestoreService.deleteNotification(id),
                 ),
               ],
             ),

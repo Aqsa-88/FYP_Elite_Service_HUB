@@ -1128,6 +1128,8 @@ class FirestoreService {
   Future<void> completeBookingPayment({
     required String bookingId,
     required String method,
+    String? transactionRef,
+    String? senderAccount,
   }) async {
     final user = _auth.currentUser;
     if (user == null) throw Exception("User not logged in");
@@ -1170,7 +1172,14 @@ class FirestoreService {
     final split = AppValidators.calculateCommissionSplit(gross);
     final adminUid = await getAdminUid();
 
-    await updateBookingStatus(bookingId, 'Active');
+    await bookingRef.update({
+      'bookingStatus': 'Active',
+      'paymentStatus': 'Paid',
+      'paymentMethod': method,
+      if (transactionRef != null && transactionRef.trim().isNotEmpty) 'transactionRef': transactionRef.trim(),
+      if (senderAccount != null && senderAccount.trim().isNotEmpty) 'senderAccount': senderAccount.trim(),
+      'paidAt': FieldValue.serverTimestamp(),
+    });
 
     await saveTransaction(TransactionModel(
       id: '',
@@ -1186,6 +1195,8 @@ class FirestoreService {
       providerEarning: split.providerNet,
       commissionRate: AppValidators.platformCommissionRate,
       adminUid: adminUid,
+      transactionRef: transactionRef?.trim(),
+      paymentMethod: method,
     ));
 
     // Automatically record immutable 10% platform commission into Admin ledger
@@ -1201,6 +1212,8 @@ class FirestoreService {
         'platformFee': split.adminFee,
         'providerEarning': split.providerNet,
         'paymentMethod': method,
+        if (transactionRef != null && transactionRef.trim().isNotEmpty) 'transactionRef': transactionRef.trim(),
+        if (senderAccount != null && senderAccount.trim().isNotEmpty) 'senderAccount': senderAccount.trim(),
         'status': 'Credited',
         'createdAt': FieldValue.serverTimestamp(),
       });
@@ -1210,7 +1223,7 @@ class FirestoreService {
       await sendNotification(
         verifiedProviderId,
         'Payment Received!',
-        'Customer paid PKR ${split.gross.toStringAsFixed(0)} via $method for "$verifiedTitle". '
+        'Customer paid PKR ${split.gross.toStringAsFixed(0)} via $method${transactionRef != null ? ' (Ref: $transactionRef)' : ''} for "$verifiedTitle". '
             'Your 90% share: PKR ${split.providerNet.toStringAsFixed(0)} (10% Admin fee: PKR ${split.adminFee.toStringAsFixed(0)}).',
         'payment',
         {'bookingId': bookingId},
@@ -1221,7 +1234,7 @@ class FirestoreService {
       await sendNotification(
         adminUid,
         '10% Commission Credited',
-        'PKR ${split.adminFee.toStringAsFixed(0)} (10% of PKR ${split.gross.toStringAsFixed(0)}) added to Admin default account for "$verifiedTitle".',
+        'PKR ${split.adminFee.toStringAsFixed(0)} (10% of PKR ${split.gross.toStringAsFixed(0)}) added to Admin ledger for "$verifiedTitle"${transactionRef != null ? ' (Ref: $transactionRef)' : ''}.',
         'commission',
         {'bookingId': bookingId},
       );

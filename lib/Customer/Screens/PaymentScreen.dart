@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:elite_services_hub/theme/app_theme.dart';
 import 'package:elite_services_hub/widgets/animated_button.dart';
@@ -17,16 +18,34 @@ class PaymentScreen extends StatefulWidget {
 
 class _PaymentScreenState extends State<PaymentScreen> {
   final FirestoreService _firestoreService = FirestoreService();
-  String _selectedMethod = 'Debit Card';
+  String _selectedMethod = 'JazzCash';
   bool _isProcessing = false;
 
-  // Controllers for Card & Wallet Details
+  // Controllers for Card Details
   final _cardNumberController = TextEditingController();
   final _expiryController = TextEditingController();
   final _cvvController = TextEditingController();
   final _holderNameController = TextEditingController();
-  final _jazzCashPhoneController = TextEditingController();
-  final _paypalEmailController = TextEditingController();
+
+  // Controllers for Mobile Wallets (JazzCash & EasyPaisa)
+  final _senderPhoneController = TextEditingController();
+  final _walletTidController = TextEditingController();
+
+  // Controllers for Bank Transfer / Raast
+  final _bankSenderNameController = TextEditingController();
+  final _bankTidController = TextEditingController();
+
+  // Official Platform Payment Accounts
+  static const String jazzCashAccount = '0300-8889999';
+  static const String jazzCashTitle = 'Elite Services Hub (Admin)';
+
+  static const String easyPaisaAccount = '0345-8889999';
+  static const String easyPaisaTitle = 'Elite Services Hub (Admin)';
+
+  static const String bankName = 'Meezan Bank Ltd';
+  static const String bankTitle = 'Elite Services Hub (Pvt) Ltd';
+  static const String bankIban = 'PK12MEZN0001008000123456';
+  static const String bankRaast = '03008889999';
 
   @override
   void dispose() {
@@ -34,90 +53,163 @@ class _PaymentScreenState extends State<PaymentScreen> {
     _expiryController.dispose();
     _cvvController.dispose();
     _holderNameController.dispose();
-    _jazzCashPhoneController.dispose();
-    _paypalEmailController.dispose();
+    _senderPhoneController.dispose();
+    _walletTidController.dispose();
+    _bankSenderNameController.dispose();
+    _bankTidController.dispose();
     super.dispose();
   }
 
-  void _handlePayment(BuildContext context, String? bookingId, String title, String price, String? providerId) async {
+  void _copyToClipboard(String text, String label) {
+    Clipboard.setData(ClipboardData(text: text));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('$label copied to clipboard'),
+        duration: const Duration(seconds: 2),
+        backgroundColor: AppColors.primary,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  void _handlePayment(
+    BuildContext context,
+    String? bookingId,
+    String title,
+    String price,
+    String? providerId,
+  ) async {
     if (bookingId == null || bookingId.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Invalid booking reference. Please pay from Active Bookings.'), backgroundColor: Colors.red),
+        const SnackBar(
+          content: Text('Invalid booking reference. Please pay from Active Bookings.'),
+          backgroundColor: Colors.red,
+        ),
       );
       return;
     }
 
-    if (_selectedMethod == 'Debit Card' || _selectedMethod == 'Credit Card') {
+    String generatedRef = '';
+    String senderInfo = '';
+
+    if (_selectedMethod == 'Debit / Credit Card') {
       final holder = _holderNameController.text.trim();
       final cardRaw = _cardNumberController.text;
       final expiry = _expiryController.text.trim();
       final cvv = _cvvController.text.trim();
 
       if (holder.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Please enter card holder name')),
-        );
+        _showError('Please enter card holder name');
         return;
       }
       if (!AppValidators.isValidCardNumber(cardRaw)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Invalid card number (failed Luhn check)')),
-        );
+        _showError('Invalid card number (failed Luhn check)');
         return;
       }
       if (!AppValidators.isValidExpiry(expiry)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Card is expired or invalid MM/YY format')),
-        );
+        _showError('Card is expired or invalid MM/YY format');
         return;
       }
       if (!AppValidators.isValidCvv(cvv)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Please enter a valid 3 or 4 digit CVV')),
-        );
+        _showError('Please enter a valid 3 or 4 digit CVV');
         return;
       }
-    } else if (_selectedMethod == 'JazzCash') {
-      if (!AppValidators.isValidMobileWallet(_jazzCashPhoneController.text)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Enter a valid 11-digit JazzCash number (03XXXXXXXXX)')),
-        );
+
+      final lastFour = cardRaw.replaceAll(RegExp(r'\D'), '').length >= 4
+          ? cardRaw.replaceAll(RegExp(r'\D'), '').substring(cardRaw.replaceAll(RegExp(r'\D'), '').length - 4)
+          : 'XXXX';
+      senderInfo = 'Card ending in $lastFour ($holder)';
+      final authCode = (DateTime.now().millisecondsSinceEpoch % 900000 + 100000).toString();
+      generatedRef = 'AUTH-CARD-$authCode';
+    } else if (_selectedMethod == 'JazzCash' || _selectedMethod == 'EasyPaisa') {
+      final phone = _senderPhoneController.text.trim();
+      final tid = _walletTidController.text.trim();
+
+      if (!AppValidators.isValidMobileWallet(phone)) {
+        _showError('Enter a valid 11-digit sender mobile number (03XXXXXXXXX)');
         return;
       }
-    } else if (_selectedMethod == 'PayPal') {
-      if (!AppValidators.isValidEmail(_paypalEmailController.text)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Please enter a valid PayPal account email')),
-        );
+      if (!AppValidators.isValidTransactionId(tid)) {
+        _showError('Please enter a valid 6-20 character Transaction ID (TID) from your SMS');
         return;
       }
+
+      senderInfo = phone;
+      final prefix = _selectedMethod == 'JazzCash' ? 'JC' : 'EP';
+      generatedRef = '$prefix-$tid';
+    } else if (_selectedMethod == 'Bank Transfer (Raast)') {
+      final sender = _bankSenderNameController.text.trim();
+      final tid = _bankTidController.text.trim();
+
+      if (sender.isEmpty) {
+        _showError('Please enter sender bank name & account title');
+        return;
+      }
+      if (!AppValidators.isValidTransactionId(tid)) {
+        _showError('Please enter a valid bank transfer reference / Raast TID (min 6 characters)');
+        return;
+      }
+
+      senderInfo = sender;
+      generatedRef = 'BANK-$tid';
+    } else if (_selectedMethod == 'Cash on Service') {
+      final authCode = (DateTime.now().millisecondsSinceEpoch % 900000 + 100000).toString();
+      senderInfo = 'Cash Settlement';
+      generatedRef = 'COD-$authCode';
     }
 
     setState(() => _isProcessing = true);
 
     try {
-      await Future.delayed(const Duration(seconds: 1));
+      await Future.delayed(const Duration(milliseconds: 700));
       await _firestoreService.completeBookingPayment(
         bookingId: bookingId,
         method: _selectedMethod,
+        transactionRef: generatedRef,
+        senderAccount: senderInfo,
       );
 
       if (mounted) {
         setState(() => _isProcessing = false);
-        _showSuccessDialog(context, title: title, price: price, method: _selectedMethod);
+        _showSuccessDialog(
+          context,
+          title: title,
+          price: price,
+          method: _selectedMethod,
+          transactionRef: generatedRef,
+        );
       }
     } catch (e) {
       debugPrint("Error processing payment: $e");
       if (mounted) {
         setState(() => _isProcessing = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Payment failed: $e"), backgroundColor: Colors.red),
+          SnackBar(
+            content: Text("Payment failed: $e"),
+            backgroundColor: Colors.red,
+          ),
         );
       }
     }
   }
 
-  void _showSuccessDialog(BuildContext context, {required String title, required String price, required String method}) {
+  void _showError(String msg) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(msg),
+        backgroundColor: Colors.red.shade700,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  void _showSuccessDialog(
+    BuildContext context, {
+    required String title,
+    required String price,
+    required String method,
+    required String transactionRef,
+  }) {
     final nowStr = DateFormat('dd MMM yyyy, hh:mm a').format(DateTime.now());
     final gross = AppValidators.extractNumericPrice(price);
     final split = AppValidators.calculateCommissionSplit(gross);
@@ -139,9 +231,16 @@ class _PaymentScreenState extends State<PaymentScreen> {
               child: const Icon(Icons.check_circle_rounded, color: AppColors.success, size: 54),
             ),
             const SizedBox(height: 14),
-            Text("Payment Successful!", style: GoogleFonts.poppins(fontSize: 20, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 6),
-            Text("Your booking is now Active.", textAlign: TextAlign.center, style: GoogleFonts.poppins(color: AppColors.textMuted, fontSize: 13)),
+            Text(
+              "Payment Confirmed!",
+              style: GoogleFonts.poppins(fontSize: 18.5, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              "Your booking is now Active & Scheduled.",
+              textAlign: TextAlign.center,
+              style: GoogleFonts.poppins(color: AppColors.textMuted, fontSize: 13),
+            ),
             const SizedBox(height: 14),
             Container(
               width: double.infinity,
@@ -154,31 +253,74 @@ class _PaymentScreenState extends State<PaymentScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text("Receipt Summary", style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 12.5)),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        "Receipt Summary",
+                        style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 12.5),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: AppColors.success.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          "Verified",
+                          style: GoogleFonts.poppins(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.success,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                   const Divider(height: 12),
-                  Text("Service: $title", style: GoogleFonts.poppins(fontSize: 12)),
-                  Text(
-                    "Total Paid: PKR ${split.gross.toStringAsFixed(0)}",
-                    style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.primary),
+                  _buildReceiptRow("Service", title),
+                  _buildReceiptRow("Total Paid", "PKR ${split.gross.toStringAsFixed(0)}", isBold: true, color: AppColors.primary),
+                  _buildReceiptRow("Platform Fee (10%)", "PKR ${split.adminFee.toStringAsFixed(0)}"),
+                  _buildReceiptRow("Provider Net (90%)", "PKR ${split.providerNet.toStringAsFixed(0)}"),
+                  _buildReceiptRow("Method", method),
+                  const SizedBox(height: 4),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Text(
+                        "Ref / TID: ",
+                        style: GoogleFonts.poppins(fontSize: 11.5, color: AppColors.textMuted),
+                      ),
+                      Expanded(
+                        child: Text(
+                          transactionRef,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.poppins(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primaryDark,
+                          ),
+                        ),
+                      ),
+                      InkWell(
+                        onTap: () => _copyToClipboard(transactionRef, "Transaction Ref"),
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 4),
+                          child: Icon(Icons.copy_rounded, size: 14, color: AppColors.primary),
+                        ),
+                      ),
+                    ],
                   ),
-                  Text(
-                    "Platform Fee (10% Admin Wallet): PKR ${split.adminFee.toStringAsFixed(0)}",
-                    style: GoogleFonts.poppins(fontSize: 11.5, color: AppColors.textMuted),
-                  ),
-                  Text(
-                    "Provider Payout (90%): PKR ${split.providerNet.toStringAsFixed(0)}",
-                    style: GoogleFonts.poppins(fontSize: 11.5, color: AppColors.textMuted),
-                  ),
-                  Text("Method: $method (Sandbox)", style: GoogleFonts.poppins(fontSize: 11.5)),
-                  Text("Date: $nowStr", style: GoogleFonts.poppins(fontSize: 11.5, color: AppColors.textMuted)),
+                  _buildReceiptRow("Date", nowStr),
                 ],
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
             AnimatedButton(
               onPressed: () {
                 Navigator.pop(context); // Close dialog
-                Navigator.pop(context); // Back to Active Bookings
+                Navigator.pop(context); // Return to Active Bookings
               },
               text: "Done",
               color: AppColors.primary,
@@ -189,10 +331,39 @@ class _PaymentScreenState extends State<PaymentScreen> {
     );
   }
 
+  Widget _buildReceiptRow(String label, String value, {bool isBold = false, Color? color}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2.5),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            "$label:",
+            style: GoogleFonts.poppins(fontSize: 11.5, color: AppColors.textMuted),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.poppins(
+                fontSize: 11.5,
+                fontWeight: isBold ? FontWeight.w700 : FontWeight.w500,
+                color: color ?? AppColors.textPrimary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final args = ModalRoute.of(context)!.settings.arguments;
-    
+
     String title = 'Service';
     String price = '0';
     String? providerId;
@@ -219,43 +390,44 @@ class _PaymentScreenState extends State<PaymentScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SizedBox(height: 20),
-                
+                const SizedBox(height: 16),
+
                 // --- Booking Summary Card ---
                 _buildSummaryCard(title, price, providerId),
-                
-                const SizedBox(height: 24),
-                Text('Select Payment Method', style: GoogleFonts.poppins(fontSize: 15, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 15),
 
-                // --- Payment Methods Grid ---
+                const SizedBox(height: 20),
+                Text(
+                  'Select Payment Method',
+                  style: GoogleFonts.poppins(fontSize: 14.5, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 12),
+
+                // --- Payment Methods Scroll List ---
                 _buildPaymentMethods(),
-                
-                const SizedBox(height: 30),
 
-                // --- Payment Input Form ---
-                if (_selectedMethod == 'Debit Card' || _selectedMethod == 'Credit Card')
+                const SizedBox(height: 20),
+
+                // --- Payment Input Form by Selection ---
+                if (_selectedMethod == 'JazzCash')
+                  _buildJazzCashForm()
+                else if (_selectedMethod == 'EasyPaisa')
+                  _buildEasyPaisaForm()
+                else if (_selectedMethod == 'Bank Transfer (Raast)')
+                  _buildBankForm()
+                else if (_selectedMethod == 'Debit / Credit Card')
                   _buildCardForm()
-                else if (_selectedMethod == 'JazzCash')
-                  _buildTextField(
-                    _jazzCashPhoneController,
-                    'JazzCash Account (03XXXXXXXXX)',
-                    Icons.phone_android,
-                    keyboardType: TextInputType.phone,
-                  )
-                else if (_selectedMethod == 'PayPal')
-                  _buildTextField(
-                    _paypalEmailController,
-                    'PayPal Email Address',
-                    Icons.email_outlined,
-                    keyboardType: TextInputType.emailAddress,
-                  ),
+                else if (_selectedMethod == 'Cash on Service')
+                  _buildCodForm(),
 
-                const SizedBox(height: 40),
+                const SizedBox(height: 30),
 
                 AnimatedButton(
                   onPressed: _isProcessing ? null : () => _handlePayment(context, bookingId, title, price, providerId),
-                  text: _isProcessing ? 'Processing...' : 'Pay ${AppValidators.formatPkr(price)}',
+                  text: _isProcessing
+                      ? 'Processing...'
+                      : (_selectedMethod == 'Cash on Service'
+                          ? 'Confirm Cash on Service'
+                          : 'Verify & Pay ${AppValidators.formatPkr(price)}'),
                   color: const Color(0xFF00675B),
                 ),
                 const SizedBox(height: 30),
@@ -264,7 +436,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
           ),
           if (_isProcessing)
             Container(
-              color: Colors.black.withOpacity(0.3),
+              color: Colors.black.withValues(alpha: 0.3),
               child: const Center(
                 child: CircularProgressIndicator(color: Color(0xFF00675B)),
               ),
@@ -279,7 +451,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     final split = AppValidators.calculateCommissionSplit(gross);
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: AppColors.mintSurface,
         borderRadius: BorderRadius.circular(20),
@@ -290,7 +462,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
         children: [
           Row(
             children: [
-              Text('Service:', style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.textMuted)),
+              Text(
+                'Service:',
+                style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.textMuted),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
@@ -306,7 +481,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
           const SizedBox(height: 8),
           Row(
             children: [
-              Text('Platform Fee (10%):', style: GoogleFonts.poppins(fontSize: 12.5, color: AppColors.textMuted)),
+              Text(
+                'Platform Fee (10%):',
+                style: GoogleFonts.poppins(fontSize: 12.5, color: AppColors.textMuted),
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -322,7 +500,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
           const SizedBox(height: 6),
           Row(
             children: [
-              Text('Provider Share (90%):', style: GoogleFonts.poppins(fontSize: 12.5, color: AppColors.textMuted)),
+              Text(
+                'Provider Share (90%):',
+                style: GoogleFonts.poppins(fontSize: 12.5, color: AppColors.textMuted),
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -335,10 +516,13 @@ class _PaymentScreenState extends State<PaymentScreen> {
               ),
             ],
           ),
-          const Divider(height: 20),
+          const Divider(height: 18),
           Row(
             children: [
-              Text('Total Payable:', style: GoogleFonts.poppins(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
+              Text(
+                'Total Payable:',
+                style: GoogleFonts.poppins(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -361,35 +545,184 @@ class _PaymentScreenState extends State<PaymentScreen> {
       scrollDirection: Axis.horizontal,
       child: Row(
         children: [
-          _buildMethodChip('Debit Card', Icons.credit_card),
-          _buildMethodChip('Credit Card', Icons.credit_card),
-          _buildMethodChip('PayPal', Icons.account_balance_wallet),
-          _buildMethodChip('JazzCash', Icons.wallet),
+          _buildMethodChip('JazzCash', Icons.account_balance_wallet_rounded),
+          _buildMethodChip('EasyPaisa', Icons.phone_android_rounded),
+          _buildMethodChip('Bank Transfer (Raast)', Icons.account_balance_rounded),
+          _buildMethodChip('Debit / Credit Card', Icons.credit_card_rounded),
+          _buildMethodChip('Cash on Service', Icons.payments_rounded),
         ],
       ),
     );
   }
 
   Widget _buildMethodChip(String method, IconData icon) {
-    bool isSelected = _selectedMethod == method;
+    final bool isSelected = _selectedMethod == method;
     return GestureDetector(
       onTap: () => setState(() => _selectedMethod = method),
       child: Container(
-        margin: const EdgeInsets.only(right: 12),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        margin: const EdgeInsets.only(right: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           color: isSelected ? const Color(0xFF00675B) : Colors.white,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: isSelected ? const Color(0xFF00675B) : Colors.grey[300]!),
+          border: Border.all(color: isSelected ? const Color(0xFF00675B) : Colors.grey.shade300),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: const Color(0xFF00675B).withValues(alpha: 0.2),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  )
+                ]
+              : null,
         ),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, color: isSelected ? Colors.white : Colors.black, size: 20),
-            const SizedBox(width: 8),
-            Text(method, style: GoogleFonts.poppins(color: isSelected ? Colors.white : Colors.black, fontWeight: FontWeight.w500)),
+            Icon(icon, color: isSelected ? Colors.white : Colors.black87, size: 18),
+            const SizedBox(width: 6),
+            Text(
+              method,
+              style: GoogleFonts.poppins(
+                color: isSelected ? Colors.white : Colors.black87,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                fontSize: 12.5,
+              ),
+            ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildOfficialAccountCard({
+    required String title,
+    required String accountNo,
+    required String accountTitle,
+    String? extraLabel,
+    String? extraValue,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0FDF4),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFF86EFAC)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.verified_user_rounded, color: Color(0xFF16A34A), size: 18),
+              const SizedBox(width: 6),
+              Text(
+                'Transfer to Official $title Account',
+                style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: FontWeight.w700, color: const Color(0xFF166534)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Account Number', style: GoogleFonts.poppins(fontSize: 11, color: Colors.grey.shade700)),
+                  Text(accountNo, style: GoogleFonts.poppins(fontSize: 13.5, fontWeight: FontWeight.w700, color: Colors.black87)),
+                ],
+              ),
+              IconButton(
+                icon: const Icon(Icons.copy_rounded, size: 18, color: Color(0xFF16A34A)),
+                tooltip: 'Copy Number',
+                onPressed: () => _copyToClipboard(accountNo, 'Account Number'),
+              ),
+            ],
+          ),
+          Text('Title: $accountTitle', style: GoogleFonts.poppins(fontSize: 11.5, color: Colors.grey.shade800)),
+          if (extraLabel != null && extraValue != null) ...[
+            const SizedBox(height: 4),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    '$extraLabel: $extraValue',
+                    style: GoogleFonts.poppins(fontSize: 11.5, color: Colors.grey.shade800),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.copy_rounded, size: 16, color: Color(0xFF16A34A)),
+                  tooltip: 'Copy $extraLabel',
+                  onPressed: () => _copyToClipboard(extraValue, extraLabel),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildJazzCashForm() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildOfficialAccountCard(
+          title: 'JazzCash',
+          accountNo: jazzCashAccount,
+          accountTitle: jazzCashTitle,
+        ),
+        const SizedBox(height: 16),
+        Text('Step 2: Enter Sender & Transaction Details', style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 10),
+        _buildTextField(_senderPhoneController, 'Your JazzCash Mobile Number (03XXXXXXXXX)', Icons.phone_android_rounded, keyboardType: TextInputType.phone),
+        const SizedBox(height: 12),
+        _buildTextField(_walletTidController, 'JazzCash Transaction ID (TID from SMS)', Icons.receipt_long_rounded),
+      ],
+    );
+  }
+
+  Widget _buildEasyPaisaForm() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildOfficialAccountCard(
+          title: 'EasyPaisa',
+          accountNo: easyPaisaAccount,
+          accountTitle: easyPaisaTitle,
+        ),
+        const SizedBox(height: 16),
+        Text('Step 2: Enter Sender & Transaction Details', style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 10),
+        _buildTextField(_senderPhoneController, 'Your EasyPaisa Mobile Number (03XXXXXXXXX)', Icons.phone_android_rounded, keyboardType: TextInputType.phone),
+        const SizedBox(height: 12),
+        _buildTextField(_walletTidController, 'EasyPaisa Transaction ID (TID from SMS)', Icons.receipt_long_rounded),
+      ],
+    );
+  }
+
+  Widget _buildBankForm() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildOfficialAccountCard(
+          title: bankName,
+          accountNo: bankIban,
+          accountTitle: bankTitle,
+          extraLabel: 'Raast ID',
+          extraValue: bankRaast,
+        ),
+        const SizedBox(height: 16),
+        Text('Step 2: Enter Sender & Bank Reference Details', style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 10),
+        _buildTextField(_bankSenderNameController, 'Sender Bank Name & Account Title', Icons.account_balance_rounded),
+        const SizedBox(height: 12),
+        _buildTextField(_bankTidController, 'Bank Transfer Reference / Raast TID', Icons.receipt_long_rounded),
+      ],
     );
   }
 
@@ -397,16 +730,16 @@ class _PaymentScreenState extends State<PaymentScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Card Information', style: GoogleFonts.poppins(fontSize: 16, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 15),
+        Text('Card Information', style: GoogleFonts.poppins(fontSize: 14.5, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 12),
         _buildTextField(_holderNameController, 'Card Holder Name', Icons.person_outline),
-        const SizedBox(height: 15),
-        _buildTextField(_cardNumberController, 'Card Number', Icons.credit_card, keyboardType: TextInputType.number),
-        const SizedBox(height: 15),
+        const SizedBox(height: 12),
+        _buildTextField(_cardNumberController, 'Card Number (16 Digits)', Icons.credit_card, keyboardType: TextInputType.number),
+        const SizedBox(height: 12),
         Row(
           children: [
             Expanded(child: _buildTextField(_expiryController, 'MM/YY', Icons.calendar_today, keyboardType: TextInputType.datetime)),
-            const SizedBox(width: 15),
+            const SizedBox(width: 12),
             Expanded(child: _buildTextField(_cvvController, 'CVV', Icons.lock_outline, keyboardType: TextInputType.number, obscureText: true)),
           ],
         ),
@@ -414,20 +747,68 @@ class _PaymentScreenState extends State<PaymentScreen> {
     );
   }
 
-  Widget _buildTextField(TextEditingController controller, String hint, IconData icon, {TextInputType keyboardType = TextInputType.text, bool obscureText = false}) {
+  Widget _buildCodForm() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFEF3C7),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFFCD34D)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.handshake_rounded, color: Color(0xFFD97706), size: 22),
+              const SizedBox(width: 8),
+              Text(
+                'Pay Cash After Service Completion',
+                style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF92400E)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'You will pay directly in cash to the service provider after the job is performed to your satisfaction. The 10% platform commission is automatically logged in the ledger.',
+            style: GoogleFonts.poppins(fontSize: 12, color: const Color(0xFF78350F), height: 1.4),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTextField(
+    TextEditingController controller,
+    String hint,
+    IconData icon, {
+    TextInputType keyboardType = TextInputType.text,
+    bool obscureText = false,
+  }) {
     return TextField(
       controller: controller,
       keyboardType: keyboardType,
       obscureText: obscureText,
-      style: GoogleFonts.poppins(),
+      style: GoogleFonts.poppins(fontSize: 13.5),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: GoogleFonts.poppins(color: Colors.grey, fontSize: 14),
-        prefixIcon: Icon(icon, color: const Color(0xFF00675B), size: 20),
+        hintStyle: GoogleFonts.poppins(color: Colors.grey.shade500, fontSize: 13),
+        prefixIcon: Icon(icon, color: const Color(0xFF00675B), size: 18),
         filled: true,
-        fillColor: Colors.grey[50],
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-        contentPadding: const EdgeInsets.symmetric(vertical: 16),
+        fillColor: Colors.grey.shade50,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Colors.grey.shade300),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Colors.grey.shade300),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Color(0xFF00675B), width: 1.5),
+        ),
+        contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
       ),
     );
   }

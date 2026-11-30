@@ -118,6 +118,10 @@ void main() {
       expect(AppValidators.isValidAccountNumber('03001234567'), isTrue);
       expect(AppValidators.isValidAccountNumber('12345'), isFalse);
 
+      expect(AppValidators.isValidTransactionId('JC-123456789'), isTrue);
+      expect(AppValidators.isValidTransactionId('123456'), isTrue);
+      expect(AppValidators.isValidTransactionId('123'), isFalse);
+
       expect(AppValidators.standardHourlySlots, contains('09:00 AM'));
       expect(AppValidators.standardHourlySlots, contains('05:00 PM'));
       final ref = DateTime(2026, 6, 15, 13, 30);

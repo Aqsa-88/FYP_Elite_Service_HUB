@@ -101,6 +101,12 @@ class AppValidators {
     return RegExp(r'^[A-Za-z0-9]{10,24}$').hasMatch(cleaned);
   }
 
+  /// Validates payment transaction reference / TID (e.g. JazzCash, EasyPaisa, or Bank Ref: 6 to 24 alphanumeric characters).
+  static bool isValidTransactionId(String input) {
+    final cleaned = input.replaceAll(RegExp(r'[\s-]'), '');
+    return RegExp(r'^[A-Za-z0-9]{6,24}$').hasMatch(cleaned);
+  }
+
   /// Standard fixed hourly booking slots to avoid overlapping sub-hour collisions.
   static const List<String> standardHourlySlots = [
     '09:00 AM',

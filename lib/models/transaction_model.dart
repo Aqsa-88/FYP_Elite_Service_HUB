@@ -14,6 +14,8 @@ class TransactionModel {
   final double? providerEarning;
   final double? commissionRate;
   final String? adminUid;
+  final String? transactionRef;
+  final String? paymentMethod;
 
   TransactionModel({
     required this.id,
@@ -29,6 +31,8 @@ class TransactionModel {
     this.providerEarning,
     this.commissionRate,
     this.adminUid,
+    this.transactionRef,
+    this.paymentMethod,
   });
 
   factory TransactionModel.fromJson(Map<String, dynamic> json, String docId) {
@@ -51,6 +55,8 @@ class TransactionModel {
       providerEarning: parseNum(json['providerEarning']),
       commissionRate: parseNum(json['commissionRate']),
       adminUid: json['adminUid']?.toString(),
+      transactionRef: json['transactionRef']?.toString(),
+      paymentMethod: json['paymentMethod']?.toString(),
     );
   }
 
@@ -67,5 +73,7 @@ class TransactionModel {
     if (providerEarning != null) 'providerEarning': providerEarning,
     if (commissionRate != null) 'commissionRate': commissionRate,
     if (adminUid != null) 'adminUid': adminUid,
+    if (transactionRef != null) 'transactionRef': transactionRef,
+    if (paymentMethod != null) 'paymentMethod': paymentMethod,
   };
 }

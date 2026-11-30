@@ -30,7 +30,7 @@ class _LoginPageState extends State<LoginPage> {
 
   Future<void> _login() async {
     final email = _emailController.text.trim();
-    final password = _passwordController.text.trim();
+    final password = _passwordController.text;
 
     if (email.isEmpty || password.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -44,14 +44,55 @@ class _LoginPageState extends State<LoginPage> {
     });
 
     try {
-      // 1. Authenticate using AuthService
-      UserCredential userCredential = await _authService.signIn(
-        email: email,
-        password: password,
-      );
+      // 1. Authenticate using Firebase Auth (retry with trimmed password only if raw password had accidental edge spaces)
+      UserCredential userCredential;
+      try {
+        userCredential = await _authService.signIn(
+          email: email,
+          password: password,
+        );
+      } catch (firstErr) {
+        if (password != password.trim() && password.trim().isNotEmpty) {
+          userCredential = await _authService.signIn(
+            email: email,
+            password: password.trim(),
+          );
+        } else {
+          rethrow;
+        }
+      }
 
-      // 2. Check suspension and fetch User Role using AuthService
-      if (await _authService.isUserSuspended(userCredential.user!.uid)) {
+      // 2. Single atomic Firestore profile check (role + suspension + missing-doc recovery)
+      final uid = userCredential.user!.uid;
+      final profile = await _authService.fetchProfileState(uid);
+
+      if (!mounted) return;
+
+      if (profile.error != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not load account profile: ${profile.error}'),
+            backgroundColor: AppColors.danger,
+          ),
+        );
+        return;
+      }
+
+      if (profile.data == null) {
+        Navigator.pushReplacementNamed(
+          context,
+          '/select_role',
+          arguments: {
+            'completeProfileOnly': true,
+            'uid': uid,
+            'email': userCredential.user?.email ?? email,
+            'name': userCredential.user?.displayName ?? '',
+          },
+        );
+        return;
+      }
+
+      if (profile.isSuspended) {
         await _authService.signOut();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -64,31 +105,33 @@ class _LoginPageState extends State<LoginPage> {
         return;
       }
 
-      String? role = await _authService.getUserRole(userCredential.user!.uid);
-
-      if (mounted) {
-        final normalizedRole = role?.trim().toLowerCase();
-        if (normalizedRole == 'customer') {
-          Navigator.pushNamedAndRemoveUntil(
-              context, '/Customerdashboard', (route) => false);
-        } else if (normalizedRole == 'serviceprovider' ||
-            normalizedRole == 'service provider') {
-          Navigator.pushNamedAndRemoveUntil(
-              context, '/home', (route) => false);
-        } else if (normalizedRole == 'admin') {
-          await _authService.signOut();
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Admin accounts use the Web Admin Panel.'),
-              ),
-            );
-          }
-        } else {
+      final normalizedRole = profile.normalizedRole;
+      if (normalizedRole == 'customer') {
+        Navigator.pushNamedAndRemoveUntil(
+            context, '/Customerdashboard', (route) => false);
+      } else if (normalizedRole == 'serviceprovider') {
+        Navigator.pushNamedAndRemoveUntil(
+            context, '/home', (route) => false);
+      } else if (normalizedRole == 'admin') {
+        await _authService.signOut();
+        if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('User role not found. Please contact support.')),
+            const SnackBar(
+              content: Text('Admin accounts use the Web Admin Panel.'),
+            ),
           );
         }
+      } else {
+        Navigator.pushReplacementNamed(
+          context,
+          '/select_role',
+          arguments: {
+            'completeProfileOnly': true,
+            'uid': uid,
+            'email': userCredential.user?.email ?? email,
+            'name': userCredential.user?.displayName ?? '',
+          },
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -174,120 +217,124 @@ class _LoginPageState extends State<LoginPage> {
                           'Login',
                           style: GoogleFonts.poppins(
                             fontWeight: FontWeight.bold,
-                            fontSize: 28,
+                            fontSize: 22,
                             color: Colors.black,
                           ),
                           textAlign: TextAlign.left,
                         ),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 14),
 
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 24.0),
-                    child: Column(
-                      children: [
-                        // Email TextField
-                        TextField(
-                          controller: _emailController,
-                          keyboardType: TextInputType.emailAddress,
-                          textInputAction: TextInputAction.next,
-                          autofillHints: const [AutofillHints.email],
-                          style: GoogleFonts.poppins(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w500,
-                            color: Colors.black87,
-                          ),
-                          decoration: InputDecoration(
-                            filled: true,
-                            fillColor: const Color(0xFFCAEEEF),
-                            hintText: 'Email address',
-                            hintStyle: GoogleFonts.poppins(color: Colors.black54, fontSize: 14),
-                            prefixIcon: Padding(
-                              padding: const EdgeInsets.all(12),
-                               child: Image.asset(
-                                'assets/images/mark_email_unread.png',
-                                height: 22,
-                                errorBuilder: (context, error, stackTrace) => const Icon(Icons.email, color: Colors.black54),
+                    child: AutofillGroup(
+                      child: Column(
+                        children: [
+                          // Email TextField
+                          TextField(
+                            controller: _emailController,
+                            keyboardType: TextInputType.emailAddress,
+                            textInputAction: TextInputAction.next,
+                            autofillHints: const [AutofillHints.email, AutofillHints.username],
+                            style: GoogleFonts.poppins(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                              color: Colors.black87,
+                            ),
+                            decoration: InputDecoration(
+                              filled: true,
+                              fillColor: const Color(0xFFCAEEEF),
+                              hintText: 'Email address',
+                              hintStyle: GoogleFonts.poppins(color: Colors.black54, fontSize: 13.5),
+                              prefixIcon: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Image.asset(
+                                  'assets/images/mark_email_unread.png',
+                                  height: 20,
+                                  errorBuilder: (context, error, stackTrace) => const Icon(Icons.email, color: Colors.black54, size: 20),
+                                ),
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                vertical: 15,
+                                horizontal: 16,
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(30),
+                                borderSide: BorderSide.none,
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(30),
+                                borderSide: BorderSide.none,
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(30),
+                                borderSide: const BorderSide(color: Color(0xFF00675B), width: 1.5),
                               ),
                             ),
-                            contentPadding: const EdgeInsets.symmetric(
-                              vertical: 18,
-                              horizontal: 16,
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(30),
-                              borderSide: BorderSide.none,
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(30),
-                              borderSide: BorderSide.none,
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(30),
-                              borderSide: const BorderSide(color: Color(0xFF00675B), width: 1.5),
-                            ),
                           ),
-                        ),
-                        const SizedBox(height: 16),
+                          const SizedBox(height: 14),
 
-                        // Password TextField
-                        TextField(
-                          controller: _passwordController,
-                          obscureText: _obscurePassword,
-                          textInputAction: TextInputAction.done,
-                          onSubmitted: (_) {
-                            if (!_isLoading) _login();
-                          },
-                          style: GoogleFonts.poppins(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w500,
-                            color: Colors.black87,
-                          ),
-                          decoration: InputDecoration(
-                            filled: true,
-                            fillColor: const Color(0xFFCAEEEF),
-                            hintText: 'Password',
-                            hintStyle: GoogleFonts.poppins(color: Colors.black54, fontSize: 14),
-                            prefixIcon: Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: Image.asset(
-                                'assets/images/Lock.png',
-                                height: 22,
-                                errorBuilder: (context, error, stackTrace) => const Icon(Icons.lock, color: Colors.black54),
+                          // Password TextField
+                          TextField(
+                            controller: _passwordController,
+                            obscureText: _obscurePassword,
+                            textInputAction: TextInputAction.done,
+                            autofillHints: const [AutofillHints.password],
+                            onSubmitted: (_) {
+                              if (!_isLoading) _login();
+                            },
+                            style: GoogleFonts.poppins(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                              color: Colors.black87,
+                            ),
+                            decoration: InputDecoration(
+                              filled: true,
+                              fillColor: const Color(0xFFCAEEEF),
+                              hintText: 'Password',
+                              hintStyle: GoogleFonts.poppins(color: Colors.black54, fontSize: 13.5),
+                              prefixIcon: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Image.asset(
+                                  'assets/images/Lock.png',
+                                  height: 20,
+                                  errorBuilder: (context, error, stackTrace) => const Icon(Icons.lock, color: Colors.black54, size: 20),
+                                ),
+                              ),
+                              suffixIcon: IconButton(
+                                icon: Icon(
+                                  _obscurePassword
+                                      ? Icons.visibility_off
+                                      : Icons.visibility,
+                                  color: Colors.black54,
+                                  size: 20,
+                                ),
+                                onPressed: () {
+                                  setState(() {
+                                    _obscurePassword = !_obscurePassword;
+                                  });
+                                },
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                vertical: 15,
+                                horizontal: 16,
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(30),
+                                borderSide: BorderSide.none,
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(30),
+                                borderSide: BorderSide.none,
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(30),
+                                borderSide: const BorderSide(color: Color(0xFF00675B), width: 1.5),
                               ),
                             ),
-                            suffixIcon: IconButton(
-                              icon: Icon(
-                                _obscurePassword
-                                    ? Icons.visibility_off
-                                    : Icons.visibility,
-                                color: Colors.black54,
-                              ),
-                              onPressed: () {
-                                setState(() {
-                                  _obscurePassword = !_obscurePassword;
-                                });
-                              },
-                            ),
-                            contentPadding: const EdgeInsets.symmetric(
-                              vertical: 18,
-                              horizontal: 16,
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(30),
-                              borderSide: BorderSide.none,
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(30),
-                              borderSide: BorderSide.none,
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(30),
-                              borderSide: const BorderSide(color: Color(0xFF00675B), width: 1.5),
-                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
 

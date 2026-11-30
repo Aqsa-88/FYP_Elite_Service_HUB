@@ -4,6 +4,7 @@ import 'package:elite_services_hub/widgets/animated_button.dart';
 import 'package:elite_services_hub/services/firestore_service.dart';
 import 'package:elite_services_hub/models/service_model.dart';
 import 'package:elite_services_hub/utils/image_utils.dart';
+import 'package:elite_services_hub/utils/validators.dart';
 
 class MyActiveServiceScreen extends StatefulWidget {
   const MyActiveServiceScreen({super.key});
@@ -236,9 +237,26 @@ class _HoverServiceCardState extends State<_HoverServiceCard> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(widget.service.categoryId, style: TextStyle(color: widget.primaryColor, fontWeight: FontWeight.bold)),
-                      Text(widget.service.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-                      Text("PKR ${widget.service.price}", style: TextStyle(color: statusColor, fontWeight: FontWeight.bold)),
+                      Text(
+                        widget.service.categoryId,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: widget.primaryColor, fontSize: 12.5, fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        widget.service.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        AppValidators.formatPkr(widget.service.price),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: statusColor, fontSize: 13.5, fontWeight: FontWeight.bold),
+                      ),
                     ],
                   ),
                 ),
@@ -248,33 +266,43 @@ class _HoverServiceCardState extends State<_HoverServiceCard> {
             Text(widget.service.description, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
             const SizedBox(height: 10),
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text("Booking Status :", style: TextStyle(fontWeight: FontWeight.bold)),
-                Text(status, style: TextStyle(color: statusColor, fontWeight: FontWeight.bold)),
+                const Text("Status :", style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    status,
+                    textAlign: TextAlign.end,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 13, color: statusColor, fontWeight: FontWeight.bold),
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 12),
 
             // --- BUTTON LOGIC ---
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                // EDIT BUTTON
-                AnimatedButton(
-                  onPressed: () {
-                    Navigator.pushNamed(context, '/add_services', arguments: widget.service);
-                  },
-                  text: "Edit",
-                  color: Colors.orange.shade700,
-                  width: 100,
-                  height: 35,
-                  fontSize: 12,
-                ),
-                const SizedBox(width: 10),
-                // If it's your active service, standard action is Deactivate
-                _actionBtn("Deactivate", Icons.cancel, Colors.red.shade700, widget.onDeactivate),
-              ],
+            Align(
+              alignment: Alignment.centerRight,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.end,
+                children: [
+                  AnimatedButton(
+                    onPressed: () {
+                      Navigator.pushNamed(context, '/add_services', arguments: widget.service);
+                    },
+                    text: "Edit",
+                    color: Colors.orange.shade700,
+                    width: 92,
+                    height: 36,
+                    fontSize: 12,
+                  ),
+                  _actionBtn("Deactivate", Icons.cancel, Colors.red.shade700, widget.onDeactivate),
+                ],
+              ),
             ),
           ],
         ),
@@ -287,8 +315,8 @@ class _HoverServiceCardState extends State<_HoverServiceCard> {
       onPressed: tap,
       text: label,
       color: col,
-      width: 100,
-      height: 35,
+      width: 112,
+      height: 36,
       fontSize: 12,
     );
   }

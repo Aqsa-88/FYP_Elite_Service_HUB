@@ -159,8 +159,8 @@ class _TransactionCardItemState extends State<TransactionCardItem> {
     final statusText = widget.transaction.status;
     final dateStr = DateFormat('dd-MM-yyyy').format(widget.transaction.timestamp);
 
-    const labelStyle = TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: Colors.black87);
-    const valueStyle = TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black);
+    const labelStyle = TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Colors.black54);
+    const valueStyle = TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: Colors.black87);
 
     return MouseRegion(
       onEnter: (_) => setState(() => _isHovered = true),
@@ -193,9 +193,11 @@ class _TransactionCardItemState extends State<TransactionCardItem> {
           children: [
             Text(
               widget.transaction.title,
-              style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             Builder(builder: (_) {
               final isBoost = widget.transaction.title.toLowerCase().startsWith('ad boost');
               final gross = widget.transaction.grossAmount ??
@@ -206,10 +208,10 @@ class _TransactionCardItemState extends State<TransactionCardItem> {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildRow("Gross Amount :", "PKR ${widget.transaction.amount}", labelStyle, valueStyle),
+                  _buildRow("Gross Amount :", AppValidators.formatPkr(widget.transaction.amount), labelStyle, valueStyle),
                   if (!isBoost && gross > 0) ...[
-                    _buildRow("10% Admin Fee :", "- PKR ${fee.toStringAsFixed(0)}", labelStyle.copyWith(fontSize: 13.5, color: AppColors.textMuted), valueStyle.copyWith(fontSize: 13.5, color: AppColors.warning)),
-                    _buildRow("Your Net (90%) :", "PKR ${net.toStringAsFixed(0)}", labelStyle.copyWith(fontSize: 14, color: AppColors.primary), valueStyle.copyWith(fontSize: 15, color: AppColors.primary)),
+                    _buildRow("10% Admin Fee :", "- PKR ${fee.toStringAsFixed(0)}", labelStyle.copyWith(fontSize: 12.5, color: AppColors.textMuted), valueStyle.copyWith(fontSize: 12.5, color: AppColors.warning)),
+                    _buildRow("Your Net (90%) :", "PKR ${net.toStringAsFixed(0)}", labelStyle.copyWith(fontSize: 13, color: AppColors.primary), valueStyle.copyWith(fontSize: 13.5, color: AppColors.primary)),
                   ],
                 ],
               );
@@ -239,12 +241,21 @@ class _TransactionCardItemState extends State<TransactionCardItem> {
 
   Widget _buildRow(String label, String value, TextStyle lStyle, TextStyle vStyle) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.only(bottom: 5),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label, style: lStyle),
-          Text(value, style: vStyle),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: vStyle,
+            ),
+          ),
         ],
       ),
     );

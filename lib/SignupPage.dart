@@ -155,7 +155,7 @@ class _SignupPageState extends State<SignupPage> {
                       'Signup',
                       style: GoogleFonts.poppins(
                         fontWeight: FontWeight.bold,
-                        fontSize: 28,
+                        fontSize: 22,
                         color: Colors.black,
                       ),
                     ),
@@ -316,7 +316,7 @@ class _SignupPageState extends State<SignupPage> {
       keyboardType: keyboardType,
       autofillHints: autofillHints,
       style: GoogleFonts.poppins(
-        fontSize: 16,
+        fontSize: 14,
         fontWeight: FontWeight.w500,
         color: Colors.black87,
       ),
@@ -324,18 +324,18 @@ class _SignupPageState extends State<SignupPage> {
         filled: true,
         fillColor: const Color(0xFFCAEEEF),
         hintText: hintText,
-        hintStyle: GoogleFonts.poppins(color: Colors.black54, fontSize: 14),
+        hintStyle: GoogleFonts.poppins(color: Colors.black54, fontSize: 13.5),
         prefixIcon: Padding(
           padding: const EdgeInsets.all(12),
           child: Image.asset(
             iconPath,
-            height: 22,
-            errorBuilder: (context, error, stackTrace) => const Icon(Icons.info, color: Colors.black54),
+            height: 20,
+            errorBuilder: (context, error, stackTrace) => const Icon(Icons.info, color: Colors.black54, size: 20),
           ),
         ),
         suffixIcon: suffixIcon,
         contentPadding: const EdgeInsets.symmetric(
-          vertical: 18,
+          vertical: 15,
           horizontal: 16,
         ),
         border: OutlineInputBorder(

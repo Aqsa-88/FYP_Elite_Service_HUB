@@ -19,7 +19,7 @@ class AppColors {
 
 /// Centralized Typography, Material 3 ThemeData, and Smooth Route Transitions.
 class AppTheme {
-  static TextStyle headingStyle({double size = 20, Color color = AppColors.textPrimary}) =>
+  static TextStyle headingStyle({double size = 18, Color color = AppColors.textPrimary}) =>
       GoogleFonts.poppins(
         fontSize: size,
         fontWeight: FontWeight.w700,
@@ -29,12 +29,12 @@ class AppTheme {
 
   static TextStyle sectionTitleStyle({Color color = AppColors.textPrimary}) =>
       GoogleFonts.poppins(
-        fontSize: 17,
+        fontSize: 15.5,
         fontWeight: FontWeight.w700,
         color: color,
       );
 
-  static TextStyle bodyStyle({double size = 14, Color color = AppColors.textPrimary, FontWeight weight = FontWeight.w400}) =>
+  static TextStyle bodyStyle({double size = 13.5, Color color = AppColors.textPrimary, FontWeight weight = FontWeight.w400}) =>
       GoogleFonts.poppins(
         fontSize: size,
         fontWeight: weight,
@@ -60,7 +60,7 @@ class AppTheme {
               onPressed: () => Navigator.maybePop(context),
             )
           : null,
-      title: Text(title, style: headingStyle(size: 20)),
+      title: Text(title, style: headingStyle(size: 18)),
       actions: actions,
     );
   }
@@ -79,42 +79,53 @@ class AppTheme {
         surface: AppColors.card,
         error: AppColors.danger,
       ),
-      textTheme: baseText.apply(
-        bodyColor: AppColors.textPrimary,
-        displayColor: AppColors.textPrimary,
-      ),
+      textTheme: baseText
+          .copyWith(
+            headlineMedium: baseText.headlineMedium?.copyWith(fontSize: 20, fontWeight: FontWeight.w700),
+            headlineSmall: baseText.headlineSmall?.copyWith(fontSize: 17.5, fontWeight: FontWeight.w700),
+            titleLarge: baseText.titleLarge?.copyWith(fontSize: 15.5, fontWeight: FontWeight.w700),
+            titleMedium: baseText.titleMedium?.copyWith(fontSize: 14, fontWeight: FontWeight.w600),
+            titleSmall: baseText.titleSmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
+            bodyLarge: baseText.bodyLarge?.copyWith(fontSize: 13.5),
+            bodyMedium: baseText.bodyMedium?.copyWith(fontSize: 13),
+            bodySmall: baseText.bodySmall?.copyWith(fontSize: 11.5),
+          )
+          .apply(
+            bodyColor: AppColors.textPrimary,
+            displayColor: AppColors.textPrimary,
+          ),
       appBarTheme: AppBarTheme(
         backgroundColor: AppColors.card,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         iconTheme: const IconThemeData(color: AppColors.textPrimary, size: 20),
-        titleTextStyle: headingStyle(size: 20),
+        titleTextStyle: headingStyle(size: 18),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
           elevation: 0,
-          minimumSize: const Size(0, 46),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          minimumSize: const Size(0, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-          textStyle: GoogleFonts.poppins(fontSize: 14.5, fontWeight: FontWeight.w600),
+          textStyle: GoogleFonts.poppins(fontSize: 13.5, fontWeight: FontWeight.w600),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.primary,
           side: const BorderSide(color: AppColors.primary, width: 1.3),
-          minimumSize: const Size(0, 44),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+          minimumSize: const Size(0, 42),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-          textStyle: GoogleFonts.poppins(fontSize: 13.5, fontWeight: FontWeight.w600),
+          textStyle: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w600),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: AppColors.primary,
-          textStyle: GoogleFonts.poppins(fontSize: 13.5, fontWeight: FontWeight.w600),
+          textStyle: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w600),
         ),
       ),
       cardTheme: CardThemeData(
@@ -130,8 +141,8 @@ class AppTheme {
         backgroundColor: AppColors.card,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        titleTextStyle: headingStyle(size: 18),
-        contentTextStyle: bodyStyle(size: 13.5, color: AppColors.textMuted),
+        titleTextStyle: headingStyle(size: 16.5),
+        contentTextStyle: bodyStyle(size: 13, color: AppColors.textMuted),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,

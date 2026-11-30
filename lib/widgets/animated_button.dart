@@ -20,8 +20,8 @@ class AnimatedButton extends StatefulWidget {
     this.color = const Color(0xFF00675B), // Teal Green default
     this.textColor = Colors.white,
     this.width,
-    this.height = 46,
-    this.fontSize = 14.5,
+    this.height = 44,
+    this.fontSize = 13.5,
     this.fontWeight = FontWeight.w600,
     this.borderRadius = 30.0,
     this.padding,
@@ -59,11 +59,9 @@ class _AnimatedButtonState extends State<AnimatedButton>
     _controller.forward();
   }
 
-  void _onTapUp(TapUpDetails details) {
+  void _onTap() {
     _controller.reverse();
-    if (widget.onPressed != null) {
-      widget.onPressed!();
-    }
+    widget.onPressed?.call();
   }
 
   void _onTapCancel() {
@@ -94,8 +92,9 @@ class _AnimatedButtonState extends State<AnimatedButton>
           onEnter: (_) => setState(() => _hovered = true),
           onExit: (_) => setState(() => _hovered = false),
           child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
             onTapDown: isEnabled ? _onTapDown : null,
-            onTapUp: isEnabled ? _onTapUp : null,
+            onTap: isEnabled ? _onTap : null,
             onTapCancel: isEnabled ? _onTapCancel : null,
             child: ScaleTransition(
               scale: _scaleAnimation,
@@ -103,9 +102,9 @@ class _AnimatedButtonState extends State<AnimatedButton>
                 duration: const Duration(milliseconds: 160),
                 width: widget.width,
                 height: widget.height,
-                padding: widget.padding ?? const EdgeInsets.symmetric(horizontal: 18),
+                padding: widget.padding ?? const EdgeInsets.symmetric(horizontal: 14),
                 decoration: BoxDecoration(
-                  color: !isEnabled ? Colors.grey : widget.color,
+                  color: !isEnabled ? Colors.grey.shade400 : widget.color,
                   borderRadius: BorderRadius.circular(widget.borderRadius),
                   boxShadow: !isEnabled
                       ? []
@@ -118,12 +117,19 @@ class _AnimatedButtonState extends State<AnimatedButton>
                         ],
                 ),
                 alignment: Alignment.center,
-                child: Text(
-                  widget.text,
-                  style: GoogleFonts.poppins(
-                    fontSize: widget.fontSize,
-                    fontWeight: widget.fontWeight,
-                    color: widget.textColor,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    widget.text,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.poppins(
+                      fontSize: widget.fontSize,
+                      fontWeight: widget.fontWeight,
+                      color: widget.textColor,
+                    ),
                   ),
                 ),
               ),

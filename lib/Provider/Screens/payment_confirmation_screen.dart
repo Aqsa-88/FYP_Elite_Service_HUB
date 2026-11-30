@@ -6,6 +6,7 @@ import 'package:elite_services_hub/constants/app_categories.dart';
 import 'package:elite_services_hub/models/service_model.dart';
 import 'package:elite_services_hub/services/firestore_service.dart';
 import 'package:elite_services_hub/theme/app_theme.dart';
+import 'package:elite_services_hub/utils/validators.dart';
 
 class PaymentConfirmationScreen extends StatelessWidget {
   final ServiceModel? service;
@@ -90,10 +91,10 @@ class PaymentConfirmationScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text("Service Info:", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const Text("Service Info:", style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold)),
             const Divider(height: 20, color: Colors.transparent),
             _buildDetailRow("Service Name:", target.title),
-            _buildDetailRow("Price:", "PKR ${target.price}", isSub: true),
+            _buildDetailRow("Price:", AppValidators.formatPkr(target.price), isSub: true),
             const Divider(height: 10, thickness: 1, color: Colors.grey),
             _buildDetailRow("Boost Plan:", plan['label'].toString(), isSub: true),
             _buildDetailRow("Total Fee:", "PKR ${plan['price']}", isTotal: true),
@@ -160,7 +161,7 @@ class PaymentConfirmationScreen extends StatelessWidget {
               text: "Proceed to Payment",
               color: primaryColor,
               height: 44,
-              fontSize: 14,
+              fontSize: 13,
             ),
           ),
           const SizedBox(width: 12),
@@ -177,7 +178,7 @@ class PaymentConfirmationScreen extends StatelessWidget {
                 ),
                 elevation: 0,
               ),
-              child: const Text("Cancel", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+              child: const Text("Cancel", style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
             ),
           ),
         ],

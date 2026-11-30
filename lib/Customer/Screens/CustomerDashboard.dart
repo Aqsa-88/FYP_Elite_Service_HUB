@@ -4,6 +4,7 @@ import '../../models/service_model.dart';
 import '../../models/transaction_model.dart'; // Added for TransactionModel
 import '../../services/firestore_service.dart';
 import '../../utils/image_utils.dart';
+import '../../utils/validators.dart';
 import '../../widgets/email_verification_banner.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 import 'user_custom_nav_bar.dart';
@@ -484,7 +485,7 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                                   children: [
                                     ClipRRect(
                                       borderRadius: BorderRadius.circular(12), // Rounded corners for image
-                                      child: _buildServiceImage(service, double.infinity, 90),
+                                      child: _buildServiceImage(service, double.infinity, 84),
                                     ),
                                     if (service.hasActiveBoost)
                                       Positioned(
@@ -520,9 +521,11 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                                     ),
-                                    const SizedBox(height: 4),
+                                    const SizedBox(height: 3),
                                     Text(
-                                      "PKR ${service.price}",
+                                      AppValidators.formatPkr(service.price),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
                                         color: Color(0xFF00675B),
                                         fontWeight: FontWeight.bold,
@@ -593,9 +596,9 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                   final price = booking['price'] ?? '0';
 
                   return ActiveBookingCard(
-                    imageWidget: _buildBookingImage(serviceImage, 150, 100),
+                    imageWidget: _buildBookingImage(serviceImage, 96, 86),
                     title: title,
-                    price: "PKR $price",
+                    price: AppValidators.formatPkr(price.toString()),
                     onViewDetails: () {
                       _showBookingDetailsDialog(context, booking);
                     },
@@ -1036,54 +1039,53 @@ class TransactionHistoryCard extends StatelessWidget {
             eventName,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5),
           ),
-          const SizedBox(height: 10),
-          Column(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          const SizedBox(height: 8),
+          Row(
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Amount:',
-                    style: TextStyle(color: Colors.grey, fontSize: 13),
-                  ),
-                  SizedBox(width: 30),
-                  Text(
-                    amount,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 15,
-                    ),
-                  ),
-                ],
+              const Text(
+                'Amount',
+                style: TextStyle(color: Colors.grey, fontSize: 12.5),
               ),
-              Column(
-                children: [
-                   Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  const Text(
-                    'Status:',
-                    style: TextStyle(color: Colors.grey, fontSize: 13),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  amount,
+                  textAlign: TextAlign.end,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13.5,
                   ),
-                  SizedBox(width: 36),
-                  Text(
-                    status,
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 15,
-                      color: (status == 'Delivered' || status == 'Completed')
-                          ? Colors.green
-                          : Colors.orange,
-                    ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              const Text(
+                'Status',
+                style: TextStyle(color: Colors.grey, fontSize: 12.5),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  status,
+                  textAlign: TextAlign.end,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                    color: (status == 'Delivered' || status == 'Completed')
+                        ? Colors.green
+                        : Colors.orange.shade800,
                   ),
-                ],
+                ),
               ),
-                ],
-              ),
-             
             ],
           ),
         ],
@@ -1130,7 +1132,7 @@ class ActiveBookingCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(10),
             child: imageWidget,
           ),
-          const SizedBox(width: 15),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1141,22 +1143,26 @@ class ActiveBookingCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
-                    fontSize: 16,
+                    fontSize: 14.5,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   price,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: Colors.blueAccent,
+                    color: Color(0xFF00675B),
                     fontWeight: FontWeight.bold,
+                    fontSize: 13,
                   ),
                 ),
                 const SizedBox(height: 8),
-                GestureDetector(
-                  onTap: onViewDetails,
-                  child: Align(
-                    alignment: Alignment.bottomRight,
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: InkWell(
+                    onTap: onViewDetails,
+                    borderRadius: BorderRadius.circular(22),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
@@ -1168,7 +1174,9 @@ class ActiveBookingCard extends StatelessWidget {
                       ),
                       child: const Text(
                         'View Details',
-                        style: TextStyle(color: Colors.white, fontSize: 12),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600),
                       ),
                     ),
                   ),

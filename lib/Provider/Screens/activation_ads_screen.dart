@@ -148,7 +148,7 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text("Service Info:", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const Text("Service Info:", style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold)),
             const Divider(height: 10, color: Colors.transparent),
             Text(subtitle, style: TextStyle(fontSize: 14, color: Colors.grey.shade700, height: 1.4)),
             const Divider(height: 20, color: Colors.transparent),
@@ -176,8 +176,8 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 18),
-        const Text("Select Boost Duration", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 16),
+        const Text("Select Boost Duration", style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
         ...List.generate(AppCategories.boostOptions.length, (i) {
           final opt = AppCategories.boostOptions[i];
@@ -193,10 +193,10 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
               groupValue: _selectedPlanIdx,
               activeColor: primaryColor,
               onChanged: (val) => setState(() => _selectedPlanIdx = val ?? 0),
-              title: Text(opt['label'].toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
+              title: Text(opt['label'].toString(), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
               secondary: Text(
                 "PKR ${opt['price']}",
-                style: TextStyle(fontWeight: FontWeight.bold, color: primaryColor),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: primaryColor),
               ),
             ),
           );
@@ -209,13 +209,13 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 18),
-        const Text("Select Payment Method", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 16),
+        const Text("Select Payment Method", style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold)),
         const SizedBox(height: 10),
         GridView.count(
           shrinkWrap: true,
           crossAxisCount: 2,
-          childAspectRatio: 2.5,
+          childAspectRatio: 2.4,
           crossAxisSpacing: 10,
           mainAxisSpacing: 10,
           physics: const NeverScrollableScrollPhysics(),
@@ -235,7 +235,7 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
     return GestureDetector(
       onTap: () => setState(() => _selectedMethod = method),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: BoxDecoration(
           color: isSelected ? primaryColor.withValues(alpha: 0.1) : Colors.white,
           borderRadius: BorderRadius.circular(10),
@@ -246,12 +246,15 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
         ),
         child: Row(
           children: [
-            Icon(icon, color: isSelected ? primaryColor : Colors.black87),
-            const SizedBox(width: 8),
+            Icon(icon, size: 18, color: isSelected ? primaryColor : Colors.black87),
+            const SizedBox(width: 6),
             Expanded(
               child: Text(
                 title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
+                  fontSize: 12.5,
                   color: isSelected ? primaryColor : Colors.black87,
                   fontWeight: FontWeight.w600,
                 ),
@@ -260,6 +263,7 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
             Radio<PaymentMethod>(
               value: method,
               groupValue: _selectedMethod,
+              visualDensity: VisualDensity.compact,
               onChanged: (val) => setState(() => _selectedMethod = val),
               activeColor: primaryColor,
             ),
@@ -378,17 +382,18 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 const SizedBox(height: 40),
-                Icon(Icons.check_circle_outline, color: primaryColor, size: 100),
-                const SizedBox(height: 20),
+                Icon(Icons.check_circle_outline, color: primaryColor, size: 78),
+                const SizedBox(height: 16),
                 const Text(
                   "Ad Boost Activated!",
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.black87),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black87),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 Text(
                   "Your featured ad boost has been saved and Admin has been notified.",
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 15, color: Colors.grey.shade600),
+                  style: TextStyle(fontSize: 13.5, color: Colors.grey.shade600),
                 ),
                 const SizedBox(height: 30),
                 if (activeService != null)

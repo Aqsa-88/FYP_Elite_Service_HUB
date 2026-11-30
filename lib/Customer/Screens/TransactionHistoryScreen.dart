@@ -144,9 +144,12 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
               Expanded(
                 child: Text(
                   transaction.title,
-                  style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 15.5, color: AppColors.textPrimary),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 14.5, color: AppColors.textPrimary),
                 ),
               ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                 decoration: BoxDecoration(
@@ -155,13 +158,18 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
                 ),
                 child: Text(
                   transaction.status,
-                  style: GoogleFonts.poppins(fontWeight: FontWeight.w600, fontSize: 11.5, color: statusColor),
+                  style: GoogleFonts.poppins(fontWeight: FontWeight.w600, fontSize: 11, color: statusColor),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 8.0),
-          Text('Amount: PKR ${transaction.amount}', style: GoogleFonts.poppins(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.primary)),
+          Text(
+            'Amount: ${AppValidators.formatPkr(transaction.amount)}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.primary),
+          ),
           if (adminFee > 0 && !transaction.title.toLowerCase().startsWith('ad boost'))
             Text(
               'Includes 10% Platform Fee (PKR ${adminFee.toStringAsFixed(0)} → Admin Account)',
@@ -169,40 +177,44 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
             ),
           const SizedBox(height: 2.0),
           Text('Date: $dateStr', style: GoogleFonts.poppins(fontSize: 12, color: AppColors.textMuted)),
-          const SizedBox(height: 14.0),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              OutlinedButton.icon(
-                onPressed: () => _showReceiptDialog(transaction, dateStr),
-                icon: const Icon(Icons.receipt_long, size: 16, color: AppColors.primary),
-                label: Text('Receipt', style: GoogleFonts.poppins(color: AppColors.primary, fontSize: 12.5, fontWeight: FontWeight.w600)),
-                style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: AppColors.primary),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-                  minimumSize: const Size(94, 36),
+          const SizedBox(height: 12.0),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.end,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () => _showReceiptDialog(transaction, dateStr),
+                  icon: const Icon(Icons.receipt_long, size: 15, color: AppColors.primary),
+                  label: Text('Receipt', style: GoogleFonts.poppins(color: AppColors.primary, fontSize: 12, fontWeight: FontWeight.w600)),
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: AppColors.primary),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                    minimumSize: const Size(88, 36),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              AnimatedButton(
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => FeedbackScreen(
-                        transactionTitle: transaction.title,
-                        bookingId: transaction.bookingId,
+                AnimatedButton(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => FeedbackScreen(
+                          transactionTitle: transaction.title,
+                          bookingId: transaction.bookingId,
+                        ),
                       ),
-                    ),
-                  );
-                },
-                text: 'Feedback',
-                color: AppColors.primary,
-                width: 106,
-                height: 36,
-                fontSize: 12.5,
-              ),
-            ],
+                    );
+                  },
+                  text: 'Feedback',
+                  color: AppColors.primary,
+                  width: 102,
+                  height: 36,
+                  fontSize: 12,
+                ),
+              ],
+            ),
           ),
         ],
       ),

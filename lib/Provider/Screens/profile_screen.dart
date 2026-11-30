@@ -173,7 +173,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           "Profile",
           style: GoogleFonts.poppins(
             fontWeight: FontWeight.bold,
-            fontSize: 28,
+            fontSize: 18,
             color: Colors.black,
           ),
         ),
@@ -213,8 +213,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         Expanded(
                           child: Text(
                             _userName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.poppins(
-                              fontSize: 20,
+                              fontSize: 16,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -336,13 +338,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
           obscureText: isPassword,
           keyboardType: keyboard,
           enabled: enabled,
-          style: GoogleFonts.poppins(),
+          style: GoogleFonts.poppins(fontSize: 13.5),
           decoration: InputDecoration(
             labelText: label,
-            labelStyle: GoogleFonts.poppins(),
-            prefixIcon: Icon(icon, color: primaryColor),
+            labelStyle: GoogleFonts.poppins(fontSize: 13.5),
+            prefixIcon: Icon(icon, color: primaryColor, size: 20),
             filled: true,
             fillColor: Colors.white,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
             focusedBorder: OutlineInputBorder(
               borderSide: BorderSide(color: primaryColor, width: 2),

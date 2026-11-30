@@ -351,7 +351,7 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.poppins(
                             fontWeight: FontWeight.bold,
-                            fontSize: 14,
+                            fontSize: 13.5,
                             color: Colors.black87,
                           ),
                         ),
@@ -375,11 +375,13 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                   
                   // Price
                   Text(
-                    'PKR ${service.price}',
+                    AppValidators.formatPkr(service.price),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.poppins(
                       fontWeight: FontWeight.bold,
-                      fontSize: 12,
-                      color: Colors.blue, // As per screenshot
+                      fontSize: 12.5,
+                      color: const Color(0xFF00675B),
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -410,7 +412,7 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                       const Icon(Icons.star, size: 12, color: Colors.amber),
                       const SizedBox(width: 4),
                       Text(
-                        service.rating.toString(),
+                        service.rating <= 0 ? 'New' : service.rating.toStringAsFixed(1),
                         style: GoogleFonts.poppins(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -446,23 +448,29 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                           }
                         },
                       ),
-                      const SizedBox(width: 12),
-                      GestureDetector(
-                        onTap: () {
-                          Navigator.pushNamed(context, '/DetailScreen', arguments: service);
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF00675B),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            'View Details',
-                            style: GoogleFonts.poppins(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: GestureDetector(
+                          onTap: () {
+                            Navigator.pushNamed(context, '/DetailScreen', arguments: service);
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF00675B),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                'View Details',
+                                maxLines: 1,
+                                style: GoogleFonts.poppins(
+                                  color: Colors.white,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
                             ),
                           ),
                         ),

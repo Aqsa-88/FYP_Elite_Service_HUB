@@ -224,8 +224,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 // --- Booking Summary Card ---
                 _buildSummaryCard(title, price, providerId),
                 
-                const SizedBox(height: 30),
-                Text('Select Payment Method', style: GoogleFonts.poppins(fontSize: 16, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 24),
+                Text('Select Payment Method', style: GoogleFonts.poppins(fontSize: 15, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 15),
 
                 // --- Payment Methods Grid ---
@@ -255,7 +255,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
                 AnimatedButton(
                   onPressed: _isProcessing ? null : () => _handlePayment(context, bookingId, title, price, providerId),
-                  text: _isProcessing ? 'Processing...' : 'Pay Now $price',
+                  text: _isProcessing ? 'Processing...' : 'Pay ${AppValidators.formatPkr(price)}',
                   color: const Color(0xFF00675B),
                 ),
                 const SizedBox(height: 30),
@@ -289,34 +289,66 @@ class _PaymentScreenState extends State<PaymentScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Service:', style: GoogleFonts.poppins(fontWeight: FontWeight.w500, color: AppColors.textMuted)),
-              Flexible(child: Text(title, style: GoogleFonts.poppins(fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis)),
+              Text('Service:', style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.textMuted)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  title,
+                  textAlign: TextAlign.end,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.poppins(fontSize: 13.5, fontWeight: FontWeight.w700),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 8),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Platform Fee (10% Admin):', style: GoogleFonts.poppins(fontSize: 12.5, color: AppColors.textMuted)),
-              Text('PKR ${split.adminFee.toStringAsFixed(0)} (Included)', style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.primaryDark)),
+              Text('Platform Fee (10%):', style: GoogleFonts.poppins(fontSize: 12.5, color: AppColors.textMuted)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'PKR ${split.adminFee.toStringAsFixed(0)} (Included)',
+                  textAlign: TextAlign.end,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.primaryDark),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 6),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Provider Net Share (90%):', style: GoogleFonts.poppins(fontSize: 12.5, color: AppColors.textMuted)),
-              Text('PKR ${split.providerNet.toStringAsFixed(0)}', style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
+              Text('Provider Share (90%):', style: GoogleFonts.poppins(fontSize: 12.5, color: AppColors.textMuted)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'PKR ${split.providerNet.toStringAsFixed(0)}',
+                  textAlign: TextAlign.end,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                ),
+              ),
             ],
           ),
           const Divider(height: 20),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Total Payable:', style: GoogleFonts.poppins(fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
-              Text('PKR ${split.gross > 0 ? split.gross.toStringAsFixed(0) : price}', style: GoogleFonts.poppins(fontWeight: FontWeight.w700, color: AppColors.primary, fontSize: 18)),
+              Text('Total Payable:', style: GoogleFonts.poppins(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  split.gross > 0 ? 'PKR ${split.gross.toStringAsFixed(0)}' : AppValidators.formatPkr(price),
+                  textAlign: TextAlign.end,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.poppins(fontWeight: FontWeight.w700, color: AppColors.primary, fontSize: 16),
+                ),
+              ),
             ],
           ),
         ],

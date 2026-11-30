@@ -8,6 +8,7 @@ import '../../widgets/app_motion.dart';
 import '../../services/firestore_service.dart';
 import '../../models/complaint.dart';
 import '../../utils/image_utils.dart';
+import '../../utils/validators.dart';
 import 'FeedbackScreen.dart';
 
 class ActiveBookingScreen extends StatefulWidget {
@@ -196,13 +197,34 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
 
           if (bookings.isEmpty) {
             return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                   Icon(Icons.calendar_today_outlined, size: 64, color: Colors.grey[300]),
-                   const SizedBox(height: 16),
-                   Text("No bookings found", style: GoogleFonts.poppins(color: Colors.grey, fontSize: 18)),
-                ],
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.calendar_today_outlined, size: 58, color: Colors.grey[300]),
+                    const SizedBox(height: 14),
+                    Text(
+                      "No bookings found",
+                      style: GoogleFonts.poppins(color: Colors.black87, fontWeight: FontWeight.w600, fontSize: 15),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      "Explore trusted providers and schedule your first service.",
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.poppins(color: Colors.grey[600], fontSize: 12.5),
+                    ),
+                    const SizedBox(height: 18),
+                    AnimatedButton(
+                      onPressed: () => Navigator.pushNamed(context, '/ListingScreen'),
+                      text: "Browse Services",
+                      color: AppColors.primary,
+                      width: 190,
+                      height: 42,
+                      fontSize: 13.5,
+                    ),
+                  ],
+                ),
               ),
             );
           }
@@ -253,11 +275,13 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                         children: [
                           Expanded(
                             child: Text(
-                              booking['title']?.toString() ?? 'Service', 
-                              style: GoogleFonts.poppins(fontWeight: FontWeight.bold, fontSize: 16),
+                              booking['title']?.toString() ?? 'Service',
+                              style: GoogleFonts.poppins(fontWeight: FontWeight.bold, fontSize: 14.5),
+                              maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
+                          const SizedBox(width: 8),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(
@@ -273,19 +297,24 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                                     ? Colors.green
                                     : (status == 'Cancelled' ? Colors.red : Colors.orange),
                                 fontWeight: FontWeight.bold,
-                                fontSize: 10,
+                                fontSize: 10.5,
                               ),
                             ),
                           ),
                         ],
                       ),
+                      const SizedBox(height: 2),
                       Text(
-                        "${booking['price'] ?? 'Price'}", 
-                        style: GoogleFonts.poppins(color: const Color(0xFF00675B), fontWeight: FontWeight.w600)
+                        AppValidators.formatPkr((booking['price'] ?? '').toString()),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.poppins(color: const Color(0xFF00675B), fontWeight: FontWeight.w600, fontSize: 13),
                       ),
                       if (booking['scheduledDate'] != null)
                         Text(
                           "Schedule: ${booking['scheduledDate']} ${booking['scheduledTime'] ?? ''}",
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.poppins(color: Colors.black87, fontSize: 11.5),
                         ),
                       Row(
@@ -316,12 +345,17 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.poppins(fontSize: 13, color: Colors.black87),
             ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                if (status == 'Pending') ...[
-                  Expanded(
-                    child: AnimatedButton(
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (status == 'Pending') ...[
+                    AnimatedButton(
                       onPressed: () {
                         Navigator.pushNamed(context, '/PaymentScreen', arguments: {
                           'bookingId': booking['id'],
@@ -330,57 +364,51 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                           'providerId': booking['providerId'],
                         });
                       },
-                      text: "Payment Now",
+                      text: "Pay Now",
                       color: const Color(0xFF00675B),
-                      height: 45,
-                      fontSize: 14,
+                      width: 114,
+                      height: 38,
+                      fontSize: 12.5,
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: AnimatedButton(
+                    AnimatedButton(
                       onPressed: () => _showCancelAndChatPopup(booking),
                       text: "Cancel",
                       color: Colors.orange[700]!,
-                      height: 45,
-                      fontSize: 14,
+                      width: 92,
+                      height: 38,
+                      fontSize: 12.5,
                     ),
-                  ),
-                  IconButton(
-                    tooltip: 'Delete',
-                    icon: Icon(Icons.delete_outline, color: Colors.red[400]),
-                    onPressed: () => _confirmDelete(booking['id']),
-                  ),
-                ],
-                if (status == 'Active' || status == 'Confirmed') ...[
-                  Expanded(
-                    child: AnimatedButton(
+                    IconButton(
+                      tooltip: 'Delete',
+                      icon: Icon(Icons.delete_outline, color: Colors.red[400]),
+                      onPressed: () => _confirmDelete(booking['id']),
+                    ),
+                  ],
+                  if (status == 'Active' || status == 'Confirmed') ...[
+                    AnimatedButton(
                       onPressed: () => _showBookingDetails(booking),
                       text: "View Details",
                       color: const Color(0xFF00675B),
-                      height: 40,
-                      fontSize: 13.5,
+                      width: 118,
+                      height: 38,
+                      fontSize: 12.5,
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: AnimatedButton(
+                    AnimatedButton(
                       onPressed: () => _showCancelAndChatPopup(booking),
                       text: "Cancel",
                       color: Colors.orange[400]!,
-                      height: 40,
-                      fontSize: 13.5,
+                      width: 92,
+                      height: 38,
+                      fontSize: 12.5,
                     ),
-                  ),
-                  IconButton(
-                    tooltip: 'Report Issue',
-                    icon: const Icon(Icons.flag_outlined, color: Colors.red),
-                    onPressed: () => _showComplaintDialog(booking),
-                  ),
-                ],
-                if (status == 'Completed') ...[
-                  Expanded(
-                    child: AnimatedButton(
+                    IconButton(
+                      tooltip: 'Report Issue',
+                      icon: const Icon(Icons.flag_outlined, color: Colors.red),
+                      onPressed: () => _showComplaintDialog(booking),
+                    ),
+                  ],
+                  if (status == 'Completed') ...[
+                    AnimatedButton(
                       onPressed: () {
                         Navigator.push(
                           context,
@@ -394,19 +422,19 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                       },
                       text: "Leave Feedback",
                       color: const Color(0xFF00675B),
-                      height: 40,
-                      fontSize: 13.5,
+                      width: 142,
+                      height: 38,
+                      fontSize: 12.5,
                     ),
-                  ),
-                  const SizedBox(width: 6),
-                  IconButton(
-                    tooltip: 'Report Issue',
-                    icon: const Icon(Icons.flag_outlined, color: Colors.red),
-                    onPressed: () => _showComplaintDialog(booking),
-                  ),
+                    IconButton(
+                      tooltip: 'Report Issue',
+                      icon: const Icon(Icons.flag_outlined, color: Colors.red),
+                      onPressed: () => _showComplaintDialog(booking),
+                    ),
+                  ],
                 ],
-              ],
-            )
+              ),
+            ),
           ],
         ),
       ),

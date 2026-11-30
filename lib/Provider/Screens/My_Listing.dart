@@ -7,6 +7,7 @@ import 'package:elite_services_hub/models/service_model.dart';
 import 'package:elite_services_hub/services/firestore_service.dart';
 import 'package:elite_services_hub/theme/app_theme.dart';
 import 'package:elite_services_hub/utils/image_utils.dart';
+import 'package:elite_services_hub/utils/validators.dart';
 
 // 1. PROVIDER LISTING MODEL - Replaced by ServiceModel from elite_services_hub/models/service_model.dart
 
@@ -73,7 +74,37 @@ class _MyListingScreenState extends State<MyListingScreen> {
                                 s.categoryId.toLowerCase().contains(_searchQuery))
                             .toList();
                     if (services.isEmpty) {
-                      return const Center(child: Text("No listings found."));
+                      return Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.storefront_outlined, size: 54, color: Colors.grey[400]),
+                              const SizedBox(height: 12),
+                              const Text(
+                                "No listings found.",
+                                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                "Create your first service listing to reach customers.",
+                                textAlign: TextAlign.center,
+                                style: TextStyle(fontSize: 12.5, color: Colors.grey[600]),
+                              ),
+                              const SizedBox(height: 16),
+                              AnimatedButton(
+                                onPressed: () => Navigator.pushNamed(context, '/add_services'),
+                                text: "Add First Service",
+                                color: tealColor,
+                                width: 190,
+                                height: 42,
+                                fontSize: 13.5,
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
                     }
 
                     return ListView.builder(
@@ -159,7 +190,12 @@ class _AnimatedListingCardState extends State<_AnimatedListingCard> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(widget.listing.categoryId, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  Text(
+                    widget.listing.categoryId,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, color: AppColors.primaryDark),
+                  ),
                   const SizedBox(height: 10),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -168,7 +204,7 @@ class _AnimatedListingCardState extends State<_AnimatedListingCard> {
                       ClipRRect(
                         borderRadius: BorderRadius.circular(8),
                         child: SizedBox(
-                          width: 100, height: 100,
+                          width: 96, height: 96,
                           child: _buildListingImage(widget.listing),
                         ),
                       ),
@@ -178,9 +214,19 @@ class _AnimatedListingCardState extends State<_AnimatedListingCard> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(widget.listing.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                            Text(
+                              widget.listing.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
+                            ),
                             const SizedBox(height: 4),
-                            Text(widget.listing.price, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: widget.tealColor)),
+                            Text(
+                              AppValidators.formatPkr(widget.listing.price),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: widget.tealColor),
+                            ),
                             const SizedBox(height: 4),
                             _buildIconText(Icons.location_on, widget.listing.location),
                             _buildIconText(
@@ -291,21 +337,23 @@ class _AnimatedListingCardState extends State<_AnimatedListingCard> {
                     builder: (ctx) {
                       final st = (widget.listing.approvedStatus ?? '').trim().toLowerCase();
                       final isApproved = widget.listing.isActive && (st == 'approved' || st == 'active');
-                      return Align(
-                        alignment: Alignment.center,
-                        child: AnimatedButton(
-                          onPressed: isApproved
-                              ? () => Navigator.pushNamed(ctx, '/activation_ads', arguments: widget.listing)
-                              : null,
-                          text: !isApproved
-                              ? "Awaiting Approval to Boost"
-                              : (widget.listing.hasActiveBoost
-                                  ? "Boosted • Renew Ad"
-                                  : (widget.listing.isFeatured ? "Boost Expired • Renew" : "Boost / Activate Ad")),
-                          color: widget.tealColor,
-                          width: 230,
-                          height: 40,
-                          fontSize: 12.5,
+                      return Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 230),
+                          child: AnimatedButton(
+                            onPressed: isApproved
+                                ? () => Navigator.pushNamed(ctx, '/activation_ads', arguments: widget.listing)
+                                : null,
+                            text: !isApproved
+                                ? "Awaiting Approval to Boost"
+                                : (widget.listing.hasActiveBoost
+                                    ? "Boosted • Renew Ad"
+                                    : (widget.listing.isFeatured ? "Boost Expired • Renew" : "Boost / Activate Ad")),
+                            color: widget.tealColor,
+                            width: double.infinity,
+                            height: 40,
+                            fontSize: 12.5,
+                          ),
                         ),
                       );
                     },
@@ -337,7 +385,14 @@ class _AnimatedListingCardState extends State<_AnimatedListingCard> {
       children: [
         Icon(icon, size: 14, color: Colors.grey),
         const SizedBox(width: 4),
-        Text(text, style: const TextStyle(fontSize: 13, color: Colors.grey)),
+        Expanded(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12.5, color: Colors.grey),
+          ),
+        ),
       ],
     );
   }

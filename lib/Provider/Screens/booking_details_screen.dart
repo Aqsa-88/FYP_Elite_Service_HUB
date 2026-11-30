@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../services/firestore_service.dart';
+import '../../utils/validators.dart';
 import 'package:intl/intl.dart';
 
 class BookingDetailsScreen extends StatefulWidget {
@@ -12,6 +13,30 @@ class BookingDetailsScreen extends StatefulWidget {
 
 class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
   final FirestoreService _firestoreService = FirestoreService();
+  final Set<String> _updatingBookingIds = <String>{};
+
+  Future<void> _updateStatus(String bookingId, String newStatus, String successMessage, Color snackColor) async {
+    if (_updatingBookingIds.contains(bookingId)) return;
+    setState(() => _updatingBookingIds.add(bookingId));
+    try {
+      await _firestoreService.updateBookingStatus(bookingId, newStatus);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(successMessage), backgroundColor: snackColor),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not update booking: $e'), backgroundColor: Colors.red),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _updatingBookingIds.remove(bookingId));
+      }
+    }
+  }
 
   // --- Theme Colors ---
   final Color primaryColor = const Color(0xFF00675B); // Teal
@@ -78,16 +103,16 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  "Booking Summary",
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black87,
+                const Expanded(
+                  child: Text(
+                    "Booking Summary",
+                    style: TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black87,
+                    ),
                   ),
                 ),
-                // Delete Button (Optional - logic to reject/delete)
-                // IconButton(icon: Icon(Icons.delete, color: Colors.red), onPressed: () {})
               ],
             ),
             const Divider(height: 20, thickness: 1),
@@ -99,7 +124,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                 if (customerUid.isEmpty) {
                   return _buildDetailRow(
                     "Customer Name",
-                    const Text("Unknown Customer", style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                    const Text("Unknown Customer", style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold)),
                   );
                 }
                 return FutureBuilder<DocumentSnapshot>(
@@ -119,7 +144,12 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                       children: [
                         _buildDetailRow(
                           "Customer Name",
-                          Text(customerName, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                          Text(
+                            customerName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
+                          ),
                         ),
                         Align(
                           alignment: Alignment.centerRight,
@@ -133,8 +163,8 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                                 'serviceTitle': booking['title']?.toString(),
                               });
                             },
-                            icon: Icon(Icons.chat_bubble_outline, size: 16, color: primaryColor),
-                            label: Text("Chat with Customer", style: TextStyle(color: primaryColor)),
+                            icon: Icon(Icons.chat_bubble_outline, size: 15, color: primaryColor),
+                            label: Text("Chat with Customer", style: TextStyle(color: primaryColor, fontSize: 12.5)),
                           ),
                         ),
                       ],
@@ -146,14 +176,21 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
 
             _buildDetailRow(
               "Service",
-              Text(booking['title'] ?? 'N/A', style: const TextStyle(fontSize: 15)),
+              Text(
+                booking['title']?.toString() ?? 'N/A',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13.5),
+              ),
             ),
             _buildDetailRow(
               "Price",
               Text(
-                booking['price'] ?? 'N/A',
+                AppValidators.formatPkr((booking['price'] ?? '').toString()),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 15,
+                  fontSize: 13.5,
                   fontWeight: FontWeight.bold,
                   color: primaryColor,
                 ),
@@ -180,62 +217,66 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
             ),
             _buildDetailRow(
               "Date",
-              Text(dateStr, style: const TextStyle(fontSize: 15)),
+              Text(dateStr, style: const TextStyle(fontSize: 13)),
             ),
             if (booking['scheduledDate'] != null)
               _buildDetailRow(
                 "Scheduled",
                 Text(
                   "${booking['scheduledDate']} ${booking['scheduledTime'] ?? ''}",
-                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: primaryColor),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: primaryColor),
                 ),
               ),
             const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                if (status.toLowerCase() == 'pending') ...[
-                  OutlinedButton(
-                    onPressed: () async {
-                      await _firestoreService.updateBookingStatus(booking['id'], 'Cancelled');
-                      if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text("Booking declined."), backgroundColor: Colors.red),
-                        );
-                      }
-                    },
-                    style: OutlinedButton.styleFrom(foregroundColor: cancelledColor),
-                    child: const Text("Decline"),
-                  ),
-                  const SizedBox(width: 8),
-                  ElevatedButton(
-                    onPressed: () async {
-                      await _firestoreService.updateBookingStatus(booking['id'], 'Confirmed');
-                      if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text("Booking accepted!"), backgroundColor: Colors.green),
-                        );
-                      }
-                    },
-                    style: ElevatedButton.styleFrom(backgroundColor: primaryColor),
-                    child: const Text("Accept", style: TextStyle(color: Colors.white)),
-                  ),
-                ] else if (status.toLowerCase() == 'active' || status.toLowerCase() == 'confirmed') ...[
-                  ElevatedButton.icon(
-                    onPressed: () async {
-                      await _firestoreService.updateBookingStatus(booking['id'], 'Completed');
-                      if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text("Booking marked Completed!"), backgroundColor: Colors.green),
-                        );
-                      }
-                    },
-                    icon: const Icon(Icons.check_circle_outline, size: 16, color: Colors.white),
-                    label: const Text("Mark Completed", style: TextStyle(color: Colors.white)),
-                    style: ElevatedButton.styleFrom(backgroundColor: confirmedColor),
-                  ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.end,
+                children: [
+                  if (status.toLowerCase() == 'pending') ...[
+                    OutlinedButton(
+                      onPressed: _updatingBookingIds.contains(booking['id'])
+                          ? null
+                          : () => _updateStatus(
+                                booking['id'].toString(),
+                                'Cancelled',
+                                'Booking declined.',
+                                Colors.red,
+                              ),
+                      style: OutlinedButton.styleFrom(foregroundColor: cancelledColor),
+                      child: const Text("Decline"),
+                    ),
+                    ElevatedButton(
+                      onPressed: _updatingBookingIds.contains(booking['id'])
+                          ? null
+                          : () => _updateStatus(
+                                booking['id'].toString(),
+                                'Confirmed',
+                                'Booking accepted!',
+                                Colors.green,
+                              ),
+                      style: ElevatedButton.styleFrom(backgroundColor: primaryColor),
+                      child: const Text("Accept", style: TextStyle(color: Colors.white)),
+                    ),
+                  ] else if (status.toLowerCase() == 'active' || status.toLowerCase() == 'confirmed') ...[
+                    ElevatedButton.icon(
+                      onPressed: _updatingBookingIds.contains(booking['id'])
+                          ? null
+                          : () => _updateStatus(
+                                booking['id'].toString(),
+                                'Completed',
+                                'Booking marked Completed!',
+                                Colors.green,
+                              ),
+                      icon: const Icon(Icons.check_circle_outline, size: 16, color: Colors.white),
+                      label: const Text("Mark Completed", style: TextStyle(color: Colors.white)),
+                      style: ElevatedButton.styleFrom(backgroundColor: confirmedColor),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ],
         ),
@@ -251,12 +292,12 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 120, 
+            width: 110,
             child: Text(
               label,
               style: const TextStyle(
                 fontWeight: FontWeight.w500,
-                fontSize: 15,
+                fontSize: 13.5,
                 color: Colors.black54,
               ),
             ),
@@ -284,7 +325,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
           icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text("Booking Details", style: TextStyle(fontWeight: FontWeight.w700, fontSize: 20, color: Color(0xFF1E293B))),
+        title: const Text("Booking Details", style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18, color: Color(0xFF1E293B))),
       ),
       body: SafeArea(
         child: Padding(

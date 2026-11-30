@@ -6,6 +6,7 @@ import 'package:elite_services_hub/widgets/app_motion.dart';
 import 'package:elite_services_hub/services/firestore_service.dart';
 import 'package:elite_services_hub/models/service_model.dart';
 import 'package:elite_services_hub/theme/app_theme.dart';
+import 'package:elite_services_hub/utils/validators.dart';
 
 class ApproveServicesScreen extends StatefulWidget {
   const ApproveServicesScreen({super.key});
@@ -223,11 +224,26 @@ class _AnimatedServiceCardState extends State<_AnimatedServiceCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(widget.service.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            Text(
+              widget.service.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+            ),
             const SizedBox(height: 4),
-            Text("Category: ${widget.service.categoryId}", style: TextStyle(color: Colors.grey.shade600)),
-             const SizedBox(height: 4),
-             Text("Price: PKR ${widget.service.price}", style: const TextStyle(fontWeight: FontWeight.w500)),
+            Text(
+              "Category: ${widget.service.categoryId}",
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              "Price: ${AppValidators.formatPkr(widget.service.price)}",
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+            ),
             const SizedBox(height: 8),
             Row(
               children: [

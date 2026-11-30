@@ -160,13 +160,16 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
             Expanded(
               child: Text(
                 widget.service.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: GoogleFonts.poppins(
-                  fontSize: 24,
+                  fontSize: 18,
                   fontWeight: FontWeight.bold,
                   color: Colors.black,
                 ),
               ),
             ),
+            const SizedBox(width: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
@@ -178,8 +181,9 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                   const Icon(Icons.star, color: Colors.orange, size: 18),
                   const SizedBox(width: 4),
                   Text(
-                    widget.service.rating.toString(),
+                    widget.service.rating <= 0 ? 'New' : widget.service.rating.toStringAsFixed(1),
                     style: GoogleFonts.poppins(
+                      fontSize: 13,
                       fontWeight: FontWeight.bold,
                       color: const Color(0xFF00675B),
                     ),
@@ -192,22 +196,26 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
         const SizedBox(height: 8),
         Row(
           children: [
-            const Icon(Icons.location_on, color: Color(0xFF00675B), size: 18),
+            const Icon(Icons.location_on, color: Color(0xFF00675B), size: 17),
             const SizedBox(width: 4),
-            Text(
-              widget.service.location,
-              style: GoogleFonts.poppins(
-                fontSize: 14,
-                color: Colors.grey[600],
+            Expanded(
+              child: Text(
+                widget.service.location,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.poppins(
+                  fontSize: 13.5,
+                  color: Colors.grey[600],
+                ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         Text(
-          widget.service.price,
+          AppValidators.formatPkr(widget.service.price),
           style: GoogleFonts.poppins(
-            fontSize: 22,
+            fontSize: 17,
             fontWeight: FontWeight.bold,
             color: const Color(0xFF00675B),
           ),
@@ -228,7 +236,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
             Text(
               'Description',
               style: GoogleFonts.poppins(
-                fontSize: 18,
+                fontSize: 15,
                 fontWeight: FontWeight.bold,
                 color: Colors.black,
               ),
@@ -237,23 +245,27 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
             Text(
               widget.service.description,
               style: GoogleFonts.poppins(
-                fontSize: 14,
+                fontSize: 13.5,
                 color: Colors.grey[700],
-                height: 1.6,
+                height: 1.55,
               ),
             ),
             if (widget.service.timeRange != null) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               Row(
                 children: [
-                  const Icon(Icons.access_time_filled, color: Color(0xFF00675B), size: 18),
+                  const Icon(Icons.access_time_filled, color: Color(0xFF00675B), size: 17),
                   const SizedBox(width: 8),
-                  Text(
-                    'Available: ${widget.service.timeRange}',
-                    style: GoogleFonts.poppins(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: Colors.black87,
+                  Expanded(
+                    child: Text(
+                      'Available: ${widget.service.timeRange}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.poppins(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w500,
+                        color: Colors.black87,
+                      ),
                     ),
                   ),
                 ],
@@ -272,7 +284,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
         Text(
           'Provider Info',
           style: GoogleFonts.poppins(
-            fontSize: 18,
+            fontSize: 15,
             fontWeight: FontWeight.bold,
             color: Colors.black,
           ),
@@ -302,7 +314,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                         _providerName,
                         style: GoogleFonts.poppins(
                           fontWeight: FontWeight.bold,
-                          fontSize: 16,
+                          fontSize: 14.5,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -492,7 +504,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
       children: [
         Text(
           'Customer Reviews',
-          style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.bold),
+          style: GoogleFonts.poppins(fontSize: 15, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 10),
         StreamBuilder<List<FeedbackModel>>(

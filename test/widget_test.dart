@@ -8,6 +8,8 @@ import 'package:elite_services_hub/models/feedback.dart';
 import 'package:elite_services_hub/models/service_model.dart';
 import 'package:elite_services_hub/models/transaction_model.dart';
 import 'package:elite_services_hub/SignupPage.dart';
+import 'package:elite_services_hub/Customer/Screens/CustomerDashboard.dart';
+import 'package:elite_services_hub/services/auth_service.dart';
 import 'package:elite_services_hub/theme/app_theme.dart';
 import 'package:elite_services_hub/utils/image_utils.dart';
 import 'package:elite_services_hub/utils/validators.dart';
@@ -325,7 +327,67 @@ void main() {
     expect(dialogResult, isTrue);
   });
 
-  testWidgets('SignupPage validates empty fields cleanly without overflow', (tester) async {
+    test('formats PKR prices cleanly without duplicate prefix and normalizes roles', () {
+      expect(AppValidators.formatPkr('1500'), 'PKR 1500');
+      expect(AppValidators.formatPkr('PKR 2500'), 'PKR 2500');
+      expect(AppValidators.formatPkr('pkr 3000 / Per Day'), 'PKR 3000 / Per Day');
+      expect(AppValidators.formatPkr(''), 'PKR 0');
+
+      expect(AuthService.normalizeRole('Customer'), 'customer');
+      expect(AuthService.normalizeRole('service_provider'), 'serviceprovider');
+      expect(AuthService.normalizeRole('provider'), 'serviceprovider');
+      expect(AuthService.normalizeRole('Service Provider'), 'serviceprovider');
+      expect(AuthService.normalizeRole('  ServiceProvider  '), 'serviceprovider');
+      expect(AuthService.normalizeRole('ADMIN'), 'admin');
+      expect(AuthService.normalizeRole('  unknown  '), 'unknown');
+    });
+
+    testWidgets('AnimatedButton, TransactionHistoryCard, and ActiveBookingCard fit narrow 320px viewports without overflow', (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                children: [
+                  SizedBox(
+                    width: 140,
+                    child: AnimatedButton(
+                      text: 'Very Long Service Button Label That Should Scale Cleanly',
+                      color: AppColors.primary,
+                      onPressed: () {},
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const TransactionHistoryCard(
+                    eventName: 'Ultra Long Wedding & Event Photography Full Day Package Deluxe',
+                    amount: 'PKR 125,000 / Full Package With Editing',
+                    status: 'Completed & Settled to Admin Account',
+                  ),
+                  const SizedBox(height: 12),
+                  ActiveBookingCard(
+                    imageWidget: const SizedBox(width: 96, height: 86),
+                    title: 'Very Long Premium Deep Cleaning & Sanitization Service Package',
+                    price: 'PKR 45,000 / Per Full Home Visit',
+                    onViewDetails: () {},
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('SignupPage validates empty fields cleanly without overflow', (tester) async {
     await tester.pumpWidget(MaterialApp(theme: AppTheme.lightTheme, home: const SignupPage()));
     await tester.pumpAndSettle();
 

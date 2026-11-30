@@ -52,7 +52,10 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
             final role = (doc.data()!['role'] ?? '').toString().trim().toLowerCase();
             if (role == 'customer') {
               Navigator.pushReplacementNamed(context, '/Customerdashboard');
-            } else if (role == 'service provider' || role == 'serviceprovider') {
+            } else if (role == 'service provider' ||
+                role == 'serviceprovider' ||
+                role == 'service_provider' ||
+                role == 'provider') {
               Navigator.pushReplacementNamed(context, '/home'); // Provider Dashboard
             } else if (role == 'admin') {
               await FirebaseAuth.instance.signOut();
@@ -115,10 +118,10 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                 const Text(
                   'Elite Services Hub',
                   style: TextStyle(
-                    fontSize: 32,
-                    fontWeight: FontWeight.w900,
-                    color: Color(0xFF2D3436),
-                    letterSpacing: 1.5,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF1E293B),
+                    letterSpacing: 0.6,
                   ),
                 ),
                 const SizedBox(height: 10),

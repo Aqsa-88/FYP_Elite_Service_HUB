@@ -275,7 +275,7 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
         createdDate: _isEditMode ? _editingService!.createdDate : DateTime.now(),
         imageUrl: _isEditMode ? _editingService!.imageUrl : null,
         imageBase64: _isEditMode ? _editingService!.imageBase64 : null,
-        rating: _isEditMode ? _editingService!.rating : 4.5,
+        rating: _isEditMode ? _editingService!.rating : 0.0,
         accountNumber: _accountController.text.trim(),
         availableDays: availableDays,
         timeRange: timeRange,

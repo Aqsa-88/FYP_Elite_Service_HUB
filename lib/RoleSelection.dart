@@ -32,19 +32,28 @@ class _SelectRolePageState extends State<SelectRolePage> {
     });
 
     try {
-      final name = args['name'];
-      final email = args['email'];
-      final password = args['password'];
-      final phone = args['phone'];
+      if (args['completeProfileOnly'] == true) {
+        await _authService.completeExistingUserProfile(
+          uid: args['uid']?.toString() ?? '',
+          name: args['name']?.toString() ?? '',
+          email: args['email']?.toString() ?? '',
+          role: role,
+        );
+      } else {
+        final name = args['name'];
+        final email = args['email'];
+        final password = args['password'];
+        final phone = args['phone'];
 
-      // 1. Create User & Save Data using AuthService
-      await _authService.signUp(
-        email: email,
-        password: password,
-        name: name,
-        phone: phone,
-        role: role,
-      );
+        // 1. Create User & Save Data using AuthService
+        await _authService.signUp(
+          email: email,
+          password: password,
+          name: name,
+          phone: phone,
+          role: role,
+        );
+      }
 
       // 2. Navigate to respective dashboard
       if (mounted) {
@@ -136,8 +145,8 @@ class _SelectRolePageState extends State<SelectRolePage> {
                       Text(
                         'Select Role',
                         style: GoogleFonts.poppins(
-                          fontSize: 28,
-                          fontWeight: FontWeight.bold,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
                           color: Colors.black,
                         ),
                       ),
@@ -228,8 +237,9 @@ class _AnimatedRoleCardState extends State<_AnimatedRoleCard>
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTapDown: (_) => _controller.forward(),
-      onTapUp: (_) {
+      onTap: () {
         _controller.reverse();
         widget.onTap();
       },
@@ -237,29 +247,29 @@ class _AnimatedRoleCardState extends State<_AnimatedRoleCard>
       child: ScaleTransition(
         scale: _scaleAnimation,
         child: Container(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: widget.color,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(18),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.05),
+                color: Colors.black.withValues(alpha: 0.05),
                 blurRadius: 10,
                 offset: const Offset(0, 4),
               ),
             ],
           ),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Image.asset(
                 widget.imagePath,
-                height: 60,
-                width: 60,
+                height: 52,
+                width: 52,
                 errorBuilder: (context, error, stackTrace) =>
-                    Icon(widget.iconData, size: 60, color: Colors.black54),
+                    Icon(widget.iconData, size: 52, color: Colors.black54),
               ),
-              const SizedBox(width: 20),
+              const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -267,16 +277,16 @@ class _AnimatedRoleCardState extends State<_AnimatedRoleCard>
                     Text(
                       widget.title,
                       style: GoogleFonts.poppins(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.w700,
                         color: Colors.black,
                       ),
                     ),
-                    const SizedBox(height: 5),
+                    const SizedBox(height: 4),
                     Text(
                       widget.subtitle,
                       style: GoogleFonts.poppins(
-                        fontSize: 14,
+                        fontSize: 12.5,
                         color: Colors.black87,
                       ),
                     ),

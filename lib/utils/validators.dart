@@ -76,6 +76,25 @@ class AppValidators {
     return parsed == parsed.roundToDouble() ? parsed.toInt().toString() : parsed.toStringAsFixed(2);
   }
 
+  /// Formats a numeric or "PKR ..." price string consistently as `PKR amount`.
+  static String formatPkr(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return 'PKR 0';
+    final noPrefix = trimmed
+        .replaceAll(RegExp(r'^PKR[\s:\-]*', caseSensitive: false), '')
+        .replaceAll(RegExp(r'PKR', caseSensitive: false), '')
+        .trim();
+    if (noPrefix.isEmpty) return 'PKR 0';
+    final parsed = parsePositivePrice(noPrefix);
+    if (parsed != null) {
+      final clean = parsed == parsed.roundToDouble()
+          ? parsed.toInt().toString()
+          : parsed.toStringAsFixed(2);
+      return 'PKR $clean';
+    }
+    return 'PKR $noPrefix';
+  }
+
   /// Validates Pakistani bank account / IBAN / mobile wallet number (10 to 24 alphanumeric/digit characters).
   static bool isValidAccountNumber(String input) {
     final cleaned = input.replaceAll(RegExp(r'[\s-]'), '');

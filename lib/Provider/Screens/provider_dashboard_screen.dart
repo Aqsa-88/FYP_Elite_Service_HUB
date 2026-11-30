@@ -164,10 +164,10 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                                 _buildCompactStatTile("Payments", transactions.length, '/transaction_history'),
                                 _buildDisputeTile(complaints.length, () => _showComplaintsSheet(context, user.uid)),
 
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 18),
                         const Text(
                           "Summary Cards",
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                          style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold),
                         ),
                         const SizedBox(height: 12),
 
@@ -236,7 +236,7 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                           ...transactions.take(1).map(
                             (t) => _buildAnimatedStatusCard(
                               t.title,
-                              "Amount : PKR ${t.amount}",
+                              "Amount: ${AppValidators.formatPkr(t.amount)}",
                               t.status,
                               t.status == 'Completed' ? Colors.green : Colors.orange,
                               '/transaction_history',
@@ -336,14 +336,18 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                 children: [
                   Text(
                     s.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 14,
                     ),
                   ),
                   Text(
-                    "PKR ${s.price}",
-                    style: const TextStyle(color: Colors.blue, fontSize: 12),
+                    AppValidators.formatPkr(s.price),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Color(0xFF00675B), fontWeight: FontWeight.w600, fontSize: 12),
                   ),
                 ],
               ),
@@ -377,32 +381,40 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
           ),
         ),
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                    ),
                   ),
-                ),
-                Text(
-                  sub,
-                  style: const TextStyle(fontSize: 12, color: Colors.black54),
-                ),
-                Text(
-                  "Status : $status",
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: statusColor,
-                    fontWeight: FontWeight.bold,
+                  Text(
+                    sub,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, color: Colors.black54),
                   ),
-                ),
-              ],
+                  Text(
+                    "Status : $status",
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: statusColor,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
             ),
+            const SizedBox(width: 8),
             _viewDetailsButton(route),
           ],
         ),
@@ -413,6 +425,7 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
   Widget _viewDetailsButton(String route) {
     return InkWell(
       onTap: () => _goTo(route),
+      borderRadius: BorderRadius.circular(8),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
@@ -420,8 +433,8 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
           borderRadius: BorderRadius.circular(8),
         ),
         child: const Text(
-          "view Details",
-          style: TextStyle(color: Colors.white, fontSize: 10),
+          "View Details",
+          style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
         ),
       ),
     );
@@ -451,10 +464,17 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
           Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 11),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 11.5),
           ),
-          const SizedBox(height: 8),
-          Text(value, style: const TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 6),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+          ),
         ],
       ),
     );

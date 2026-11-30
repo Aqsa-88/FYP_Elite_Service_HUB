@@ -125,19 +125,73 @@ class AuthService {
     }
   }
 
+  /// Normalize role labels safely across spacing/casing variants.
+  static String normalizeRole(String? rawRole) {
+    final cleaned = (rawRole ?? '').trim().toLowerCase();
+    if (cleaned == 'customer') return 'customer';
+    if (cleaned == 'serviceprovider' ||
+        cleaned == 'service provider' ||
+        cleaned == 'service_provider' ||
+        cleaned == 'provider') {
+      return 'serviceprovider';
+    }
+    if (cleaned == 'admin') return 'admin';
+    return cleaned;
+  }
+
+  /// Complete Firestore profile creation for an already-authenticated user whose `users/{uid}` doc was missing.
+  Future<void> completeExistingUserProfile({
+    required String uid,
+    required String name,
+    required String email,
+    String phone = '',
+    required String role,
+  }) async {
+    final safeRole = role.toLowerCase().contains('provider') ? 'ServiceProvider' : 'Customer';
+    await _firestore.collection('users').doc(uid).set({
+      'uid': uid,
+      'name': name.trim().isNotEmpty ? name.trim() : email.split('@').first,
+      'email': email.trim(),
+      'phone': phone.trim(),
+      'role': safeRole,
+      'isSuspended': false,
+      'createdAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+    await _firestore.collection('public_profiles').doc(uid).set({
+      'uid': uid,
+      'name': name.trim().isNotEmpty ? name.trim() : email.split('@').first,
+      'role': safeRole,
+      'isOnline': true,
+      'lastSeen': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+  }
+
+  /// Fetch full role + suspension state in a single Firestore read without silently swallowing errors.
+  Future<({Map<String, dynamic>? data, String? normalizedRole, bool isSuspended, String? error})> fetchProfileState(
+    String uid,
+  ) async {
+    try {
+      final doc = await _firestore.collection('users').doc(uid).get();
+      if (!doc.exists || doc.data() == null) {
+        return (data: null, normalizedRole: null, isSuspended: false, error: null);
+      }
+      final data = doc.data() as Map<String, dynamic>;
+      final role = normalizeRole(data['role']?.toString());
+      final suspended = data['isSuspended'] == true;
+      return (data: data, normalizedRole: role, isSuspended: suspended, error: null);
+    } on FirebaseException catch (e) {
+      debugPrint("❌ Firestore Profile Fetch Error (${e.code}): ${e.message}");
+      return (data: null, normalizedRole: null, isSuspended: false, error: e.message ?? e.code);
+    } catch (e) {
+      debugPrint("❌ Profile Fetch Unknown Error: $e");
+      return (data: null, normalizedRole: null, isSuspended: false, error: e.toString());
+    }
+  }
+
   /// Get User Role from Firestore
   Future<String?> getUserRole(String uid) async {
-    try {
-      DocumentSnapshot doc =
-          await _firestore.collection('users').doc(uid).get();
-      if (doc.exists && doc.data() != null) {
-        return doc.get('role') as String?;
-      }
-      return null;
-    } catch (e) {
-      debugPrint("Error fetching user role: $e");
-      return null;
-    }
+    final state = await fetchProfileState(uid);
+    return state.data?['role'] as String?;
   }
 
   /// Get Full User Details from Firestore
@@ -261,6 +315,12 @@ class AuthService {
         return 'This account has been disabled.';
       case 'too-many-requests':
         return 'Too many failed attempts. Please wait a few minutes and try again.';
+      case 'network-request-failed':
+        return 'Network error while reaching Firebase. Check your internet connection and retry.';
+      case 'channel-error':
+        return 'Please enter both a valid email and password.';
+      case 'operation-not-allowed':
+        return 'Email/Password sign-in is disabled in Firebase Console.';
       case 'requires-recent-login':
         return 'Please sign out and sign in again to complete this sensitive action.';
       case 'email-already-in-use':

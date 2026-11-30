@@ -269,6 +269,35 @@ class _RoleGuard extends StatelessWidget {
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: FirebaseFirestore.instance.collection('users').doc(user.uid).snapshots(),
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Scaffold(
+            body: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.wifi_off_rounded, size: 48, color: AppColors.textMuted),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Unable to verify account right now.\n${snapshot.error}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 13.5, color: AppColors.textMuted),
+                    ),
+                    const SizedBox(height: 16),
+                    ElevatedButton(
+                      onPressed: () {
+                        AuthService().signOut();
+                        Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
+                      },
+                      child: const Text('Back to Login'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
         if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
           return const Scaffold(
             body: Center(child: CircularProgressIndicator()),
@@ -276,18 +305,23 @@ class _RoleGuard extends StatelessWidget {
         }
         final data = snapshot.data?.data();
         if (data?['isSuspended'] == true) {
-          AuthService().signOut();
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            AuthService().signOut();
+          });
           return const LoginPage();
         }
-        final role = (data?['role'] ?? '').toString().trim().toLowerCase();
+        final role = AuthService.normalizeRole(data?['role']?.toString());
         if (allowedRoles.contains(role)) {
           return child;
         }
         if (role == 'customer') {
           return const CustomerDashboard();
         }
-        if (role == 'serviceprovider' || role == 'service provider') {
+        if (role == 'serviceprovider') {
           return const ProviderDashboardScreen();
+        }
+        if (role.isEmpty && user.uid.isNotEmpty) {
+          return const SelectRolePage();
         }
         return const LoginPage();
       },

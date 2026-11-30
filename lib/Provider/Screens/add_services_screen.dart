@@ -7,6 +7,7 @@ import '../../widgets/animated_button.dart';
 import '../../models/service_model.dart';
 import '../../constants/app_categories.dart';
 import '../../services/firestore_service.dart';
+import '../../theme/app_theme.dart';
 import '../../utils/image_utils.dart';
 import '../../utils/validators.dart';
 
@@ -105,6 +106,9 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
     _accountController.text = _editingService!.accountNumber ?? '';
     _dateController.text = _editingService!.availableDays ?? '';
     _timeRangeController.text = _editingService!.timeRange ?? '';
+    if (_editingService!.requestedBoostDays > 0) {
+      _selectedFeature = _editingService!.requestedBoostDays.toString();
+    }
     _selectedCategory = categories.contains(_editingService!.categoryId) ? _editingService!.categoryId : categories.first;
 
     // Parse Price and PriceType cleanly without duplicating PKR prefix
@@ -256,6 +260,7 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
       final cleanPrice = AppValidators.formatRawPriceAmount(_priceController.text);
       final availableDays = _dateController.text.trim().isNotEmpty ? _dateController.text.trim() : null;
       final timeRange = _timeRangeController.text.trim().isNotEmpty ? _timeRangeController.text.trim() : null;
+      final requestedBoost = int.tryParse(_selectedFeature ?? '') ?? 0;
 
       final service = ServiceModel(
         id: _isEditMode ? _editingService!.id : '', // Use existing ID if editing
@@ -274,6 +279,7 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
         accountNumber: _accountController.text.trim(),
         availableDays: availableDays,
         timeRange: timeRange,
+        requestedBoostDays: requestedBoost,
       );
 
       String createdId = _isEditMode ? _editingService!.id : '';
@@ -287,7 +293,12 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
       debugPrint("✅ Service upload completed successfully!");
 
       if (mounted) {
-        if (_selectedFeature != null) {
+        final canBoostNow = _isEditMode &&
+            service.isActive &&
+            ((service.approvedStatus ?? '').toLowerCase() == 'approved' ||
+                (service.approvedStatus ?? '').toLowerCase() == 'active');
+
+        if (requestedBoost > 0 && canBoostNow) {
           final serviceForAd = ServiceModel(
             id: createdId.isNotEmpty ? createdId : service.id,
             title: service.title,
@@ -305,26 +316,27 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
             accountNumber: service.accountNumber,
             availableDays: service.availableDays,
             timeRange: service.timeRange,
+            requestedBoostDays: requestedBoost,
           );
 
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(_isEditMode
-                ? 'Service Updated! Redirecting to Ad Boost activation...'
-                : 'Service Added! Redirecting to Ad Boost activation...'),
-          ));
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Service Updated! Redirecting to Ad Boost activation...')),
+          );
           Navigator.pushReplacementNamed(
             context,
             '/activation_ads',
             arguments: {
               'service': serviceForAd,
-              'boostDays': int.tryParse(_selectedFeature ?? '') ?? 7,
+              'boostDays': requestedBoost,
             },
           );
           return;
         }
 
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(_isEditMode ? 'Service Updated Successfully!' : 'Service added Successfully!')));
+        final successMsg = requestedBoost > 0
+            ? 'Service submitted for Admin approval! Once approved, you can pay & activate your $requestedBoost-Day Boost.'
+            : (_isEditMode ? 'Service Updated Successfully!' : 'Service submitted for Admin approval!');
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(successMsg)));
         Navigator.pop(context, true); // Return true to trigger refresh
       }
     } catch (e) {
@@ -340,14 +352,8 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: Text(_isEditMode ? "Edit Service" : "Add Services", style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.black)),
-        centerTitle: true,
-        backgroundColor: Colors.white,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.black),
-      ),
+      backgroundColor: AppColors.card,
+      appBar: AppTheme.buildAppBar(context, title: _isEditMode ? "Edit Service" : "Add Service"),
       body: Form(
         key: _formKey,
         child: SingleChildScrollView(
@@ -442,7 +448,7 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
               ),
               const SizedBox(height: 20),
 
-              _buildLabel("Feature This Ad (Optional)"),
+              _buildLabel("Request Ad Boost Plan (Paid After Admin Approval)"),
               _buildHoverInput(
                 focusNode: _featureFocus,
                 child: Column(

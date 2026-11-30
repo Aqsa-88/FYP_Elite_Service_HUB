@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:elite_services_hub/widgets/animated_button.dart';
+import 'package:elite_services_hub/widgets/app_dialogs.dart';
+import 'package:elite_services_hub/widgets/app_motion.dart';
 import 'package:elite_services_hub/models/service_model.dart';
 import 'package:elite_services_hub/services/firestore_service.dart';
+import 'package:elite_services_hub/theme/app_theme.dart';
 import 'package:elite_services_hub/utils/image_utils.dart';
 
 // 1. PROVIDER LISTING MODEL - Replaced by ServiceModel from elite_services_hub/models/service_model.dart
@@ -34,16 +37,8 @@ class _MyListingScreenState extends State<MyListingScreen> {
     }
 
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: const Text("My Listing", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22, color: Colors.black)),
-      ),
+      backgroundColor: AppColors.card,
+      appBar: AppTheme.buildAppBar(context, title: "My Listings"),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
@@ -86,9 +81,12 @@ class _MyListingScreenState extends State<MyListingScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
                       itemCount: services.length,
                       itemBuilder: (context, index) {
-                        return _AnimatedListingCard(
-                          listing: services[index],
-                          tealColor: tealColor,
+                        return AppFadeSlideIn(
+                          index: index,
+                          child: _AnimatedListingCard(
+                            listing: services[index],
+                            tealColor: tealColor,
+                          ),
                         );
                       },
                     );
@@ -199,53 +197,118 @@ class _AnimatedListingCardState extends State<_AnimatedListingCard> {
                     ],
                   ),
                   const SizedBox(height: 10),
-                  Text(widget.listing.description, style: const TextStyle(fontSize: 13, color: Colors.black87), maxLines: 2, overflow: TextOverflow.ellipsis),
-                  const SizedBox(height: 15),
+                  Text(widget.listing.description, style: const TextStyle(fontSize: 13, color: AppColors.textMuted), maxLines: 2, overflow: TextOverflow.ellipsis),
+                  if ((widget.listing.approvedStatus ?? '').toLowerCase() == 'rejected' &&
+                      (widget.listing.rejectionReason ?? '').trim().isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppColors.danger.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppColors.danger.withValues(alpha: 0.3)),
+                      ),
+                      child: Text(
+                        "Admin Reason: ${widget.listing.rejectionReason}",
+                        style: const TextStyle(fontSize: 12, color: AppColors.danger, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                  if (widget.listing.requestedBoostDays > 0 && !widget.listing.isFeatured) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: AppColors.warning.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        "Requested ${widget.listing.requestedBoostDays}-Day Boost (Unlocks after Approval)",
+                        style: const TextStyle(fontSize: 11.5, color: AppColors.warning, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 14),
                   // BUTTONS SECTION
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
-                      // EDIT BUTTON
                       AnimatedButton(
                         onPressed: () {
                           Navigator.pushNamed(context, '/add_services', arguments: widget.listing);
                         },
                         text: "Edit",
-                        color: Colors.orange.shade700,
-                        width: 100,
-                        height: 40,
-                        fontSize: 13,
+                        color: AppColors.warning,
+                        width: 92,
+                        height: 38,
+                        fontSize: 12.5,
                       ),
-                      const SizedBox(width: 10),
-                      // DELETE BUTTON
                       AnimatedButton(
                         onPressed: () {
                           _showDeleteDialog(context);
                         },
                         text: "Delete",
-                        color: Colors.red,
-                        width: 100,
-                        height: 40,
-                        fontSize: 13,
+                        color: AppColors.danger,
+                        width: 92,
+                        height: 38,
+                        fontSize: 12.5,
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          final adminUid = await FirestoreService().getAdminUid();
+                          if (!context.mounted) return;
+                          if (adminUid == null) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text("Admin account not found right now.")),
+                            );
+                            return;
+                          }
+                          Navigator.pushNamed(context, '/ChatScreen', arguments: {
+                            'receiverId': adminUid,
+                            'receiverName': 'Admin Support',
+                            'serviceId': widget.listing.id,
+                            'serviceTitle': widget.listing.title,
+                          });
+                        },
+                        icon: const Icon(Icons.support_agent_rounded, size: 15),
+                        label: const Text("Message Admin", style: TextStyle(fontSize: 12)),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: widget.tealColor,
+                          side: BorderSide(color: widget.tealColor),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                          minimumSize: const Size(0, 38),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                        ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 15),
-                  // PROCEED BUTTON (Activation/Ads)
-                  Align(
-                    alignment: Alignment.center,
-                    child: AnimatedButton(
-                      onPressed: () {
-                        Navigator.pushNamed(context, '/activation_ads', arguments: widget.listing);
-                      },
-                      text: widget.listing.hasActiveBoost
-                          ? "Boosted • Renew Ad"
-                          : (widget.listing.isFeatured ? "Boost Expired • Renew" : "Boost / Activate Ad"),
-                      color: widget.tealColor,
-                      width: 210,
-                      height: 40,
-                      fontSize: 13,
-                    ),
+                  const SizedBox(height: 12),
+                  // PROCEED BUTTON (Post-Approval Boost Activation)
+                  Builder(
+                    builder: (ctx) {
+                      final st = (widget.listing.approvedStatus ?? '').trim().toLowerCase();
+                      final isApproved = widget.listing.isActive && (st == 'approved' || st == 'active');
+                      return Align(
+                        alignment: Alignment.center,
+                        child: AnimatedButton(
+                          onPressed: isApproved
+                              ? () => Navigator.pushNamed(ctx, '/activation_ads', arguments: widget.listing)
+                              : null,
+                          text: !isApproved
+                              ? "Awaiting Approval to Boost"
+                              : (widget.listing.hasActiveBoost
+                                  ? "Boosted • Renew Ad"
+                                  : (widget.listing.isFeatured ? "Boost Expired • Renew" : "Boost / Activate Ad")),
+                          color: widget.tealColor,
+                          width: 230,
+                          height: 40,
+                          fontSize: 12.5,
+                        ),
+                      );
+                    },
                   ),
                 ],
               ),
@@ -279,23 +342,18 @@ class _AnimatedListingCardState extends State<_AnimatedListingCard> {
     );
   }
 
-  void _showDeleteDialog(BuildContext context) {
-    showDialog(
+  void _showDeleteDialog(BuildContext context) async {
+    final ok = await AppDialogs.confirm(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text("Delete Service?"),
-        content: const Text("Are you sure you want to delete this listing?"),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text("No")),
-          TextButton(
-            onPressed: () async {
-              Navigator.pop(context);
-              await FirestoreService().deleteService(widget.listing.id);
-            },
-            child: const Text("Yes, Delete", style: TextStyle(color: Colors.red)),
-          ),
-        ],
-      ),
+      title: "Delete Service?",
+      message: 'Are you sure you want to delete "${widget.listing.title}"?',
+      confirmText: "Yes, Delete",
+      cancelText: "No",
+      icon: Icons.delete_outline_rounded,
+      accentColor: AppColors.danger,
     );
+    if (ok) {
+      await FirestoreService().deleteService(widget.listing.id);
+    }
   }
 }

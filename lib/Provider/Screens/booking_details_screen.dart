@@ -284,7 +284,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
           icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text("Booking Details", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 28, color: Colors.black)),
+        title: const Text("Booking Details", style: TextStyle(fontWeight: FontWeight.w700, fontSize: 20, color: Color(0xFF1E293B))),
       ),
       body: SafeArea(
         child: Padding(

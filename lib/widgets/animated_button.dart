@@ -20,10 +20,10 @@ class AnimatedButton extends StatefulWidget {
     this.color = const Color(0xFF00675B), // Teal Green default
     this.textColor = Colors.white,
     this.width,
-    this.height = 44,
+    this.height = 46,
     this.fontSize = 14.5,
     this.fontWeight = FontWeight.w600,
-    this.borderRadius = 14.0,
+    this.borderRadius = 30.0,
     this.padding,
   });
 
@@ -35,6 +35,7 @@ class _AnimatedButtonState extends State<AnimatedButton>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _scaleAnimation;
+  bool _hovered = false;
 
   @override
   void initState() {
@@ -89,36 +90,41 @@ class _AnimatedButtonState extends State<AnimatedButton>
                 ),
               }
             : const <Type, Action<Intent>>{},
-        child: GestureDetector(
-          onTapDown: isEnabled ? _onTapDown : null,
-          onTapUp: isEnabled ? _onTapUp : null,
-          onTapCancel: isEnabled ? _onTapCancel : null,
-          child: ScaleTransition(
-            scale: _scaleAnimation,
-            child: Container(
-              width: widget.width,
-              height: widget.height,
-              padding: widget.padding ?? const EdgeInsets.symmetric(horizontal: 18),
-              decoration: BoxDecoration(
-                color: !isEnabled ? Colors.grey : widget.color,
-                borderRadius: BorderRadius.circular(widget.borderRadius),
-                boxShadow: !isEnabled
-                    ? []
-                    : [
-                        BoxShadow(
-                          color: widget.color.withValues(alpha: 0.22),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                widget.text,
-                style: GoogleFonts.poppins(
-                  fontSize: widget.fontSize,
-                  fontWeight: widget.fontWeight,
-                  color: widget.textColor,
+        child: MouseRegion(
+          onEnter: (_) => setState(() => _hovered = true),
+          onExit: (_) => setState(() => _hovered = false),
+          child: GestureDetector(
+            onTapDown: isEnabled ? _onTapDown : null,
+            onTapUp: isEnabled ? _onTapUp : null,
+            onTapCancel: isEnabled ? _onTapCancel : null,
+            child: ScaleTransition(
+              scale: _scaleAnimation,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                width: widget.width,
+                height: widget.height,
+                padding: widget.padding ?? const EdgeInsets.symmetric(horizontal: 18),
+                decoration: BoxDecoration(
+                  color: !isEnabled ? Colors.grey : widget.color,
+                  borderRadius: BorderRadius.circular(widget.borderRadius),
+                  boxShadow: !isEnabled
+                      ? []
+                      : [
+                          BoxShadow(
+                            color: widget.color.withValues(alpha: _hovered ? 0.34 : 0.22),
+                            blurRadius: _hovered ? 14 : 8,
+                            offset: Offset(0, _hovered ? 5 : 3),
+                          ),
+                        ],
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  widget.text,
+                  style: GoogleFonts.poppins(
+                    fontSize: widget.fontSize,
+                    fontWeight: widget.fontWeight,
+                    color: widget.textColor,
+                  ),
                 ),
               ),
             ),

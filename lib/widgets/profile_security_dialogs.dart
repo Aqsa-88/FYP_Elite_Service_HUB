@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:elite_services_hub/services/auth_service.dart';
+import 'package:elite_services_hub/theme/app_theme.dart';
 import 'package:elite_services_hub/utils/validators.dart';
+import 'package:elite_services_hub/widgets/app_dialogs.dart';
 
 /// Shared dialogs for Change Password and Account Deletion with full controller lifecycle cleanup.
 class ProfileSecurityDialogs {
@@ -10,7 +12,7 @@ class ProfileSecurityDialogs {
     required AuthService authService,
     required Color primaryColor,
   }) {
-    return showDialog(
+    return AppDialogs.showAnimated(
       context: context,
       builder: (_) => _ChangePasswordDialog(
         authService: authService,
@@ -23,7 +25,7 @@ class ProfileSecurityDialogs {
     BuildContext context, {
     required AuthService authService,
   }) {
-    return showDialog(
+    return AppDialogs.showAnimated(
       context: context,
       builder: (_) => _DeleteAccountDialog(authService: authService),
     );
@@ -64,8 +66,18 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: Text("Change Password", style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      title: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: const BoxDecoration(color: AppColors.mintSurface, shape: BoxShape.circle),
+            child: Icon(Icons.lock_reset_rounded, color: widget.primaryColor, size: 22),
+          ),
+          const SizedBox(width: 10),
+          Text("Change Password", style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 18)),
+        ],
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -80,6 +92,7 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
               ),
             ),
           ),
+          const SizedBox(height: 10),
           TextField(
             controller: _newCtrl,
             obscureText: _obscureNew,
@@ -91,6 +104,7 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
               ),
             ),
           ),
+          const SizedBox(height: 10),
           TextField(
             controller: _confirmCtrl,
             obscureText: _obscureConfirm,
@@ -176,10 +190,20 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: Text(
-        "Delete Account",
-        style: GoogleFonts.poppins(fontWeight: FontWeight.bold, color: Colors.red),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      title: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(color: AppColors.danger.withValues(alpha: 0.12), shape: BoxShape.circle),
+            child: const Icon(Icons.delete_forever_rounded, color: AppColors.danger, size: 22),
+          ),
+          const SizedBox(width: 10),
+          Text(
+            "Delete Account",
+            style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 18, color: AppColors.danger),
+          ),
+        ],
       ),
       content: Column(
         mainAxisSize: MainAxisSize.min,

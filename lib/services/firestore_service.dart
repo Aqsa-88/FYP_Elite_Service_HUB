@@ -9,6 +9,7 @@ import 'package:elite_services_hub/models/chat.dart';
 import 'package:elite_services_hub/models/message.dart';
 import 'package:elite_services_hub/models/complaint.dart';
 import 'package:elite_services_hub/constants/app_categories.dart';
+import 'package:elite_services_hub/utils/validators.dart';
 import 'package:flutter/foundation.dart';
 
 class FirestoreService {
@@ -70,9 +71,24 @@ class FirestoreService {
       data['is_active'] = false;
       data['is_featured'] = false;
       data['boost_days'] = 0;
+      data['requested_boost_days'] = service.requestedBoostDays;
       data['created_date'] = FieldValue.serverTimestamp();
 
       await docRef.set(data);
+
+      final adminUid = await getAdminUid();
+      if (adminUid != null) {
+        final boostNote = service.requestedBoostDays > 0
+            ? ' (Provider requested ${service.requestedBoostDays}-Day Ad Boost after approval)'
+            : '';
+        await sendNotification(
+          adminUid,
+          'New Service Pending Approval',
+          '"${service.title}" submitted for review$boostNote.',
+          'service_approval',
+          {'serviceId': docRef.id},
+        );
+      }
       return docRef.id;
     } catch (e, stackTrace) {
       debugPrint("❌ Error adding service: $e");
@@ -93,6 +109,7 @@ class FirestoreService {
         'account_number': service.accountNumber,
         'available_days': service.availableDays,
         'time_range': service.timeRange,
+        'requested_boost_days': service.requestedBoostDays,
         'updated_date': FieldValue.serverTimestamp(),
       };
 
@@ -123,7 +140,7 @@ class FirestoreService {
     });
   }
 
-  /// Activate paid Ad Boost / Featured placement on a service
+  /// Activate paid Ad Boost / Featured placement ONLY after Admin approves the service.
   Future<void> activateServiceBoost({
     required String serviceId,
     required String serviceTitle,
@@ -133,17 +150,32 @@ class FirestoreService {
   }) async {
     final user = _auth.currentUser;
     if (user == null) throw Exception('User not logged in');
+    if (serviceId.trim().isEmpty) throw Exception('Invalid service reference');
 
-    final expiresAt = DateTime.now().add(Duration(days: days));
-    if (serviceId.trim().isNotEmpty) {
-      await _firestore.collection(servicesCollection).doc(serviceId).update({
-        'is_featured': true,
-        'boost_days': days,
-        'boost_expires_at': Timestamp.fromDate(expiresAt),
-        'updated_date': FieldValue.serverTimestamp(),
-      });
+    final svcRef = _firestore.collection(servicesCollection).doc(serviceId);
+    final svcSnap = await svcRef.get();
+    final svcData = svcSnap.data();
+    if (!svcSnap.exists || svcData == null) {
+      throw Exception('Service not found.');
+    }
+    final status = (svcData['approved_status'] ?? '').toString().trim().toLowerCase();
+    final isLive = svcData['is_active'] == true;
+    if (!isLive || (status != 'approved' && status != 'active')) {
+      throw Exception(
+        'Admin approval is required before activating Ad Boost. You can boost right after your service is approved.',
+      );
     }
 
+    final expiresAt = DateTime.now().add(Duration(days: days));
+    await svcRef.update({
+      'is_featured': true,
+      'boost_days': days,
+      'requested_boost_days': 0,
+      'boost_expires_at': Timestamp.fromDate(expiresAt),
+      'updated_date': FieldValue.serverTimestamp(),
+    });
+
+    final adminUid = await getAdminUid();
     await saveTransaction(TransactionModel(
       id: '',
       title: 'Ad Boost ($days Days - $paymentMethod): $serviceTitle',
@@ -152,9 +184,12 @@ class FirestoreService {
       status: 'Completed',
       userId: user.uid,
       providerId: user.uid,
+      grossAmount: amount.toDouble(),
+      platformFee: amount.toDouble(),
+      providerEarning: 0,
+      adminUid: adminUid,
     ));
 
-    final adminUid = await getAdminUid();
     if (adminUid != null) {
       await sendNotification(
         adminUid,
@@ -1131,6 +1166,10 @@ class FirestoreService {
     final verifiedPrice = bData['price']?.toString() ?? '0';
     final verifiedProviderId = bData['providerId']?.toString() ?? '';
 
+    final gross = AppValidators.extractNumericPrice(verifiedPrice);
+    final split = AppValidators.calculateCommissionSplit(gross);
+    final adminUid = await getAdminUid();
+
     await updateBookingStatus(bookingId, 'Active');
 
     await saveTransaction(TransactionModel(
@@ -1142,14 +1181,48 @@ class FirestoreService {
       userId: user.uid,
       providerId: verifiedProviderId,
       bookingId: bookingId,
+      grossAmount: split.gross,
+      platformFee: split.adminFee,
+      providerEarning: split.providerNet,
+      commissionRate: AppValidators.platformCommissionRate,
+      adminUid: adminUid,
     ));
+
+    // Automatically record immutable 10% platform commission into Admin ledger
+    if (split.adminFee > 0) {
+      await _firestore.collection('admin_commissions').doc(bookingId).set({
+        'bookingId': bookingId,
+        'serviceTitle': verifiedTitle,
+        'customerId': user.uid,
+        'providerId': verifiedProviderId,
+        'adminUid': adminUid ?? 'default',
+        'grossAmount': split.gross,
+        'commissionRate': AppValidators.platformCommissionRate,
+        'platformFee': split.adminFee,
+        'providerEarning': split.providerNet,
+        'paymentMethod': method,
+        'status': 'Credited',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    }
 
     if (verifiedProviderId.trim().isNotEmpty) {
       await sendNotification(
         verifiedProviderId,
         'Payment Received!',
-        'Customer paid PKR $verifiedPrice via $method for "$verifiedTitle". Booking is now Active.',
+        'Customer paid PKR ${split.gross.toStringAsFixed(0)} via $method for "$verifiedTitle". '
+            'Your 90% share: PKR ${split.providerNet.toStringAsFixed(0)} (10% Admin fee: PKR ${split.adminFee.toStringAsFixed(0)}).',
         'payment',
+        {'bookingId': bookingId},
+      );
+    }
+
+    if (adminUid != null && split.adminFee > 0) {
+      await sendNotification(
+        adminUid,
+        '10% Commission Credited',
+        'PKR ${split.adminFee.toStringAsFixed(0)} (10% of PKR ${split.gross.toStringAsFixed(0)}) added to Admin default account for "$verifiedTitle".',
+        'commission',
         {'bookingId': bookingId},
       );
     }

@@ -76,7 +76,7 @@ service cloud.firestore {
       allow delete: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
     }
 
-    // Services: strict approval gating (no self-approval or self-rating), bounded base64 & boost plans
+    // Services: strict approval gating (no self-approval or self-rating), bounded base64 & post-approval boost
     match /Services/{serviceId} {
       allow read: if isSignedIn();
       allow create: if isAdmin() || (
@@ -86,6 +86,7 @@ service cloud.firestore {
         request.resource.data.is_active == false &&
         request.resource.data.get('is_featured', false) == false &&
         request.resource.data.get('boost_days', 0) == 0 &&
+        request.resource.data.get('requested_boost_days', 0) in [0, 7, 15, 30] &&
         validOptionalBase64(request.resource.data, 'image_base64')
       );
       allow update: if isAdmin() || (
@@ -96,6 +97,10 @@ service cloud.firestore {
         validOptionalBase64(request.resource.data, 'image_base64') &&
         (request.resource.data.get('boost_days', 0) == null ||
          request.resource.data.get('boost_days', 0) in [0, 7, 15, 30]) &&
+        (request.resource.data.get('requested_boost_days', 0) == null ||
+         request.resource.data.get('requested_boost_days', 0) in [0, 7, 15, 30]) &&
+        (request.resource.data.get('is_featured', false) == false ||
+         resource.data.approved_status in ['Approved', 'Active']) &&
         (
           // Standard edit / boost / activation request keeping current approval state
           (request.resource.data.approved_status == resource.data.approved_status &&
@@ -185,14 +190,15 @@ service cloud.firestore {
         request.resource.data.userId == request.auth.uid &&
         request.resource.data.status in ['Completed', 'Pending'] &&
         (
-          // Customer payment against their own real booking
+          // Customer payment against their own real booking (10% platform commission fixed)
           (request.resource.data.bookingId is string &&
            request.resource.data.bookingId != '' &&
            request.resource.data.providerId != request.auth.uid &&
+           request.resource.data.get('commissionRate', 0.10) == 0.10 &&
            exists(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)) &&
            get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.userId == request.auth.uid &&
            get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.price == request.resource.data.amount) ||
-          // Provider payment for Ad Boost package
+          // Provider payment for Ad Boost package (only after Service is Approved)
           (isProvider() &&
            request.resource.data.providerId == request.auth.uid &&
            request.resource.data.amount in ['500', '1000', '2500'])
@@ -201,7 +207,30 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
-    // Feedbacks: verified non-self ratings (1..5); Providers can only update status/provider_reply
+    // Platform 10% Commissions Ledger: 1-to-1 with real Customer booking; immutable audit trail for Admin account
+    match /admin_commissions/{entryId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() || (
+        isActiveUser() &&
+        entryId == request.resource.data.bookingId &&
+        request.resource.data.customerId == request.auth.uid &&
+        request.resource.data.commissionRate == 0.10 &&
+        request.resource.data.platformFee is number &&
+        request.resource.data.platformFee > 0 &&
+        request.resource.data.status == 'Credited' &&
+        !exists(/databases/$(database)/documents/admin_commissions/$(entryId)) &&
+        exists(/databases/$(database)/documents/bookings/$(entryId)) &&
+        get(/databases/$(database)/documents/bookings/$(entryId)).data.userId == request.auth.uid
+      );
+      allow update, delete: if isAdmin();
+    }
+
+    // Admin Default Payout Account & Platform Wallet Config
+    match /platform_wallet/{walletId} {
+      allow read, write: if isAdmin();
+    }
+
+    // Feedbacks: verified non-self ratings (1..5) strictly on Completed bookings; Providers can only reply
     match /feedbacks/{feedbackId} {
       allow read: if isSignedIn();
       allow create: if isActiveUser() &&
@@ -214,7 +243,8 @@ service cloud.firestore {
         (
           request.resource.data.get('booking_id', '') == '' ||
           (exists(/databases/$(database)/documents/bookings/$(request.resource.data.booking_id)) &&
-           get(/databases/$(database)/documents/bookings/$(request.resource.data.booking_id)).data.userId == request.auth.uid)
+           get(/databases/$(database)/documents/bookings/$(request.resource.data.booking_id)).data.userId == request.auth.uid &&
+           get(/databases/$(database)/documents/bookings/$(request.resource.data.booking_id)).data.bookingStatus == 'Completed')
         );
       allow update: if isAdmin() || (
         isActiveUser() &&

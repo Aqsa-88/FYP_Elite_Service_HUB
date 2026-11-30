@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../../theme/app_theme.dart';
 import '../../widgets/animated_button.dart';
+import '../../widgets/app_dialogs.dart';
+import '../../widgets/app_motion.dart';
 import '../../services/firestore_service.dart';
 import '../../models/complaint.dart';
 import '../../utils/image_utils.dart';
 import 'FeedbackScreen.dart';
 
 class ActiveBookingScreen extends StatefulWidget {
-  const ActiveBookingScreen({Key? key}) : super(key: key);
+  const ActiveBookingScreen({super.key});
 
   @override
   State<ActiveBookingScreen> createState() => _ActiveBookingScreenState();
@@ -18,42 +21,34 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
   final FirestoreService _firestoreService = FirestoreService();
   final String currentUserId = FirebaseAuth.instance.currentUser?.uid ?? '';
 
-  // --- Popup logic for Delete ---
-  void _confirmDelete(String bookingId) {
-    showDialog(
+  // --- Unified animated delete confirmation popup ---
+  void _confirmDelete(String bookingId) async {
+    final confirmed = await AppDialogs.confirm(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text("Delete Booking", style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
-        content: Text("Are you sure you want to delete this booking?", style: GoogleFonts.poppins()),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: Text("No", style: GoogleFonts.poppins())),
-          TextButton(
-            onPressed: () async {
-              try {
-                await _firestoreService.deleteBooking(bookingId);
-                if (mounted) Navigator.pop(context);
-              } catch (e) {
-                if (mounted) {
-                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error deleting booking: $e")));
-                   Navigator.pop(context);
-                }
-              }
-            },
-            child: Text("Yes, Delete", style: GoogleFonts.poppins(color: Colors.red, fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
+      title: "Delete Booking",
+      message: "Are you sure you want to delete this booking?",
+      confirmText: "Yes, Delete",
+      cancelText: "No",
+      icon: Icons.delete_outline_rounded,
+      accentColor: AppColors.danger,
     );
+    if (!confirmed) return;
+    try {
+      await _firestoreService.deleteBooking(bookingId);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error deleting booking: $e")));
+      }
+    }
   }
 
   // --- Popup logic for View Details ---
   void _showBookingDetails(Map<String, dynamic> booking) {
-    showDialog(
+    AppDialogs.showAnimated(
       context: context,
       builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text("${booking['title'] ?? 'Service Details'}", 
-          style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: Text("${booking['title'] ?? 'Service Details'}", style: AppTheme.headingStyle(size: 18)),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -61,21 +56,28 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
             children: [
               if (booking['serviceImage'] != null)
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(15),
+                  borderRadius: BorderRadius.circular(14),
                   child: _buildImage(booking['serviceImage'].toString()),
                 ),
-              const SizedBox(height: 15),
+              const SizedBox(height: 14),
               _buildDetailRow("Price", (booking['price'] ?? 'N/A').toString()),
               _buildDetailRow("Status", (booking['bookingStatus'] ?? 'Pending').toString()),
               _buildDetailRow("Location", (booking['location'] ?? 'N/A').toString()),
               const SizedBox(height: 10),
-              Text("Description:", style: GoogleFonts.poppins(fontWeight: FontWeight.bold, fontSize: 14)),
-              Text("${booking['description'] ?? 'No description.'}", style: GoogleFonts.poppins(fontSize: 13)),
+              Text("Description:", style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 13.5)),
+              Text("${booking['description'] ?? 'No description.'}", style: GoogleFonts.poppins(fontSize: 13, color: AppColors.textMuted)),
             ],
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: Text("Close", style: GoogleFonts.poppins())),
+          AnimatedButton(
+            onPressed: () => Navigator.pop(context),
+            text: "Close",
+            color: AppColors.primary,
+            width: 100,
+            height: 38,
+            fontSize: 13,
+          ),
         ],
       ),
     );
@@ -86,8 +88,8 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
       padding: const EdgeInsets.symmetric(vertical: 4.0),
       child: Row(
         children: [
-          Text("$label: ", style: GoogleFonts.poppins(fontWeight: FontWeight.bold, fontSize: 14)),
-          Expanded(child: Text(value, style: GoogleFonts.poppins(fontSize: 14))),
+          Text("$label: ", style: GoogleFonts.poppins(fontWeight: FontWeight.w600, fontSize: 13.5)),
+          Expanded(child: Text(value, style: GoogleFonts.poppins(fontSize: 13.5, color: AppColors.textMuted))),
         ],
       ),
     );
@@ -95,15 +97,25 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
 
   // --- Popup logic for Cancel (Cancel Status + Chat with Provider) ---
   void _showCancelAndChatPopup(Map<String, dynamic> booking) {
-    showDialog(
+    AppDialogs.showAnimated(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-        title: Text("Cancel Service", textAlign: TextAlign.center, style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: AppColors.warning.withValues(alpha: 0.12), shape: BoxShape.circle),
+              child: const Icon(Icons.event_busy_rounded, color: AppColors.warning, size: 28),
+            ),
+            const SizedBox(height: 10),
+            Text("Cancel Booking", textAlign: TextAlign.center, style: AppTheme.headingStyle(size: 18)),
+          ],
+        ),
         content: Text(
           "You can cancel this booking immediately or message the provider first.",
           textAlign: TextAlign.center,
-          style: GoogleFonts.poppins(),
+          style: GoogleFonts.poppins(fontSize: 13.5, color: AppColors.textMuted),
         ),
         actions: [
           Column(
@@ -115,7 +127,7 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                     if (dialogContext.mounted) Navigator.pop(dialogContext);
                     if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text("Booking cancelled."), backgroundColor: Colors.orange),
+                        const SnackBar(content: Text("Booking cancelled."), backgroundColor: AppColors.warning),
                       );
                     }
                   } catch (e) {
@@ -127,8 +139,8 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                   }
                 },
                 text: "Confirm Cancel",
-                color: Colors.red.shade600,
-                height: 40,
+                color: AppColors.danger,
+                height: 42,
                 fontSize: 13.5,
               ),
               const SizedBox(height: 8),
@@ -148,8 +160,8 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                   );
                 },
                 text: "Chat With Provider",
-                color: const Color(0xFF00675B),
-                height: 40,
+                color: AppColors.primary,
+                height: 42,
                 fontSize: 13.5,
               ),
             ],
@@ -162,22 +174,14 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          "Active Booking", 
-          style: GoogleFonts.poppins(color: Colors.black, fontWeight: FontWeight.bold)
-        ),
+      backgroundColor: AppColors.card,
+      appBar: AppTheme.buildAppBar(
+        context,
+        title: "Active Bookings",
         actions: [
           IconButton(
             tooltip: 'My Complaints',
-            icon: const Icon(Icons.report_problem_outlined, color: Color(0xFF00675B)),
+            icon: const Icon(Icons.report_problem_outlined, color: AppColors.primary),
             onPressed: _showMyComplaintsSheet,
           ),
         ],
@@ -208,7 +212,10 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
             itemCount: bookings.length,
             itemBuilder: (context, index) {
               final booking = bookings[index];
-              return _buildBookingCard(booking);
+              return AppFadeSlideIn(
+                index: index,
+                child: _buildBookingCard(booking),
+              );
             },
           );
         }
@@ -407,7 +414,7 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
   }
 
   void _showComplaintDialog(Map<String, dynamic> booking) {
-    showDialog(
+    AppDialogs.showAnimated(
       context: context,
       builder: (_) => _ComplaintDialog(
         booking: booking,

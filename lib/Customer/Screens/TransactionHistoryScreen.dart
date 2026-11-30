@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:elite_services_hub/theme/app_theme.dart';
+import 'package:elite_services_hub/utils/validators.dart';
 import 'package:elite_services_hub/widgets/animated_button.dart';
+import 'package:elite_services_hub/widgets/app_dialogs.dart';
+import 'package:elite_services_hub/widgets/app_motion.dart';
 import '../../services/firestore_service.dart';
 import '../../models/transaction_model.dart';
 import 'FeedbackScreen.dart';
@@ -27,16 +32,8 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-       appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black), 
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: const Text("Transaction History", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22, color: Colors.black)),
-      ),
+      backgroundColor: AppColors.card,
+      appBar: AppTheme.buildAppBar(context, title: "Transaction History"),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -108,7 +105,10 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
                         itemCount: transactions.length,
                         itemBuilder: (context, index) {
                           final transaction = transactions[index];
-                          return _buildTransactionCard(transaction);
+                          return AppFadeSlideIn(
+                            index: index,
+                            child: _buildTransactionCard(transaction),
+                          );
                         },
                       );
                     }
@@ -125,134 +125,140 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
   Widget _buildTransactionCard(TransactionModel transaction) {
     final dateStr = DateFormat('dd-MM-yyyy').format(transaction.timestamp);
     final statusColor = transaction.status == 'Completed'
-        ? Colors.green
+        ? AppColors.success
         : transaction.status == 'Pending'
-            ? Colors.orange[800]!
-            : Colors.red;
+            ? AppColors.warning
+            : AppColors.danger;
+    final gross = transaction.grossAmount ?? AppValidators.extractNumericPrice(transaction.amount);
+    final split = AppValidators.calculateCommissionSplit(gross);
+    final adminFee = transaction.platformFee ?? split.adminFee;
 
-    return Card(
-      color: Colors.white,
-      margin: const EdgeInsets.only(bottom: 16.0),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(15),
-        side: BorderSide(
-          color: Colors.grey.withOpacity(0.2),
-          width: 1.0,
-        ),
-      ),
-      elevation: 4,
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              transaction.title,
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
+    return AppHoverCard(
+      margin: const EdgeInsets.only(bottom: 14.0),
+      padding: const EdgeInsets.all(16.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  transaction.title,
+                  style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 15.5, color: AppColors.textPrimary),
+                ),
               ),
-            ),
-            const SizedBox(height: 4.0),
-            Row(
-              children: [
-                const SizedBox(width: 80, child: Text('Amount : ')),
-                const SizedBox(width: 20.0),
-                Text(transaction.amount),
-              ],
-            ),
-            const SizedBox(height: 4.0),
-            Row(
-              children: [
-                const SizedBox(width: 80, child: Text('Date : ')),
-                const SizedBox(width: 20.0),
-                Text(dateStr),
-              ],
-            ),
-            const SizedBox(height: 4.0),
-            Row(
-              children: [
-                SizedBox(
-                  width: 80,
-                  child: Text(
-                    'Status : ',
-                    style: TextStyle(color: statusColor),
-                  ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                decoration: BoxDecoration(
+                  color: statusColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(20),
                 ),
-                const SizedBox(width: 20.0),
-                Text(
+                child: Text(
                   transaction.status,
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: statusColor,
-                  ),
+                  style: GoogleFonts.poppins(fontWeight: FontWeight.w600, fontSize: 11.5, color: statusColor),
                 ),
-              ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 8.0),
+          Text('Amount: PKR ${transaction.amount}', style: GoogleFonts.poppins(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.primary)),
+          if (adminFee > 0 && !transaction.title.toLowerCase().startsWith('ad boost'))
+            Text(
+              'Includes 10% Platform Fee (PKR ${adminFee.toStringAsFixed(0)} → Admin Account)',
+              style: GoogleFonts.poppins(fontSize: 11.5, color: AppColors.textMuted),
             ),
-            const SizedBox(height: 16.0),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: () => _showReceiptDialog(transaction, dateStr),
-                  icon: const Icon(Icons.receipt_long, size: 16, color: Color(0xFF00675B)),
-                  label: const Text('Receipt', style: TextStyle(color: Color(0xFF00675B), fontSize: 12)),
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Color(0xFF00675B)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    minimumSize: const Size(90, 35),
-                  ),
+          const SizedBox(height: 2.0),
+          Text('Date: $dateStr', style: GoogleFonts.poppins(fontSize: 12, color: AppColors.textMuted)),
+          const SizedBox(height: 14.0),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              OutlinedButton.icon(
+                onPressed: () => _showReceiptDialog(transaction, dateStr),
+                icon: const Icon(Icons.receipt_long, size: 16, color: AppColors.primary),
+                label: Text('Receipt', style: GoogleFonts.poppins(color: AppColors.primary, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: AppColors.primary),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                  minimumSize: const Size(94, 36),
                 ),
-                const SizedBox(width: 10),
-                AnimatedButton(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => FeedbackScreen(
-                          transactionTitle: transaction.title,
-                          bookingId: transaction.bookingId,
-                        ),
+              ),
+              const SizedBox(width: 10),
+              AnimatedButton(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => FeedbackScreen(
+                        transactionTitle: transaction.title,
+                        bookingId: transaction.bookingId,
                       ),
-                    );
-                  },
-                  text: 'Feedback',
-                  color: const Color(0xFF00675B),
-                  width: 100,
-                  height: 35,
-                  fontSize: 12,
-                ),
-              ],
-            ),
-          ],
-        ),
+                    ),
+                  );
+                },
+                text: 'Feedback',
+                color: AppColors.primary,
+                width: 106,
+                height: 36,
+                fontSize: 12.5,
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
 
   void _showReceiptDialog(TransactionModel t, String dateStr) {
-    showDialog(
+    final gross = t.grossAmount ?? AppValidators.extractNumericPrice(t.amount);
+    final split = AppValidators.calculateCommissionSplit(gross);
+    final fee = t.platformFee ?? split.adminFee;
+    final net = t.providerEarning ?? split.providerNet;
+
+    AppDialogs.showAnimated(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Payment Receipt', style: TextStyle(fontWeight: FontWeight.bold)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: const BoxDecoration(color: AppColors.mintSurface, shape: BoxShape.circle),
+              child: const Icon(Icons.receipt_long_rounded, color: AppColors.primary, size: 22),
+            ),
+            const SizedBox(width: 10),
+            Text('Payment Receipt', style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 18)),
+          ],
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Receipt ID: ${t.id.isNotEmpty ? t.id : 'TXN'}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
-            const Divider(),
-            Text('Service: ${t.title}', style: const TextStyle(fontWeight: FontWeight.w600)),
+            Text('Receipt ID: ${t.id.isNotEmpty ? t.id : 'TXN'}', style: GoogleFonts.poppins(fontSize: 11.5, color: AppColors.textMuted)),
+            const Divider(height: 16),
+            Text('Service: ${t.title}', style: GoogleFonts.poppins(fontWeight: FontWeight.w600, fontSize: 13.5)),
             const SizedBox(height: 6),
-            Text('Amount: PKR ${t.amount}', style: const TextStyle(color: Color(0xFF00675B), fontWeight: FontWeight.bold)),
+            Text('Total Paid: PKR ${t.amount}', style: GoogleFonts.poppins(color: AppColors.primary, fontWeight: FontWeight.w700)),
+            if (fee > 0 && !t.title.toLowerCase().startsWith('ad boost')) ...[
+              const SizedBox(height: 4),
+              Text('10% Admin Commission: PKR ${fee.toStringAsFixed(0)}', style: GoogleFonts.poppins(fontSize: 12.5, color: AppColors.textMuted)),
+              Text('90% Provider Share: PKR ${net.toStringAsFixed(0)}', style: GoogleFonts.poppins(fontSize: 12.5, color: AppColors.textMuted)),
+            ],
             const SizedBox(height: 6),
-            Text('Status: ${t.status}'),
-            const SizedBox(height: 6),
-            Text('Date: $dateStr'),
+            Text('Status: ${t.status}', style: GoogleFonts.poppins(fontSize: 13)),
+            const SizedBox(height: 4),
+            Text('Date: $dateStr', style: GoogleFonts.poppins(fontSize: 12.5, color: AppColors.textMuted)),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+          AnimatedButton(
+            onPressed: () => Navigator.pop(ctx),
+            text: 'Close',
+            color: AppColors.primary,
+            width: 100,
+            height: 38,
+            fontSize: 13,
+          ),
         ],
       ),
     );

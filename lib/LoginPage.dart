@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'services/auth_service.dart'; // Import the new service
+import 'package:elite_services_hub/theme/app_theme.dart';
 import 'package:elite_services_hub/widgets/animated_button.dart';
+import 'package:elite_services_hub/widgets/app_dialogs.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -296,7 +298,7 @@ class _LoginPageState extends State<LoginPage> {
                       padding: const EdgeInsets.only(right: 16.0),
                       child: TextButton(
                         onPressed: () {
-                          showDialog(
+                          AppDialogs.showAnimated(
                             context: context,
                             builder: (_) => _ForgotPasswordDialog(authService: _authService),
                           );
@@ -333,8 +335,9 @@ class _LoginPageState extends State<LoginPage> {
                   const SizedBox(height: 16),
 
                   // Signup Prompt
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
                         'Do not have an account? ',
@@ -349,7 +352,7 @@ class _LoginPageState extends State<LoginPage> {
                           style: GoogleFonts.poppins(
                             fontWeight: FontWeight.bold,
                             fontSize: 14,
-                            color: const Color(0xFF00675B),
+                            color: AppColors.primary,
                           ),
                         ),
                       ),
@@ -396,22 +399,30 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      backgroundColor: const Color(0xFFCAEEEF),
-      title: Text('Reset Password', style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      title: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: const BoxDecoration(color: AppColors.mintSurface, shape: BoxShape.circle),
+            child: const Icon(Icons.mark_email_read_outlined, color: AppColors.primary, size: 22),
+          ),
+          const SizedBox(width: 10),
+          Text('Reset Password', style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 18)),
+        ],
+      ),
       content: TextField(
         controller: _emailController,
         keyboardType: TextInputType.emailAddress,
-        style: GoogleFonts.poppins(),
-        decoration: InputDecoration(
-          labelText: 'Enter your email',
-          labelStyle: GoogleFonts.poppins(),
-          border: const OutlineInputBorder(),
+        style: GoogleFonts.poppins(fontSize: 14),
+        decoration: const InputDecoration(
+          labelText: 'Enter your registered email',
         ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: Text('Cancel', style: GoogleFonts.poppins(color: Colors.black)),
+          child: Text('Cancel', style: GoogleFonts.poppins(color: AppColors.textMuted)),
         ),
         AnimatedButton(
           onPressed: _sending
@@ -437,11 +448,11 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
                     }
                   }
                 },
-          text: _sending ? '...' : 'Send',
-          color: const Color(0xFF00675B),
-          width: 96,
-          height: 38,
-          fontSize: 14,
+          text: _sending ? 'Sending...' : 'Send Link',
+          color: AppColors.primary,
+          width: 110,
+          height: 40,
+          fontSize: 13.5,
         ),
       ],
     );

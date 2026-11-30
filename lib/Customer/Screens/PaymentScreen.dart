@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:elite_services_hub/theme/app_theme.dart';
 import 'package:elite_services_hub/widgets/animated_button.dart';
+import 'package:elite_services_hub/widgets/app_dialogs.dart';
 import '../../models/service_model.dart';
 import '../../services/firestore_service.dart';
 import '../../utils/validators.dart';
@@ -117,37 +119,58 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
   void _showSuccessDialog(BuildContext context, {required String title, required String price, required String method}) {
     final nowStr = DateFormat('dd MMM yyyy, hh:mm a').format(DateTime.now());
-    showDialog(
+    final gross = AppValidators.extractNumericPrice(price);
+    final split = AppValidators.calculateCommissionSplit(gross);
+
+    AppDialogs.showAnimated(
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.check_circle, color: Colors.green, size: 72),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.success.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.check_circle_rounded, color: AppColors.success, size: 54),
+            ),
             const SizedBox(height: 14),
-            Text("Payment Successful!", style: GoogleFonts.poppins(fontSize: 20, fontWeight: FontWeight.bold)),
+            Text("Payment Successful!", style: GoogleFonts.poppins(fontSize: 20, fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),
-            Text("Your booking is now Active.", textAlign: TextAlign.center, style: GoogleFonts.poppins(color: Colors.grey, fontSize: 13)),
+            Text("Your booking is now Active.", textAlign: TextAlign.center, style: GoogleFonts.poppins(color: AppColors.textMuted, fontSize: 13)),
             const SizedBox(height: 14),
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.grey.shade50,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.grey.shade200),
+                color: AppColors.canvas,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.border),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text("Receipt Summary", style: GoogleFonts.poppins(fontWeight: FontWeight.bold, fontSize: 12.5)),
+                  Text("Receipt Summary", style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 12.5)),
                   const Divider(height: 12),
                   Text("Service: $title", style: GoogleFonts.poppins(fontSize: 12)),
-                  Text("Amount: PKR $price", style: GoogleFonts.poppins(fontSize: 12, fontWeight: FontWeight.w600, color: const Color(0xFF00675B))),
-                  Text("Method: $method (Sandbox)", style: GoogleFonts.poppins(fontSize: 12)),
-                  Text("Date: $nowStr", style: GoogleFonts.poppins(fontSize: 11.5, color: Colors.grey.shade700)),
+                  Text(
+                    "Total Paid: PKR ${split.gross.toStringAsFixed(0)}",
+                    style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.primary),
+                  ),
+                  Text(
+                    "Platform Fee (10% Admin Wallet): PKR ${split.adminFee.toStringAsFixed(0)}",
+                    style: GoogleFonts.poppins(fontSize: 11.5, color: AppColors.textMuted),
+                  ),
+                  Text(
+                    "Provider Payout (90%): PKR ${split.providerNet.toStringAsFixed(0)}",
+                    style: GoogleFonts.poppins(fontSize: 11.5, color: AppColors.textMuted),
+                  ),
+                  Text("Method: $method (Sandbox)", style: GoogleFonts.poppins(fontSize: 11.5)),
+                  Text("Date: $nowStr", style: GoogleFonts.poppins(fontSize: 11.5, color: AppColors.textMuted)),
                 ],
               ),
             ),
@@ -158,7 +181,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 Navigator.pop(context); // Back to Active Bookings
               },
               text: "Done",
-              color: const Color(0xFF00675B),
+              color: AppColors.primary,
             ),
           ],
         ),
@@ -187,16 +210,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
     }
 
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black, size: 20),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text('Payment Details', style: GoogleFonts.poppins(color: Colors.black, fontWeight: FontWeight.bold)),
-      ),
+      backgroundColor: AppColors.card,
+      appBar: AppTheme.buildAppBar(context, title: 'Payment Details'),
       body: Stack(
         children: [
           SingleChildScrollView(
@@ -260,12 +275,15 @@ class _PaymentScreenState extends State<PaymentScreen> {
   }
 
   Widget _buildSummaryCard(String title, String price, String? providerId) {
+    final gross = AppValidators.extractNumericPrice(price);
+    final split = AppValidators.calculateCommissionSplit(gross);
+
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFF00675B).withOpacity(0.05),
+        color: AppColors.mintSurface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFF00675B).withOpacity(0.1)),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.16)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -273,16 +291,32 @@ class _PaymentScreenState extends State<PaymentScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Service:', style: GoogleFonts.poppins(fontWeight: FontWeight.w500, color: Colors.grey[700])),
-              Text(title, style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
+              Text('Service:', style: GoogleFonts.poppins(fontWeight: FontWeight.w500, color: AppColors.textMuted)),
+              Flexible(child: Text(title, style: GoogleFonts.poppins(fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis)),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Payable Amount:', style: GoogleFonts.poppins(fontWeight: FontWeight.w500, color: Colors.grey[700])),
-              Text(price, style: GoogleFonts.poppins(fontWeight: FontWeight.bold, color: const Color(0xFF00675B), fontSize: 18)),
+              Text('Platform Fee (10% Admin):', style: GoogleFonts.poppins(fontSize: 12.5, color: AppColors.textMuted)),
+              Text('PKR ${split.adminFee.toStringAsFixed(0)} (Included)', style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.primaryDark)),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Provider Net Share (90%):', style: GoogleFonts.poppins(fontSize: 12.5, color: AppColors.textMuted)),
+              Text('PKR ${split.providerNet.toStringAsFixed(0)}', style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
+            ],
+          ),
+          const Divider(height: 20),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Total Payable:', style: GoogleFonts.poppins(fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
+              Text('PKR ${split.gross > 0 ? split.gross.toStringAsFixed(0) : price}', style: GoogleFonts.poppins(fontWeight: FontWeight.w700, color: AppColors.primary, fontSize: 18)),
             ],
           ),
         ],

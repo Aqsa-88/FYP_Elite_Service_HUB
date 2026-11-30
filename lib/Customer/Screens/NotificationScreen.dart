@@ -3,6 +3,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../../services/firestore_service.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/app_motion.dart';
 import 'user_custom_nav_bar.dart';
 
 class NotificationScreen extends StatefulWidget {
@@ -29,19 +31,11 @@ class _NotificationScreenState extends State<NotificationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        automaticallyImplyLeading: false,
-        title: Text(
-          "Notifications",
-          style: GoogleFonts.poppins(
-            fontWeight: FontWeight.bold,
-            fontSize: 22,
-            color: Colors.black,
-          ),
-        ),
+      backgroundColor: AppColors.card,
+      appBar: AppTheme.buildAppBar(
+        context,
+        title: "Notifications",
+        showBack: false,
         actions: [
           TextButton.icon(
             onPressed: () async {
@@ -52,13 +46,13 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 );
               }
             },
-            icon: const Icon(Icons.done_all, size: 18, color: Color(0xFF00675B)),
+            icon: const Icon(Icons.done_all, size: 18, color: AppColors.primary),
             label: Text(
               'Mark all read',
               style: GoogleFonts.poppins(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: const Color(0xFF00675B),
+                color: AppColors.primary,
               ),
             ),
           ),
@@ -108,7 +102,10 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 itemCount: docs.length,
                 itemBuilder: (context, index) {
                   final doc = docs[index];
-                  return _buildNotificationCard(doc.id, doc.data());
+                  return AppFadeSlideIn(
+                    index: index,
+                    child: _buildNotificationCard(doc.id, doc.data()),
+                  );
                 },
               );
             },

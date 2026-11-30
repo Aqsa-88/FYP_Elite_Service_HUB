@@ -33,11 +33,11 @@ class _NotificationScreenState extends State<NotificationScreen> {
         elevation: 0,
         automaticallyImplyLeading: false,
         title: Text(
-          "Notification",
+          "Notifications",
           style: GoogleFonts.poppins(
-            fontWeight: FontWeight.bold,
-            fontSize: 22,
-            color: Colors.black,
+            fontWeight: FontWeight.w700,
+            fontSize: 20,
+            color: const Color(0xFF1E293B),
           ),
         ),
         actions: [

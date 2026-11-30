@@ -3,6 +3,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
 import 'package:elite_services_hub/services/firestore_service.dart';
 import 'package:elite_services_hub/models/transaction_model.dart';
+import 'package:elite_services_hub/theme/app_theme.dart';
+import 'package:elite_services_hub/utils/validators.dart';
+import 'package:elite_services_hub/widgets/app_motion.dart';
 
 class TransactionHistoryScreen extends StatefulWidget {
   const TransactionHistoryScreen({super.key});
@@ -30,16 +33,8 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
     if (user == null) return const Scaffold(body: Center(child: Text("Please Login")));
 
     return Scaffold(
-      backgroundColor: Colors.white,
-         appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black), // Back Arrow
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: const Text("Transaction History",style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22, color: Colors.black)),
-      ),
+      backgroundColor: AppColors.card,
+      appBar: AppTheme.buildAppBar(context, title: "Transaction History"),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16.0),
@@ -73,9 +68,12 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
                       padding: const EdgeInsets.only(top: 8),
                       itemCount: transactions.length,
                       itemBuilder: (context, index) {
-                        return TransactionCardItem(
-                          transaction: transactions[index],
-                          secondaryColor: secondaryColor,
+                        return AppFadeSlideIn(
+                          index: index,
+                          child: TransactionCardItem(
+                            transaction: transactions[index],
+                            secondaryColor: secondaryColor,
+                          ),
                         );
                       },
                     );
@@ -195,10 +193,27 @@ class _TransactionCardItemState extends State<TransactionCardItem> {
           children: [
             Text(
               widget.transaction.title,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black),
+              style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
             ),
             const SizedBox(height: 10),
-            _buildRow("Amount :", widget.transaction.amount, labelStyle, valueStyle),
+            Builder(builder: (_) {
+              final isBoost = widget.transaction.title.toLowerCase().startsWith('ad boost');
+              final gross = widget.transaction.grossAmount ??
+                  AppValidators.extractNumericPrice(widget.transaction.amount);
+              final split = AppValidators.calculateCommissionSplit(gross);
+              final fee = widget.transaction.platformFee ?? split.adminFee;
+              final net = widget.transaction.providerEarning ?? split.providerNet;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildRow("Gross Amount :", "PKR ${widget.transaction.amount}", labelStyle, valueStyle),
+                  if (!isBoost && gross > 0) ...[
+                    _buildRow("10% Admin Fee :", "- PKR ${fee.toStringAsFixed(0)}", labelStyle.copyWith(fontSize: 13.5, color: AppColors.textMuted), valueStyle.copyWith(fontSize: 13.5, color: AppColors.warning)),
+                    _buildRow("Your Net (90%) :", "PKR ${net.toStringAsFixed(0)}", labelStyle.copyWith(fontSize: 14, color: AppColors.primary), valueStyle.copyWith(fontSize: 15, color: AppColors.primary)),
+                  ],
+                ],
+              );
+            }),
             _buildRow("Date :", dateStr, labelStyle, valueStyle),
             _buildRow(
                 "Status :",

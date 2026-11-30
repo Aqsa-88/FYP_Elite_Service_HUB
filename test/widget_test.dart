@@ -8,9 +8,11 @@ import 'package:elite_services_hub/models/feedback.dart';
 import 'package:elite_services_hub/models/service_model.dart';
 import 'package:elite_services_hub/models/transaction_model.dart';
 import 'package:elite_services_hub/SignupPage.dart';
+import 'package:elite_services_hub/theme/app_theme.dart';
 import 'package:elite_services_hub/utils/image_utils.dart';
 import 'package:elite_services_hub/utils/validators.dart';
 import 'package:elite_services_hub/widgets/animated_button.dart';
+import 'package:elite_services_hub/widgets/app_dialogs.dart';
 
 void main() {
   setUpAll(() {
@@ -61,7 +63,13 @@ void main() {
       expect(AppValidators.isValidEmail('invalid-email'), isFalse);
     });
 
-    test('excludes provider Ad Boost expenses from net earnings', () {
+    test('computes 90/10 commission split and excludes provider Ad Boost expenses', () {
+      final split = AppValidators.calculateCommissionSplit(5000);
+      expect(split.gross, 5000.0);
+      expect(split.adminFee, 500.0);
+      expect(split.providerNet, 4500.0);
+      expect(AppValidators.calculateCommissionSplit(0).adminFee, 0.0);
+
       final txs = [
         (
           title: 'AC Repair (Debit Card)',
@@ -69,6 +77,7 @@ void main() {
           userId: 'cust-1',
           providerId: 'prov-1',
           status: 'Completed',
+          providerEarning: null as double?,
         ),
         (
           title: 'Ad Boost (7 Days - Card): AC Repair',
@@ -76,6 +85,7 @@ void main() {
           userId: 'prov-1',
           providerId: 'prov-1',
           status: 'Completed',
+          providerEarning: 0.0 as double?,
         ),
         (
           title: 'Cancelled Booking',
@@ -83,9 +93,10 @@ void main() {
           userId: 'cust-2',
           providerId: 'prov-1',
           status: 'Pending',
+          providerEarning: null as double?,
         ),
       ];
-      expect(AppValidators.calculateProviderEarnings(txs, 'prov-1'), 3000.0);
+      expect(AppValidators.calculateProviderEarnings(txs, 'prov-1'), 2700.0);
     });
 
     test('enforces strong passwords, positive prices, valid accounts, and future hourly slots', () {
@@ -234,7 +245,7 @@ void main() {
       expect(fb.providerReply, 'Thank you!');
     });
 
-    test('TransactionModel preserves provider and booking IDs', () {
+    test('TransactionModel preserves commission split, provider, and booking IDs', () {
       final tx = TransactionModel(
         id: 'tx-1',
         title: 'Studio Shoot',
@@ -244,10 +255,19 @@ void main() {
         userId: 'cust-1',
         providerId: 'prov-2',
         bookingId: 'bk-9',
+        grossAmount: 12000,
+        platformFee: 1200,
+        providerEarning: 10800,
+        commissionRate: 0.10,
+        adminUid: 'admin-1',
       );
       final map = tx.toJson();
       expect(map['providerId'], 'prov-2');
       expect(map['bookingId'], 'bk-9');
+      expect(map['platformFee'], 1200);
+      expect(map['providerEarning'], 10800);
+      expect(map['commissionRate'], 0.10);
+      expect(map['adminUid'], 'admin-1');
     });
   });
 
@@ -255,10 +275,11 @@ void main() {
     var tapped = false;
     await tester.pumpWidget(
       MaterialApp(
+        theme: AppTheme.lightTheme,
         home: Scaffold(
           body: AnimatedButton(
             text: 'Confirm Booking',
-            color: const Color(0xFF00675B),
+            color: AppColors.primary,
             onPressed: () => tapped = true,
           ),
         ),
@@ -271,8 +292,41 @@ void main() {
     expect(tapped, isTrue);
   });
 
+  testWidgets('AppDialogs.confirm displays title, message, and resolves boolean result', (tester) async {
+    bool? dialogResult;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: ElevatedButton(
+              onPressed: () async {
+                dialogResult = await AppDialogs.confirm(
+                  context: context,
+                  title: 'Confirm Action',
+                  message: 'Proceed with test?',
+                  confirmText: 'Yes',
+                  cancelText: 'No',
+                );
+              },
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Confirm Action'), findsOneWidget);
+    expect(find.text('Proceed with test?'), findsOneWidget);
+    await tester.tap(find.text('Yes'));
+    await tester.pumpAndSettle();
+    expect(dialogResult, isTrue);
+  });
+
   testWidgets('SignupPage validates empty fields cleanly without overflow', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: SignupPage()));
+    await tester.pumpWidget(MaterialApp(theme: AppTheme.lightTheme, home: const SignupPage()));
     await tester.pumpAndSettle();
 
     final signupBtn = find.widgetWithText(AnimatedButton, 'Sign Up');

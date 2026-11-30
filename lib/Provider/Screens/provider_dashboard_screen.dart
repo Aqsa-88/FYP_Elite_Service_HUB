@@ -90,6 +90,7 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                             userId: t.userId,
                             providerId: t.providerId,
                             status: t.status,
+                            providerEarning: t.providerEarning,
                           )),
                       user.uid,
                     );
@@ -178,7 +179,7 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                             children: [
                               _buildSummaryCard("👥 Unique Customers", "$uniqueCustomersCount"),
                               _buildSummaryCard("📦 Total Bookings", "$bookingCount"),
-                              _buildSummaryCard("💰 Total Earnings", "PKR ${totalEarnings.toInt()}"),
+                              _buildSummaryCard("💰 Net Earnings (90%)", "PKR ${totalEarnings.toInt()}"),
                               _buildSummaryCard(
                                 "🛠 Total Services",
                                 "${services.length}",

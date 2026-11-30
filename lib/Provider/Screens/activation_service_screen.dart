@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:elite_services_hub/widgets/animated_button.dart';
 import 'package:elite_services_hub/models/service_model.dart';
 import 'package:elite_services_hub/services/firestore_service.dart';
+import 'package:elite_services_hub/theme/app_theme.dart';
 
 class ActivationServiceScreen extends StatefulWidget {
   final ServiceModel? service;
@@ -29,19 +30,8 @@ class _ActivationServiceScreenState extends State<ActivationServiceScreen> {
     final argService = widget.service ?? (ModalRoute.of(context)?.settings.arguments as ServiceModel?);
 
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: const Text(
-          "Activation Service",
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22, color: Colors.black),
-        ),
-      ),
+      backgroundColor: AppColors.card,
+      appBar: AppTheme.buildAppBar(context, title: "Activation Service"),
       body: StreamBuilder<List<ServiceModel>>(
         stream: FirestoreService().getProviderServices(user.uid),
         builder: (context, snapshot) {

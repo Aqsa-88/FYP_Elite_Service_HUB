@@ -3,7 +3,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart'; 
 import 'package:elite_services_hub/services/firestore_service.dart';
 import 'package:elite_services_hub/models/feedback.dart';
+import 'package:elite_services_hub/theme/app_theme.dart';
 import 'package:elite_services_hub/utils/image_utils.dart';
+import 'package:elite_services_hub/widgets/app_dialogs.dart';
 import 'custom_nav_bar.dart';
 import 'package:intl/intl.dart';
 
@@ -113,21 +115,8 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey.shade50,
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        title: const Text(
-          "Feedback",
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 22,
-            color: Colors.black,
-          ),
-        ),
-        backgroundColor: Colors.white,
-        elevation: 0,
-        centerTitle: false,
-      ),
+      backgroundColor: AppColors.canvas,
+      appBar: AppTheme.buildAppBar(context, title: "Customer Feedback", showBack: false),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16.0),
@@ -186,7 +175,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   }
 
   void _showReplyDialog(FeedbackModel fb) {
-    showDialog(
+    AppDialogs.showAnimated(
       context: context,
       builder: (_) => _ReplyFeedbackDialog(
         feedback: fb,

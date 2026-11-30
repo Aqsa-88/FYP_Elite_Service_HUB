@@ -122,9 +122,25 @@ class AppValidators {
     return double.tryParse(match?.group(0) ?? '0') ?? 0.0;
   }
 
-  /// Calculates Provider net earnings excluding Ad Boost expenses (where userId == providerId)
+  /// Platform-wide default commission rate deducted for Admin (10%).
+  static const double platformCommissionRate = 0.10;
+
+  /// Splits gross booking payment into 10% Admin commission and 90% Provider net earning.
+  static ({double gross, double adminFee, double providerNet}) calculateCommissionSplit(
+    double grossAmount, {
+    double rate = platformCommissionRate,
+  }) {
+    if (grossAmount <= 0) {
+      return (gross: 0.0, adminFee: 0.0, providerNet: 0.0);
+    }
+    final fee = double.parse((grossAmount * rate).toStringAsFixed(2));
+    final net = double.parse((grossAmount - fee).toStringAsFixed(2));
+    return (gross: grossAmount, adminFee: fee, providerNet: net);
+  }
+
+  /// Calculates Provider net earnings (90% after 10% platform commission), excluding Ad Boost expenses.
   static double calculateProviderEarnings(
-    Iterable<({String title, String amount, String userId, String? providerId, String status})> transactions,
+    Iterable<({String title, String amount, String userId, String? providerId, String status, double? providerEarning})> transactions,
     String providerUid,
   ) {
     double total = 0;
@@ -133,9 +149,11 @@ class AppValidators {
           t.title.toLowerCase().startsWith('ad boost');
       final isCompleted = t.status.toLowerCase() == 'completed';
       if (!isAdExpense && isCompleted && (t.providerId == null || t.providerId == providerUid)) {
-        total += extractNumericPrice(t.amount);
+        final net = t.providerEarning ??
+            calculateCommissionSplit(extractNumericPrice(t.amount)).providerNet;
+        total += net;
       }
     }
-    return total;
+    return double.parse(total.toStringAsFixed(2));
   }
 }

@@ -5,6 +5,7 @@ import 'package:elite_services_hub/widgets/animated_button.dart';
 import 'package:elite_services_hub/constants/app_categories.dart';
 import 'package:elite_services_hub/models/service_model.dart';
 import 'package:elite_services_hub/services/firestore_service.dart';
+import 'package:elite_services_hub/theme/app_theme.dart';
 import 'package:elite_services_hub/utils/validators.dart';
 
 enum PaymentMethod { debitCard, creditCard, payPal, jazzCash }
@@ -289,7 +290,7 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
               AnimatedButton(
                 onPressed: () => Navigator.pushNamed(context, '/add_services'),
                 text: "Add Service",
-                color: primaryColor,
+                color: AppColors.primary,
                 width: 180,
                 height: 44,
               ),
@@ -298,6 +299,9 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
         ),
       );
     }
+
+    final statusLower = (activeService.approvedStatus ?? '').trim().toLowerCase();
+    final isApproved = activeService.isActive && (statusLower == 'approved' || statusLower == 'active');
 
     return Column(
       children: [
@@ -314,7 +318,7 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
                   DropdownButtonFormField<String>(
                     value: activeService.id,
                     decoration: InputDecoration(
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     ),
                     items: providerServices
@@ -324,6 +328,11 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
                       if (id != null) {
                         setState(() {
                           _selectedService = providerServices.firstWhere((s) => s.id == id);
+                          final req = _selectedService!.requestedBoostDays;
+                          if (req > 0) {
+                            final idx = AppCategories.boostOptions.indexWhere((o) => o['days'] == req);
+                            if (idx >= 0) _selectedPlanIdx = idx;
+                          }
                         });
                       }
                     },
@@ -331,13 +340,15 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
                   const SizedBox(height: 14),
                 ],
                 _buildAlertBox(
-                  activeService.hasActiveBoost
-                      ? "This listing is currently Featured (${activeService.boostDays} days). You can extend its boost below."
-                      : (activeService.isFeatured
-                          ? "Your previous boost has expired. Renew below to re-enable your Featured badge."
-                          : "Promote your listing with a Featured badge to stand out in Customer search results."),
-                  icon: Icons.campaign,
-                  color: alertColor,
+                  !isApproved
+                      ? "Pending Admin Approval: '${activeService.title}' (${activeService.approvedStatus ?? 'Pending'}) must be approved by Admin before Ad Boost payment can be activated."
+                      : (activeService.hasActiveBoost
+                          ? "This listing is currently Featured (${activeService.boostDays} days). You can extend its boost below."
+                          : (activeService.isFeatured
+                              ? "Your previous boost has expired. Renew below to re-enable your Featured badge."
+                              : "Your service is Approved! Choose an Ad Boost plan below to go Featured.")),
+                  icon: isApproved ? Icons.campaign : Icons.hourglass_top_rounded,
+                  color: isApproved ? AppColors.warning : AppColors.danger,
                 ),
                 const SizedBox(height: 16),
                 _buildServiceDetailsCard(
@@ -551,14 +562,17 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
 
   Widget _buildActionButtons(BuildContext context, ServiceModel activeService) {
     final plan = AppCategories.boostOptions[_selectedPlanIdx];
+    final statusLower = (activeService.approvedStatus ?? '').trim().toLowerCase();
+    final isApproved = activeService.isActive && (statusLower == 'approved' || statusLower == 'active');
+
     return Padding(
       padding: const EdgeInsets.all(16.0),
       child: Row(
         children: [
           Expanded(
             child: AnimatedButton(
-              onPressed: _isProcessing
-                  ? () {}
+              onPressed: (_isProcessing || !isApproved)
+                  ? null
                   : () async {
                       final validationError = _validatePaymentInputs();
                       if (validationError != null) {
@@ -596,8 +610,10 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
                         }
                       }
                     },
-              text: _isProcessing ? "Activating..." : "Pay & Activate Ad",
-              color: primaryColor,
+              text: !isApproved
+                  ? "Awaiting Approval"
+                  : (_isProcessing ? "Activating..." : "Pay & Activate Ad"),
+              color: AppColors.primary,
               height: 44,
               fontSize: 14,
             ),
@@ -632,13 +648,8 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
     }
 
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: const Text("Boost & Ad Activation", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22, color: Colors.black)),
-        backgroundColor: Colors.white,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.black),
-      ),
+      backgroundColor: AppColors.card,
+      appBar: AppTheme.buildAppBar(context, title: "Boost & Ad Activation"),
       body: StreamBuilder<List<ServiceModel>>(
         stream: _firestoreService.getProviderServices(user.uid),
         builder: (context, snapshot) {

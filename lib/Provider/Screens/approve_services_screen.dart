@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:elite_services_hub/widgets/animated_button.dart';
+import 'package:elite_services_hub/widgets/app_dialogs.dart';
+import 'package:elite_services_hub/widgets/app_motion.dart';
 import 'package:elite_services_hub/services/firestore_service.dart';
 import 'package:elite_services_hub/models/service_model.dart';
+import 'package:elite_services_hub/theme/app_theme.dart';
 
 class ApproveServicesScreen extends StatefulWidget {
   const ApproveServicesScreen({super.key});
@@ -30,16 +33,8 @@ class _ApproveServicesScreenState extends State<ApproveServicesScreen> {
     if (user == null) return const Scaffold(body: Center(child: Text("Please Login")));
 
     return Scaffold(
-      backgroundColor: Colors.white,
-        appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black), // Back Arrow
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: const Text("Approve Services",style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22, color: Colors.black)),
-      ),
+      backgroundColor: AppColors.card,
+      appBar: AppTheme.buildAppBar(context, title: "Service Approvals"),
       body: Column(
         children: [
           Padding(
@@ -81,19 +76,22 @@ class _ApproveServicesScreenState extends State<ApproveServicesScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 16.0),
                   itemCount: services.length,
                   itemBuilder: (context, index) {
-                    return _AnimatedServiceCard(
-                      service: services[index],
-                      primaryColor: primaryColor,
-                      pendingColor: pendingColor,
-                      rejectedColor: rejectedColor,
-                      onDelete: () async {
-                         await FirestoreService().deleteService(services[index].id);
-                         if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text("Service Deleted Successfully"), backgroundColor: Colors.red),
-                            );
-                         }
-                      },
+                    return AppFadeSlideIn(
+                      index: index,
+                      child: _AnimatedServiceCard(
+                        service: services[index],
+                        primaryColor: primaryColor,
+                        pendingColor: pendingColor,
+                        rejectedColor: rejectedColor,
+                        onDelete: () async {
+                           await FirestoreService().deleteService(services[index].id);
+                           if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text("Service Deleted Successfully"), backgroundColor: Colors.red),
+                              );
+                           }
+                        },
+                      ),
                     );
                   },
                 );
@@ -256,55 +254,68 @@ class _AnimatedServiceCardState extends State<_AnimatedServiceCard> {
               ),
             ],
             const Divider(height: 25),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.end,
               children: [
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final adminUid = await FirestoreService().getAdminUid();
+                    if (!context.mounted) return;
+                    if (adminUid == null) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text("Admin account not found. Please try again later.")),
+                      );
+                      return;
+                    }
+                    Navigator.pushNamed(context, '/ChatScreen', arguments: {
+                      'receiverId': adminUid,
+                      'receiverName': 'Admin Support',
+                      'serviceId': widget.service.id,
+                      'serviceTitle': widget.service.title,
+                    });
+                  },
+                  icon: const Icon(Icons.support_agent_rounded, size: 16),
+                  label: const Text("Message Admin", style: TextStyle(fontSize: 12)),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: widget.primaryColor,
+                    side: BorderSide(color: widget.primaryColor),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                    minimumSize: const Size(0, 36),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                  ),
+                ),
                 // Edit Button: Only shows if NOT active (Approved)
                 if (status != 'Approved' && status != 'Active')
                   AnimatedButton(
                     onPressed: () {
-                      // Navigate to AddServicesScreen with arguments for editing
                       Navigator.pushNamed(context, '/add_services', arguments: widget.service);
                     },
                     text: "Edit",
                     color: widget.primaryColor,
-                    width: 80,
-                    height: 35,
+                    width: 82,
+                    height: 36,
                     fontSize: 12,
                   ),
-                const SizedBox(width: 10),
                 // Delete Button
                 AnimatedButton(
-                  onPressed: () {
-                    showDialog(
+                  onPressed: () async {
+                    final ok = await AppDialogs.confirm(
                       context: context,
-                      builder: (BuildContext context) {
-                        return AlertDialog(
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-                          title: const Text("Delete Service"),
-                          content: const Text("Are you sure you want to delete this service?"),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(context),
-                              child: const Text("No", style: TextStyle(color: Colors.grey)),
-                            ),
-                            ElevatedButton(
-                              style: ElevatedButton.styleFrom(backgroundColor: widget.rejectedColor),
-                              onPressed: () {
-                                Navigator.pop(context);
-                                widget.onDelete();
-                              },
-                              child: const Text("Yes, Delete", style: TextStyle(color: Colors.white)),
-                            ),
-                          ],
-                        );
-                      },
+                      title: "Delete Service",
+                      message: 'Are you sure you want to delete "${widget.service.title}"?',
+                      confirmText: "Yes, Delete",
+                      cancelText: "No",
+                      icon: Icons.delete_outline_rounded,
+                      accentColor: widget.rejectedColor,
                     );
+                    if (ok) widget.onDelete();
                   },
                   text: "Delete",
                   color: widget.rejectedColor,
-                  width: 80,
-                  height: 35,
+                  width: 84,
+                  height: 36,
                   fontSize: 12,
                 ),
               ],

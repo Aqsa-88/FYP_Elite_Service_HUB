@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:elite_services_hub/theme/app_theme.dart';
 import 'package:elite_services_hub/widgets/animated_button.dart';
+import 'package:elite_services_hub/widgets/app_motion.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -45,25 +47,24 @@ class HomeScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 28),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 12.0),
-                    child: Text(
-                      'Welcome to Elite Services Hub',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black87,
+                  AppFadeSlideIn(
+                    index: 1,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12.0),
+                      child: Text(
+                        'Welcome to Elite Services Hub',
+                        textAlign: TextAlign.center,
+                        style: AppTheme.headingStyle(size: 22),
                       ),
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    'Book trusted professionals or offer your services effortlessly.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      color: Colors.grey.shade600,
+                  AppFadeSlideIn(
+                    index: 2,
+                    child: Text(
+                      'Book trusted professionals or offer your services effortlessly.',
+                      textAlign: TextAlign.center,
+                      style: AppTheme.bodyStyle(size: 13.5, color: AppColors.textMuted),
                     ),
                   ),
                   const SizedBox(height: 28),
@@ -75,9 +76,7 @@ class HomeScreen extends StatelessWidget {
                           Navigator.pushNamed(context, '/login');
                         },
                         text: "Let's Start",
-                        color: const Color(0xFF00675B),
-                        height: 44,
-                        fontSize: 15,
+                        color: AppColors.primary,
                       ),
                     ),
                   ),

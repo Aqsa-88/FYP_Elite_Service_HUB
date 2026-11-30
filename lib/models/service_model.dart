@@ -22,6 +22,7 @@ class ServiceModel {
   final String? rejectionReason;
   final bool isFeatured;
   final int boostDays;
+  final int requestedBoostDays;
   final DateTime? boostExpiresAt;
 
   ServiceModel({
@@ -46,6 +47,7 @@ class ServiceModel {
     this.rejectionReason,
     this.isFeatured = false,
     this.boostDays = 0,
+    this.requestedBoostDays = 0,
     this.boostExpiresAt,
   });
 
@@ -79,6 +81,7 @@ class ServiceModel {
       rejectionReason: json['rejection_reason']?.toString() ?? json['rejectionReason']?.toString(),
       isFeatured: json['is_featured'] == true || json['isFeatured'] == true,
       boostDays: int.tryParse((json['boost_days'] ?? json['boostDays'] ?? '0').toString()) ?? 0,
+      requestedBoostDays: int.tryParse((json['requested_boost_days'] ?? json['requestedBoostDays'] ?? '0').toString()) ?? 0,
       boostExpiresAt: parseDate(json['boost_expires_at'] ?? json['boostExpiresAt']),
     );
   }
@@ -111,6 +114,7 @@ class ServiceModel {
     'account_number': accountNumber,
     'is_featured': isFeatured,
     'boost_days': boostDays,
+    'requested_boost_days': requestedBoostDays,
     if (boostExpiresAt != null) 'boost_expires_at': boostExpiresAt!.toIso8601String(),
   };
 }

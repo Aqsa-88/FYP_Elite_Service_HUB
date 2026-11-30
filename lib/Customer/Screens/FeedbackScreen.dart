@@ -3,7 +3,9 @@ import 'dart:convert'; // Added for base64
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart'; 
 import 'user_custom_nav_bar.dart'; 
+import '../../theme/app_theme.dart';
 import '../../widgets/animated_button.dart';
+import '../../widgets/app_dialogs.dart';
 import '../../services/firestore_service.dart';
 import '../../models/feedback.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -140,20 +142,14 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const Color tealGreen = Color(0xFF328484);
+    const Color tealGreen = AppColors.primary;
 
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: const Text("Feedback", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22, color: Colors.black)),
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: Navigator.canPop(context)
-            ? IconButton(
-                icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black),
-                onPressed: () => Navigator.pop(context),
-              )
-            : null,
+      backgroundColor: AppColors.card,
+      appBar: AppTheme.buildAppBar(
+        context,
+        title: "Feedback",
+        showBack: Navigator.canPop(context),
       ),
       body: Center(
         child: ConstrainedBox(
@@ -169,17 +165,32 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                     stream: _firestoreService.getBookings(),
                     builder: (context, snap) {
                       final bookings = (snap.data ?? []).where((b) {
-                        final st = (b['bookingStatus'] ?? '').toString().toLowerCase();
-                        return st == 'active' || st == 'confirmed' || st == 'completed';
+                        final st = (b['bookingStatus'] ?? '').toString().trim().toLowerCase();
+                        return st == 'completed';
                       }).toList();
-                      if (bookings.isEmpty) return const SizedBox.shrink();
+                      if (bookings.isEmpty) {
+                        return Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(bottom: 16),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppColors.mintSurface,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+                          ),
+                          child: const Text(
+                            'Completed services appear here for verified booking reviews.',
+                            style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+                          ),
+                        );
+                      }
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 16.0),
                         child: DropdownButtonFormField<String>(
                           value: _selectedBooking?['id']?.toString(),
                           decoration: InputDecoration(
-                            labelText: 'Select Booking (Optional)',
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                            labelText: 'Select Completed Booking',
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                           ),
                           items: bookings
                               .map((b) => DropdownMenuItem<String>(
@@ -345,7 +356,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                               tooltip: 'Edit review',
                               icon: const Icon(Icons.edit_outlined, size: 18, color: Color(0xFF00675B)),
                               onPressed: () {
-                                showDialog(
+                                AppDialogs.showAnimated(
                                   context: context,
                                   builder: (_) => _EditFeedbackDialog(
                                     feedback: f,

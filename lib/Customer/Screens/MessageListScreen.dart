@@ -38,14 +38,15 @@ class _MessageListScreenState extends State<MessageListScreen> {
       backgroundColor: Colors.white,
       appBar: AppBar(
         backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         automaticallyImplyLeading: false,
         title: Text(
-          'Message',
+          'Messages',
           style: GoogleFonts.poppins(
-            fontWeight: FontWeight.bold,
-            fontSize: 32,
-            color: Colors.black,
+            fontWeight: FontWeight.w700,
+            fontSize: 20,
+            color: const Color(0xFF1E293B),
           ),
         ),
       ),

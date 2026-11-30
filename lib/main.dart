@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:elite_services_hub/firebase_options.dart';
 import 'package:elite_services_hub/models/service_model.dart' as m;
+import 'package:elite_services_hub/theme/app_theme.dart';
 
 // ---- PROVIDER SCREENS ----
 import 'package:elite_services_hub/Provider/Screens/provider_dashboard_screen.dart';
@@ -114,15 +115,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     return MaterialApp(
       title: "Elite Services Hub",
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        primaryColor: const Color(0xFF00675B),
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF00675B),
-          primary: const Color(0xFF00675B),
-        ),
-        scaffoldBackgroundColor: Colors.white,
-      ),
+      theme: AppTheme.lightTheme,
       initialRoute: '/',
       routes: {
         '/': (context) => const SplashScreen(),

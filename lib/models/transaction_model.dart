@@ -9,6 +9,11 @@ class TransactionModel {
   final String userId;
   final String? providerId;
   final String? bookingId;
+  final double? grossAmount;
+  final double? platformFee;
+  final double? providerEarning;
+  final double? commissionRate;
+  final String? adminUid;
 
   TransactionModel({
     required this.id,
@@ -19,18 +24,33 @@ class TransactionModel {
     required this.userId,
     this.providerId,
     this.bookingId,
+    this.grossAmount,
+    this.platformFee,
+    this.providerEarning,
+    this.commissionRate,
+    this.adminUid,
   });
 
   factory TransactionModel.fromJson(Map<String, dynamic> json, String docId) {
+    double? parseNum(dynamic val) {
+      if (val == null) return null;
+      return double.tryParse(val.toString());
+    }
+
     return TransactionModel(
       id: docId,
       title: json['title'] ?? '',
-      amount: json['amount'] ?? '',
+      amount: json['amount']?.toString() ?? '',
       timestamp: (json['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now(),
       status: json['status'] ?? 'Completed',
       userId: json['userId'] ?? '',
       providerId: json['providerId'],
       bookingId: json['bookingId'],
+      grossAmount: parseNum(json['grossAmount']),
+      platformFee: parseNum(json['platformFee']),
+      providerEarning: parseNum(json['providerEarning']),
+      commissionRate: parseNum(json['commissionRate']),
+      adminUid: json['adminUid']?.toString(),
     );
   }
 
@@ -41,6 +61,11 @@ class TransactionModel {
     'status': status,
     'userId': userId,
     if (providerId != null) 'providerId': providerId,
-    'bookingId': bookingId,
+    if (bookingId != null) 'bookingId': bookingId,
+    if (grossAmount != null) 'grossAmount': grossAmount,
+    if (platformFee != null) 'platformFee': platformFee,
+    if (providerEarning != null) 'providerEarning': providerEarning,
+    if (commissionRate != null) 'commissionRate': commissionRate,
+    if (adminUid != null) 'adminUid': adminUid,
   };
 }

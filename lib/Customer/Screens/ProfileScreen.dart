@@ -9,6 +9,7 @@ import '../../utils/image_utils.dart';
 import '../../widgets/animated_button.dart';
 import '../../widgets/profile_security_dialogs.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../theme/app_theme.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({Key? key}) : super(key: key);
@@ -30,7 +31,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _userName = "User Name";
   String _email = "User@gmail.com";
   String _phoneNumber = "0300-1236549";
-  String _password = "********";
 
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
@@ -327,18 +327,48 @@ class _ProfileScreenState extends State<ProfileScreen> {
       onSelected: (value) {
         if (value == 'logout') {
           _logout();
+        } else if (value == 'change_password') {
+          _showChangePasswordDialog();
         }
       },
       itemBuilder: (BuildContext context) => [
-        PopupMenuItem(enabled: false, child: Text("Email: $_email", style: GoogleFonts.poppins(color: Colors.black, fontWeight: FontWeight.w500))),
-        PopupMenuItem(enabled: false, child: Text("Phone: $_phoneNumber", style: GoogleFonts.poppins(color: Colors.black))),
-        PopupMenuItem(enabled: false, child: Text("Pass: $_password", style: GoogleFonts.poppins(color: Colors.black))),
+        PopupMenuItem(
+          enabled: false,
+          child: Text("Email: $_email", style: GoogleFonts.poppins(color: Colors.black, fontWeight: FontWeight.w500)),
+        ),
+        PopupMenuItem(
+          enabled: false,
+          child: Text("Phone: $_phoneNumber", style: GoogleFonts.poppins(color: Colors.black)),
+        ),
+        PopupMenuItem(
+          enabled: false,
+          child: Row(
+            children: [
+              const Icon(Icons.security, size: 16, color: AppColors.primary),
+              const SizedBox(width: 6),
+              Text(
+                "Security: Protected",
+                style: GoogleFonts.poppins(color: AppColors.primaryDark, fontSize: 12.5, fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
+        ),
         const PopupMenuDivider(),
+        PopupMenuItem(
+          value: 'change_password',
+          child: Row(
+            children: [
+              const Icon(Icons.lock_reset, color: AppColors.primary, size: 20),
+              const SizedBox(width: 8),
+              Text('Change Password', style: GoogleFonts.poppins(color: AppColors.primary)),
+            ],
+          ),
+        ),
         PopupMenuItem(
           value: 'logout',
           child: Row(
             children: [
-              const Icon(Icons.exit_to_app, color: Colors.red),
+              const Icon(Icons.exit_to_app, color: Colors.red, size: 20),
               const SizedBox(width: 8),
               Text('Logout', style: GoogleFonts.poppins(color: Colors.red)),
             ],

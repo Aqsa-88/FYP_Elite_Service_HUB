@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:intl/intl.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/animated_button.dart';
 import '../../widgets/app_dialogs.dart';
@@ -168,6 +169,145 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  void _showRescheduleDialog(Map<String, dynamic> booking) async {
+    DateTime? pickedDate;
+    String? pickedSlot;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    await AppDialogs.showAnimated(
+      context: context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          return AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            title: Row(
+              children: [
+                const Icon(Icons.edit_calendar_rounded, color: AppColors.primary, size: 24),
+                const SizedBox(width: 8),
+                Text('Reschedule Booking', style: GoogleFonts.poppins(fontSize: 16, fontWeight: FontWeight.bold)),
+              ],
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Select a new date and time for "${booking['title'] ?? 'Service'}":',
+                    style: GoogleFonts.poppins(fontSize: 13, color: AppColors.textMuted),
+                  ),
+                  const SizedBox(height: 14),
+                  InkWell(
+                    onTap: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: pickedDate ?? today,
+                        firstDate: today,
+                        lastDate: today.add(const Duration(days: 90)),
+                      );
+                      if (picked != null) {
+                        setDialogState(() => pickedDate = picked);
+                      }
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade50,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.grey.shade300),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            pickedDate == null ? 'Choose Date' : DateFormat('dd MMM yyyy').format(pickedDate!),
+                            style: GoogleFonts.poppins(
+                              fontSize: 13.5,
+                              fontWeight: pickedDate == null ? FontWeight.normal : FontWeight.w600,
+                              color: pickedDate == null ? Colors.grey.shade600 : Colors.black87,
+                            ),
+                          ),
+                          const Icon(Icons.calendar_month, color: AppColors.primary, size: 20),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text('Select Slot:', style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: AppValidators.standardHourlySlots.map((slot) {
+                      final selected = pickedSlot == slot;
+                      return ChoiceChip(
+                        label: Text(slot, style: GoogleFonts.poppins(fontSize: 11, color: selected ? Colors.white : Colors.black87)),
+                        selected: selected,
+                        selectedColor: AppColors.primary,
+                        backgroundColor: Colors.grey.shade100,
+                        onSelected: (val) {
+                          if (val) setDialogState(() => pickedSlot = slot);
+                        },
+                      );
+                    }).toList(),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogCtx),
+                child: Text('Cancel', style: GoogleFonts.poppins(color: Colors.grey)),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+                onPressed: (pickedDate == null || pickedSlot == null)
+                    ? null
+                    : () async {
+                        final slotDateTime = AppValidators.parseSlotDateTime(pickedDate!, pickedSlot!);
+                        if (slotDateTime == null || !AppValidators.isFutureSlot(slotDateTime)) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Please select a future slot.'), backgroundColor: Colors.orange),
+                          );
+                          return;
+                        }
+
+                        final newDateStr = DateFormat('dd MMM yyyy').format(pickedDate!);
+                        try {
+                          await _firestoreService.rescheduleBooking(
+                            bookingId: booking['id']?.toString() ?? '',
+                            newDate: newDateStr,
+                            newTimeSlot: pickedSlot!,
+                            serviceTitle: booking['title']?.toString() ?? 'Service',
+                            providerId: booking['providerId']?.toString(),
+                          );
+                          if (dialogCtx.mounted) Navigator.pop(dialogCtx);
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Booking rescheduled to $newDateStr at $pickedSlot.'),
+                                backgroundColor: AppColors.primary,
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          if (dialogCtx.mounted) {
+                            ScaffoldMessenger.of(dialogCtx).showSnackBar(
+                              SnackBar(content: Text('Failed to reschedule: $e'), backgroundColor: Colors.red),
+                            );
+                          }
+                        }
+                      },
+                child: Text('Confirm Reschedule', style: GoogleFonts.poppins(color: Colors.white, fontSize: 13)),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -371,6 +511,14 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                       fontSize: 12.5,
                     ),
                     AnimatedButton(
+                      onPressed: () => _showRescheduleDialog(booking),
+                      text: "Reschedule",
+                      color: Colors.teal.shade700,
+                      width: 104,
+                      height: 38,
+                      fontSize: 12.5,
+                    ),
+                    AnimatedButton(
                       onPressed: () => _showCancelAndChatPopup(booking),
                       text: "Cancel",
                       color: Colors.orange[700]!,
@@ -390,6 +538,14 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                       text: "View Details",
                       color: const Color(0xFF00675B),
                       width: 118,
+                      height: 38,
+                      fontSize: 12.5,
+                    ),
+                    AnimatedButton(
+                      onPressed: () => _showRescheduleDialog(booking),
+                      text: "Reschedule",
+                      color: Colors.teal.shade700,
+                      width: 104,
                       height: 38,
                       fontSize: 12.5,
                     ),

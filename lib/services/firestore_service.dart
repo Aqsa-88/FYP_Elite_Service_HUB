@@ -1112,6 +1112,59 @@ class FirestoreService {
     }
   }
 
+  /// Reschedule an existing booking to a new date and time slot with slot conflict protection
+  Future<void> rescheduleBooking({
+    required String bookingId,
+    required String newDate,
+    required String newTimeSlot,
+    required String serviceTitle,
+    String? providerId,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null) throw Exception("User not authenticated.");
+
+    final bookingRef = _firestore.collection('bookings').doc(bookingId);
+    final snap = await bookingRef.get();
+    if (!snap.exists) throw Exception("Booking not found.");
+    final data = snap.data()!;
+
+    // Release old slot and claim new slot
+    await _releaseBookingSlot(data);
+
+    final serviceId = data['serviceId']?.toString() ?? '';
+    final targetProvider = providerId ?? data['providerId']?.toString() ?? '';
+
+    if (serviceId.isNotEmpty) {
+      final slotKey = '${serviceId}_${newDate}_$newTimeSlot'.replaceAll(' ', '_');
+      await _firestore.collection(bookedSlotsCollection).doc(slotKey).set({
+        'serviceId': serviceId,
+        'providerId': targetProvider,
+        'userId': user.uid,
+        'date': newDate,
+        'timeSlot': newTimeSlot,
+        'bookingId': bookingId,
+        'bookedAt': FieldValue.serverTimestamp(),
+      });
+    }
+
+    await bookingRef.update({
+      'scheduledDate': newDate,
+      'scheduledTime': newTimeSlot,
+      'isRescheduled': true,
+      'rescheduledAt': FieldValue.serverTimestamp(),
+    });
+
+    if (targetProvider.trim().isNotEmpty) {
+      await sendNotification(
+        targetProvider,
+        'Booking Rescheduled',
+        'Customer rescheduled booking for "$serviceTitle" to $newDate at $newTimeSlot.',
+        'reschedule',
+        {'bookingId': bookingId},
+      );
+    }
+  }
+
   /// Mark notification as read
   Future<void> markNotificationAsRead(String notificationId) async {
     await _firestore.collection('notifications').doc(notificationId).update({'isRead': true});

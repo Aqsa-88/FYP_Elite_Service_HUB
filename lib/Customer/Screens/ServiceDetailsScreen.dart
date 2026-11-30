@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../../models/service_model.dart';
@@ -319,9 +320,16 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      Text(
-                        "Provider ID: ${widget.service.providerId.length > 5 ? '${widget.service.providerId.substring(0, 5)}...' : widget.service.providerId}",
-                        style: GoogleFonts.poppins(fontSize: 12, color: Colors.grey[600]),
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          const Icon(Icons.verified, size: 14, color: Color(0xFF00675B)),
+                          const SizedBox(width: 4),
+                          Text(
+                            "Verified Service Partner",
+                            style: GoogleFonts.poppins(fontSize: 11.5, color: const Color(0xFF00675B), fontWeight: FontWeight.w600),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -583,6 +591,64 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
   }
 
   void _handleBookNow() async {
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser != null && !currentUser.emailVerified) {
+      try {
+        await currentUser.reload();
+      } catch (_) {}
+      final refreshed = FirebaseAuth.instance.currentUser;
+      if (refreshed != null && !refreshed.emailVerified) {
+        final proceed = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            title: Row(
+              children: [
+                const Icon(Icons.mark_email_unread_rounded, color: Colors.orange, size: 24),
+                const SizedBox(width: 8),
+                Text('Email Not Verified', style: GoogleFonts.poppins(fontSize: 16, fontWeight: FontWeight.bold)),
+              ],
+            ),
+            content: Text(
+              'Your email (${refreshed.email ?? "your account"}) is not verified. Verifying your email secures your bookings and ensures you receive order confirmations.\n\nWould you like to resend the verification link or proceed?',
+              style: GoogleFonts.poppins(fontSize: 13),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () async {
+                  try {
+                    await refreshed.sendEmailVerification();
+                    if (ctx.mounted) {
+                      ScaffoldMessenger.of(ctx).showSnackBar(
+                        const SnackBar(content: Text('Verification link sent to your email!')),
+                      );
+                    }
+                  } catch (e) {
+                    if (ctx.mounted) {
+                      ScaffoldMessenger.of(ctx).showSnackBar(
+                        SnackBar(content: Text('Notice: $e')),
+                      );
+                    }
+                  }
+                  if (ctx.mounted) Navigator.pop(ctx, false);
+                },
+                child: Text('Resend Email', style: GoogleFonts.poppins(fontWeight: FontWeight.w600, color: const Color(0xFF00675B))),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF00675B),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                ),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text('Proceed', style: GoogleFonts.poppins(color: Colors.white)),
+              ),
+            ],
+          ),
+        );
+        if (proceed != true) return;
+      }
+    }
+
     if (_selectedDate == null || _selectedSlot == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../models/service_model.dart';
 import '../../constants/app_categories.dart';
+import '../../theme/app_theme.dart';
 import '../../utils/image_utils.dart';
 import '../../utils/validators.dart';
 import '../../services/firestore_service.dart';
@@ -20,6 +21,8 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
   int _selectedCategoryIndex = 0;
   String _sortBy = 'Default'; // Default | PriceLow | PriceHigh | Rating
   String _selectedLocation = 'All';
+  double _maxPrice = 50000;
+  double _minRating = 0.0;
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   bool _showSearch = false;
@@ -67,6 +70,28 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
           ),
         ),
         actions: [
+          IconButton(
+            tooltip: 'Filter Options',
+            icon: Stack(
+              children: [
+                const Icon(Icons.tune_rounded, color: Colors.black),
+                if (_maxPrice < 50000 || _minRating > 0 || _sortBy != 'Default')
+                  Positioned(
+                    right: 0,
+                    top: 0,
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: const BoxDecoration(
+                        color: AppColors.primary,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            onPressed: _showFilterBottomSheet,
+          ),
           IconButton(
             icon: Icon(_showSearch ? Icons.close : Icons.search, color: Colors.black),
             onPressed: () {
@@ -176,7 +201,9 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                               service.title.toLowerCase().contains(_searchQuery) ||
                               service.categoryId.toLowerCase().contains(_searchQuery) ||
                               service.location.toLowerCase().contains(_searchQuery);
-                          return matchesCategory && matchesLoc && matchesSearch;
+                          final matchesPrice = _maxPrice >= 50000 || _extractPrice(service.price) <= _maxPrice;
+                          final matchesRating = _minRating <= 0.0 || service.rating >= _minRating;
+                          return matchesCategory && matchesLoc && matchesSearch && matchesPrice && matchesRating;
                         }).toList();
 
                         if (_sortBy == 'PriceLow') {
@@ -239,6 +266,139 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
       bottomNavigationBar: CustomNavBar(
         selectedIndex: 0,
         onItemTapped: (_) {},
+      ),
+    );
+  }
+
+  void _showFilterBottomSheet() {
+    double tempMaxPrice = _maxPrice;
+    double tempMinRating = _minRating;
+    String tempSortBy = _sortBy;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Filter Services', style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.bold)),
+                    TextButton(
+                      onPressed: () {
+                        setSheetState(() {
+                          tempMaxPrice = 50000;
+                          tempMinRating = 0.0;
+                          tempSortBy = 'Default';
+                        });
+                      },
+                      child: Text('Reset', style: GoogleFonts.poppins(color: Colors.red, fontWeight: FontWeight.w600)),
+                    ),
+                  ],
+                ),
+                const Divider(),
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Max Price:', style: GoogleFonts.poppins(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                    Text(
+                      tempMaxPrice >= 50000 ? 'Any Price' : 'Up to PKR ${tempMaxPrice.toInt()}',
+                      style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF00675B)),
+                    ),
+                  ],
+                ),
+                Slider(
+                  value: tempMaxPrice,
+                  min: 500,
+                  max: 50000,
+                  divisions: 99,
+                  activeColor: const Color(0xFF00675B),
+                  onChanged: (val) => setSheetState(() => tempMaxPrice = val),
+                ),
+                const SizedBox(height: 12),
+                Text('Minimum Rating:', style: GoogleFonts.poppins(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  children: [0.0, 3.5, 4.0, 4.5].map((r) {
+                    final isSel = tempMinRating == r;
+                    final label = r == 0.0 ? 'All' : '$r+ ★';
+                    return ChoiceChip(
+                      label: Text(label, style: GoogleFonts.poppins(fontSize: 12, color: isSel ? Colors.white : Colors.black87)),
+                      selected: isSel,
+                      selectedColor: const Color(0xFF00675B),
+                      backgroundColor: Colors.grey.shade100,
+                      onSelected: (val) {
+                        if (val) setSheetState(() => tempMinRating = r);
+                      },
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 16),
+                Text('Sort By:', style: GoogleFonts.poppins(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    ('Default', 'Featured'),
+                    ('PriceLow', 'Price: Low to High'),
+                    ('PriceHigh', 'Price: High to Low'),
+                    ('Rating', 'Highest Rated'),
+                  ].map((s) {
+                    final isSel = tempSortBy == s.$1;
+                    return ChoiceChip(
+                      label: Text(s.$2, style: GoogleFonts.poppins(fontSize: 11.5, color: isSel ? Colors.white : Colors.black87)),
+                      selected: isSel,
+                      selectedColor: const Color(0xFF00675B),
+                      backgroundColor: Colors.grey.shade100,
+                      onSelected: (val) {
+                        if (val) setSheetState(() => tempSortBy = s.$1);
+                      },
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 22),
+                SizedBox(
+                  width: double.infinity,
+                  height: 46,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF00675B),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    onPressed: () {
+                      setState(() {
+                        _maxPrice = tempMaxPrice;
+                        _minRating = tempMinRating;
+                        _sortBy = tempSortBy;
+                      });
+                      Navigator.pop(ctx);
+                    },
+                    child: Text('Apply Filters', style: GoogleFonts.poppins(color: Colors.white, fontWeight: FontWeight.w600)),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }

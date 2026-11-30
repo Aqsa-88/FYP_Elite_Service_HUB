@@ -107,6 +107,40 @@ class AppValidators {
     return RegExp(r'^[A-Za-z0-9]{6,24}$').hasMatch(cleaned);
   }
 
+  /// Supported promotional codes for customer booking discounts.
+  static const Map<String, String> activePromoCodes = {
+    'WELCOME10': '10% Off First Booking',
+    'ELITE500': 'Flat PKR 500 Discount',
+    'FIRSTORDER': '15% Off Introductory Discount',
+  };
+
+  /// Validates promo codes and computes discount amounts.
+  static ({double discountAmount, String code, String message, bool isValid}) calculatePromoDiscount({
+    required String rawCode,
+    required double grossAmount,
+  }) {
+    final cleaned = rawCode.trim().toUpperCase();
+    if (cleaned.isEmpty) {
+      return (discountAmount: 0.0, code: '', message: '', isValid: false);
+    }
+    if (grossAmount <= 0) {
+      return (discountAmount: 0.0, code: cleaned, message: 'Invalid order amount', isValid: false);
+    }
+
+    if (cleaned == 'WELCOME10') {
+      final discount = (grossAmount * 0.10).roundToDouble();
+      return (discountAmount: discount, code: cleaned, message: '10% discount applied!', isValid: true);
+    } else if (cleaned == 'ELITE500') {
+      final discount = grossAmount > 500 ? 500.0 : (grossAmount * 0.5).roundToDouble();
+      return (discountAmount: discount, code: cleaned, message: 'PKR 500 flat discount applied!', isValid: true);
+    } else if (cleaned == 'FIRSTORDER') {
+      final discount = (grossAmount * 0.15).roundToDouble();
+      return (discountAmount: discount, code: cleaned, message: '15% First Order discount applied!', isValid: true);
+    } else {
+      return (discountAmount: 0.0, code: cleaned, message: 'Invalid or expired promo code', isValid: false);
+    }
+  }
+
   /// Standard fixed hourly booking slots to avoid overlapping sub-hour collisions.
   static const List<String> standardHourlySlots = [
     '09:00 AM',

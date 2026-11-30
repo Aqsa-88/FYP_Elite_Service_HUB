@@ -37,7 +37,9 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     try {
       final XFile? pickedFile = await _picker.pickImage(
         source: ImageSource.gallery,
-        imageQuality: 50, // Lower quality for base64 storage
+        maxWidth: 600,
+        maxHeight: 600,
+        imageQuality: 65, // Safe bounding for feedback photos
       );
       if (pickedFile != null) {
         final bytes = await pickedFile.readAsBytes();

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:elite_services_hub/widgets/animated_button.dart';
 import 'package:elite_services_hub/widgets/email_verification_banner.dart';
+import 'package:elite_services_hub/widgets/app_help_center.dart';
 import 'package:elite_services_hub/models/service_model.dart';
 import 'package:elite_services_hub/services/firestore_service.dart';
 import 'package:elite_services_hub/models/transaction_model.dart';
@@ -118,6 +119,11 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                         backgroundColor: Colors.white,
                         elevation: 0,
                         actions: [
+                          IconButton(
+                            tooltip: "Help & FAQ Center",
+                            onPressed: () => AppHelpCenter.show(context, isProvider: true),
+                            icon: const Icon(Icons.help_outline_rounded, color: Colors.black),
+                          ),
                           IconButton(
                             tooltip: "Disputes & Complaints",
                             onPressed: () => _showComplaintsSheet(context, user.uid),

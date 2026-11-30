@@ -35,6 +35,12 @@ class _PaymentScreenState extends State<PaymentScreen> {
   final _bankSenderNameController = TextEditingController();
   final _bankTidController = TextEditingController();
 
+  // Promo / Discount Voucher
+  final _promoController = TextEditingController();
+  double _discountAmount = 0.0;
+  String _appliedPromo = '';
+  String? _promoMessage;
+
   // Official Platform Payment Accounts
   static const String jazzCashAccount = '0300-8889999';
   static const String jazzCashTitle = 'Elite Services Hub (Admin)';
@@ -57,6 +63,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     _walletTidController.dispose();
     _bankSenderNameController.dispose();
     _bankTidController.dispose();
+    _promoController.dispose();
     super.dispose();
   }
 
@@ -395,6 +402,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 // --- Booking Summary Card ---
                 _buildSummaryCard(title, price, providerId),
 
+                // --- Promo Code Voucher ---
+                _buildPromoCodeSection(AppValidators.extractNumericPrice(price)),
+
                 const SizedBox(height: 20),
                 Text(
                   'Select Payment Method',
@@ -427,7 +437,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
                       ? 'Processing...'
                       : (_selectedMethod == 'Cash on Service'
                           ? 'Confirm Cash on Service'
-                          : 'Verify & Pay ${AppValidators.formatPkr(price)}'),
+                          : (_discountAmount > 0
+                              ? 'Verify & Pay PKR ${((AppValidators.extractNumericPrice(price) - _discountAmount) > 0 ? (AppValidators.extractNumericPrice(price) - _discountAmount) : 0.0).toStringAsFixed(0)}'
+                              : 'Verify & Pay ${AppValidators.formatPkr(price)}')),
                   color: const Color(0xFF00675B),
                 ),
                 const SizedBox(height: 30),
@@ -448,7 +460,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
   Widget _buildSummaryCard(String title, String price, String? providerId) {
     final gross = AppValidators.extractNumericPrice(price);
-    final split = AppValidators.calculateCommissionSplit(gross);
+    final effectivePrice = (gross - _discountAmount) > 0 ? (gross - _discountAmount) : 0.0;
+    final split = AppValidators.calculateCommissionSplit(effectivePrice);
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -479,6 +492,46 @@ class _PaymentScreenState extends State<PaymentScreen> {
             ],
           ),
           const SizedBox(height: 8),
+          Row(
+            children: [
+              Text(
+                'Base Price:',
+                style: GoogleFonts.poppins(fontSize: 12.5, color: AppColors.textMuted),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'PKR ${gross.toStringAsFixed(0)}',
+                  textAlign: TextAlign.end,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                ),
+              ),
+            ],
+          ),
+          if (_discountAmount > 0) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Text(
+                  'Promo Voucher ($_appliedPromo):',
+                  style: GoogleFonts.poppins(fontSize: 12.5, color: AppColors.success, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '- PKR ${_discountAmount.toStringAsFixed(0)}',
+                    textAlign: TextAlign.end,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.success),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 6),
           Row(
             children: [
               Text(
@@ -526,7 +579,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  split.gross > 0 ? 'PKR ${split.gross.toStringAsFixed(0)}' : AppValidators.formatPkr(price),
+                  'PKR ${effectivePrice.toStringAsFixed(0)}',
                   textAlign: TextAlign.end,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -535,6 +588,111 @@ class _PaymentScreenState extends State<PaymentScreen> {
               ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPromoCodeSection(double baseGross) {
+    final hasApplied = _appliedPromo.isNotEmpty;
+    return Container(
+      margin: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: hasApplied ? AppColors.success : AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.local_offer_outlined, size: 18, color: hasApplied ? AppColors.success : AppColors.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  hasApplied ? 'Promo Applied: $_appliedPromo' : 'Have a Promo or Voucher Code?',
+                  style: GoogleFonts.poppins(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: hasApplied ? AppColors.success : AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              if (hasApplied)
+                TextButton(
+                  onPressed: () {
+                    setState(() {
+                      _discountAmount = 0.0;
+                      _appliedPromo = '';
+                      _promoMessage = null;
+                      _promoController.clear();
+                    });
+                  },
+                  child: Text('Remove', style: GoogleFonts.poppins(fontSize: 11.5, color: Colors.red)),
+                ),
+            ],
+          ),
+          if (!hasApplied) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _promoController,
+                    textCapitalization: TextCapitalization.characters,
+                    style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: FontWeight.w600),
+                    decoration: InputDecoration(
+                      hintText: 'e.g. WELCOME10, ELITE500',
+                      hintStyle: GoogleFonts.poppins(fontSize: 12, color: Colors.grey.shade400),
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Colors.grey.shade300)),
+                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Colors.grey.shade300)),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                  onPressed: () {
+                    final res = AppValidators.calculatePromoDiscount(
+                      rawCode: _promoController.text,
+                      grossAmount: baseGross,
+                    );
+                    setState(() {
+                      _promoMessage = res.message;
+                      if (res.isValid) {
+                        _discountAmount = res.discountAmount;
+                        _appliedPromo = res.code;
+                      } else {
+                        _discountAmount = 0.0;
+                        _appliedPromo = '';
+                      }
+                    });
+                  },
+                  child: Text('Apply', style: GoogleFonts.poppins(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                ),
+              ],
+            ),
+          ],
+          if (_promoMessage != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                _promoMessage!,
+                style: GoogleFonts.poppins(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w500,
+                  color: hasApplied ? AppColors.success : Colors.red,
+                ),
+              ),
+            ),
         ],
       ),
     );

@@ -116,6 +116,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       title: "Elite Services Hub",
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
+      themeMode: ThemeMode.system,
       initialRoute: '/',
       routes: {
         '/': (context) => const SplashScreen(),

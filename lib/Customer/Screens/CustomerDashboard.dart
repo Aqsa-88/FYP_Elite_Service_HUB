@@ -6,6 +6,7 @@ import '../../services/firestore_service.dart';
 import '../../utils/image_utils.dart';
 import '../../utils/validators.dart';
 import '../../widgets/email_verification_banner.dart';
+import '../../widgets/app_help_center.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 import 'user_custom_nav_bar.dart';
 import 'ServicesListingScreen.dart';
@@ -54,6 +55,13 @@ class _CustomerDashboard extends State<CustomerDashboard> {
             color: Colors.black,
           ),
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Help & FAQ Center',
+            icon: const Icon(Icons.help_outline_rounded, color: Colors.black87),
+            onPressed: () => AppHelpCenter.show(context, isProvider: false),
+          ),
+        ],
       ),
       body: Center(
         child: ConstrainedBox(

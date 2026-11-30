@@ -195,7 +195,9 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
   Future<void> _pickImage() async {
     final XFile? pickedFile = await _picker.pickImage(
       source: ImageSource.gallery, 
-      imageQuality: 60, // Reduced for faster uploads
+      maxWidth: 800,
+      maxHeight: 800,
+      imageQuality: 70, // Safe bounding under 250 KB for instant loads & Firestore storage
     );
 
     if (pickedFile == null) return;

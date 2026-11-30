@@ -129,6 +129,18 @@ void main() {
       final futureSlot = AppValidators.parseSlotDateTime(DateTime(2026, 6, 15), '02:00 PM')!;
       expect(AppValidators.isFutureSlot(pastSlot, now: ref), isFalse);
       expect(AppValidators.isFutureSlot(futureSlot, now: ref), isTrue);
+
+      final welcomeRes = AppValidators.calculatePromoDiscount(rawCode: 'welcome10', grossAmount: 5000);
+      expect(welcomeRes.isValid, isTrue);
+      expect(welcomeRes.discountAmount, 500.0);
+
+      final flatRes = AppValidators.calculatePromoDiscount(rawCode: 'ELITE500', grossAmount: 3000);
+      expect(flatRes.isValid, isTrue);
+      expect(flatRes.discountAmount, 500.0);
+
+      final invalidRes = AppValidators.calculatePromoDiscount(rawCode: 'FAKEDISCOUNT', grossAmount: 3000);
+      expect(invalidRes.isValid, isFalse);
+      expect(invalidRes.discountAmount, 0.0);
     });
   });
 

@@ -251,27 +251,69 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                 height: 1.55,
               ),
             ),
-            if (widget.service.timeRange != null) ...[
-              const SizedBox(height: 14),
-              Row(
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF0FDF4),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFBBF7D0)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.access_time_filled, color: Color(0xFF00675B), size: 17),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Available: ${widget.service.timeRange}',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.poppins(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.black87,
+                  Row(
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFF16A34A),
+                          shape: BoxShape.circle,
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Available for Booking Today',
+                        style: GoogleFonts.poppins(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF166534),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      const Icon(Icons.schedule_rounded, size: 15, color: Color(0xFF16A34A)),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          widget.service.timeRange != null && widget.service.timeRange!.trim().isNotEmpty
+                              ? 'Working Hours: ${widget.service.timeRange}'
+                              : 'Standard Hours: Mon - Sat (09:00 AM - 06:00 PM)',
+                          style: GoogleFonts.poppins(fontSize: 11.5, color: Colors.grey.shade800),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      const Icon(Icons.bolt_rounded, size: 15, color: Color(0xFF16A34A)),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Average response: Under 15 mins • Free cancellation support',
+                          style: GoogleFonts.poppins(fontSize: 11.5, color: Colors.grey.shade700),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
+            ),
           ],
         ),
       ),

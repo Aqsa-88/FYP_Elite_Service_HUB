@@ -23,6 +23,7 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
   String _selectedLocation = 'All';
   double _maxPrice = 50000;
   double _minRating = 0.0;
+  int _serviceLimit = 20;
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   bool _showSearch = false;
@@ -163,7 +164,7 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                   builder: (context, favSnap) {
                     final favoriteIds = favSnap.data ?? [];
                     return StreamBuilder<List<ServiceModel>>(
-                      stream: _firestoreService.getAllServices(),
+                      stream: _firestoreService.getAllServices(limit: _serviceLimit),
                       builder: (context, snapshot) {
                         if (snapshot.hasError) {
                           return Center(
@@ -245,8 +246,23 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                             Expanded(
                               child: ListView.builder(
                                 padding: const EdgeInsets.all(16),
-                                itemCount: filteredServices.length,
+                                itemCount: filteredServices.length + (filteredServices.length >= _serviceLimit ? 1 : 0),
                                 itemBuilder: (context, index) {
+                                  if (index == filteredServices.length) {
+                                    return Padding(
+                                      padding: const EdgeInsets.symmetric(vertical: 12),
+                                      child: Center(
+                                        child: TextButton.icon(
+                                          style: TextButton.styleFrom(
+                                            foregroundColor: const Color(0xFF00675B),
+                                          ),
+                                          icon: const Icon(Icons.expand_more_rounded),
+                                          label: Text('Load More Services', style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
+                                          onPressed: () => setState(() => _serviceLimit += 20),
+                                        ),
+                                      ),
+                                    );
+                                  }
                                   final svc = filteredServices[index];
                                   return _buildServiceCard(svc, favoriteIds.contains(svc.id));
                                 },

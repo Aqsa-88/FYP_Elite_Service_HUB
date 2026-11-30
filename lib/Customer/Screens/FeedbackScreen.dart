@@ -55,9 +55,17 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   }
 
   void _submitFeedback() async {
-    if (_rating == 0) {
+    if (_rating < 1 || _rating > 5) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select a rating')),
+        const SnackBar(content: Text('Please select a star rating between 1 and 5.'), backgroundColor: Colors.orange),
+      );
+      return;
+    }
+
+    final commentText = _commentController.text.trim();
+    if (commentText.length < 4) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please write a brief review (at least 4 characters).'), backgroundColor: Colors.orange),
       );
       return;
     }

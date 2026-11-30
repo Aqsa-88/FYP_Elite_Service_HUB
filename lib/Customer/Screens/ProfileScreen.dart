@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:convert';
 import 'user_custom_nav_bar.dart'; 
@@ -163,6 +164,78 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  Widget _buildReferralCard() {
+    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final refCode = uid.length >= 6 ? 'ELITE-${uid.substring(0, 6).toUpperCase()}' : 'ELITE-VIP';
+
+    return Container(
+      margin: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0FDF4),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFF86EFAC)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.card_giftcard_rounded, color: Color(0xFF16A34A), size: 20),
+              const SizedBox(width: 8),
+              Text(
+                'Invite Friends & Earn Rewards',
+                style: GoogleFonts.poppins(fontSize: 13.5, fontWeight: FontWeight.bold, color: const Color(0xFF166534)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Share your referral code. When a friend signs up & books, you both receive PKR 200 platform credit!',
+            style: GoogleFonts.poppins(fontSize: 12, color: Colors.grey.shade700, height: 1.4),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xFF86EFAC)),
+                ),
+                child: Text(
+                  refCode,
+                  style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF166534)),
+                ),
+              ),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF16A34A),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                ),
+                icon: const Icon(Icons.copy_rounded, size: 14, color: Colors.white),
+                label: Text('Copy Code', style: GoogleFonts.poppins(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w600)),
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: refCode));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Referral code copied to clipboard!'),
+                      backgroundColor: Color(0xFF16A34A),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -224,7 +297,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               _buildHoverField(_passwordController, "Password", Icons.lock, isPassword: true, enabled: false),
               _buildHoverField(_phoneController, "Phone No", Icons.phone, keyboard: TextInputType.phone),
 
-              const SizedBox(height: 40),
+              // --- Referral / Invite Card (GAP 15) ---
+              _buildReferralCard(),
+
+              const SizedBox(height: 24),
 
               Center(
                 child: Padding(
@@ -389,6 +465,7 @@ class _HoverWrapper extends StatefulWidget {
 
 class _HoverWrapperState extends State<_HoverWrapper> {
   bool _isHovered = false;
+
   @override
   Widget build(BuildContext context) {
     return MouseRegion(

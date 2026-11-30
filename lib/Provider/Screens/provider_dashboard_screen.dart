@@ -194,6 +194,9 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                           ),
                         ),
 
+                        // --- Earnings Analytics Overview Card (GAP 23) ---
+                        _buildEarningsAnalyticsCard(totalEarnings, bookingCount),
+
                         const SizedBox(height: 25),
                         _buildSectionHeader("My Listing", '/details_services'),
 
@@ -454,6 +457,98 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
         primaryTeal,
         route,
       );
+
+  Widget _buildEarningsAnalyticsCard(double totalEarnings, int bookingCount) {
+    final grossVolume = totalEarnings > 0 ? (totalEarnings / 0.9) : 0.0;
+    final platformFee = grossVolume * 0.1;
+
+    return Container(
+      margin: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFF042F2E),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.1),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.account_balance_wallet_rounded, color: Color(0xFF2DD4BF), size: 18),
+                  const SizedBox(width: 8),
+                  const Text(
+                    "Earnings Analytics & Ledger",
+                    style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
+                  ),
+                ],
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF14B8A6).withValues(alpha: 0.25),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: const Text(
+                  "90% Share",
+                  style: TextStyle(color: Color(0xFF2DD4BF), fontSize: 11, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            "PKR ${totalEarnings.toStringAsFixed(0)}",
+            style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 2),
+          const Text(
+            "Net Take-Home Earnings (Transferred to Provider Wallet)",
+            style: TextStyle(color: Color(0xFF99F6E4), fontSize: 11.5),
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: Row(
+              children: [
+                Expanded(
+                  flex: 9,
+                  child: Container(height: 6, color: const Color(0xFF14B8A6)),
+                ),
+                Expanded(
+                  flex: 1,
+                  child: Container(height: 6, color: const Color(0xFFF59E0B)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                "Gross Volume: PKR ${grossVolume.toStringAsFixed(0)}",
+                style: const TextStyle(color: Color(0xFFCCFBF1), fontSize: 11),
+              ),
+              Text(
+                "Admin Fee (10%): PKR ${platformFee.toStringAsFixed(0)}",
+                style: const TextStyle(color: Color(0xFFFDE68A), fontSize: 11),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _buildSummaryCard(String title, String value) {
     return Container(

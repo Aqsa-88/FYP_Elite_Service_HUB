@@ -1,7 +1,6 @@
 # Firebase Composite Indexes (`elite-services-hub-60f68`)
 
-Most list queries (`getMyChats`, `getFeedbacks`, `getNotifications`, `getTransactions`) now sort in-memory so they work without composite indexes.
+All application queries (`getMyChats`, `getFeedbacks`, `getNotificationsSorted`, `getTransactions`, `hasActiveBooking`, `completeBookingPayment`, `getProviderComplaints`, and `isTimeSlotTaken`) use **single-field equality queries or document lookups + in-memory filtering/sorting**.
 
-If you ever enable server-side `orderBy` queries on `elite-services-hub-60f68`:
-1. Open **Firebase Console** → **Project `elite-services-hub-60f68`** → **Firestore Database** → **Indexes**.
-2. Create any index requested by the browser console link if prompted.
+- **Result**: **Zero custom composite indexes are required** to run this project on the Firebase Spark Plan.
+- If you ever add server-side multi-field `.where().orderBy()` queries later, open **Firebase Console → Project `elite-services-hub-60f68` → Firestore Database → Indexes** or click the direct index-creation link logged in DevTools.

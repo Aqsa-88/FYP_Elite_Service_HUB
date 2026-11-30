@@ -199,6 +199,7 @@ class AuthService {
         password: currentPassword,
       );
       await user.reauthenticateWithCredential(cred);
+      await FirestoreService().cleanupBeforeAccountDeletion(user.uid);
       await _firestore.collection('users').doc(user.uid).delete();
       await user.delete();
     } on FirebaseAuthException catch (e) {

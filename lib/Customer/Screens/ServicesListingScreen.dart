@@ -176,7 +176,7 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                         } else if (_sortBy == 'Rating') {
                           filteredServices.sort((a, b) => b.rating.compareTo(a.rating));
                         } else {
-                          filteredServices.sort((a, b) => (b.isFeatured ? 1 : 0).compareTo(a.isFeatured ? 1 : 0));
+                          filteredServices.sort((a, b) => (b.hasActiveBoost ? 1 : 0).compareTo(a.hasActiveBoost ? 1 : 0));
                         }
 
                         if (filteredServices.isEmpty) {
@@ -342,7 +342,7 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                           ),
                         ),
                       ),
-                      if (service.isFeatured)
+                      if (service.hasActiveBoost)
                         Container(
                           margin: const EdgeInsets.only(left: 6),
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),

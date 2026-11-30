@@ -134,14 +134,32 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                 controller: _controller,
                 itemCount: banners.length,
                 itemBuilder: (context, index) {
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(15),
-                      child: Image.asset(
-                        banners[index],
-                        fit: BoxFit.cover,
-                        width: double.infinity,
+                  const bannerCategories = [
+                    'Real Estate',
+                    'Flight Booking',
+                    'Car Rental',
+                    'Tour Packages',
+                  ];
+                  return GestureDetector(
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ServicesListingScreen(
+                            initialCategory: bannerCategories[index],
+                          ),
+                        ),
+                      );
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(15),
+                        child: Image.asset(
+                          banners[index],
+                          fit: BoxFit.cover,
+                          width: double.infinity,
+                        ),
                       ),
                     ),
                   );
@@ -175,7 +193,7 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                   mainAxisSpacing: 10,
                   childAspectRatio: 1.5,
                 ),
-                itemCount: 6,
+                itemCount: 8,
                 itemBuilder: (context, index) {
                   final titles = [
                     'Real Estate',
@@ -184,6 +202,8 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                     'Photography',
                     'Cafe & Restaurants',
                     'Flight Booking',
+                    'Visa Services',
+                    'Tour Packages',
                   ];
 
                   final imagePaths = [
@@ -193,6 +213,8 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                     'assets/images/booking4.png',
                     'assets/images/booking5.png',
                     'assets/images/booking6.png',
+                    'assets/images/aroplan.jpeg',
+                    'assets/images/bannerpic.png',
                   ];
 
                   return GestureDetector(
@@ -292,7 +314,25 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                     'assets/images/Group4.png',
                   ];
 
-                  return Container(
+                  final targetCategories = [
+                    'Flight Booking',
+                    'Tour Packages',
+                    'Photography',
+                    'All',
+                  ];
+
+                  return GestureDetector(
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ServicesListingScreen(
+                            initialCategory: targetCategories[index],
+                          ),
+                        ),
+                      );
+                    },
+                    child: Container(
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(16),
@@ -342,6 +382,7 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                         ),
                       ],
                     ),
+                  ),
                   );
                 },
               ),
@@ -448,7 +489,13 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                   if (snapshot.connectionState == ConnectionState.waiting) {
                     return const Center(child: CircularProgressIndicator());
                   }
-                  final services = snapshot.data ?? [];
+                  final rawServices = snapshot.data ?? [];
+                  final services = List<ServiceModel>.from(rawServices)
+                    ..sort((a, b) {
+                      final boostCmp = (b.hasActiveBoost ? 1 : 0).compareTo(a.hasActiveBoost ? 1 : 0);
+                      if (boostCmp != 0) return boostCmp;
+                      return b.rating.compareTo(a.rating);
+                    });
                   if (services.isEmpty) {
                     return const Center(child: Text("No services available."));
                   }
@@ -472,7 +519,10 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(15),
                             color: Colors.white,
-                            border: Border.all(color: Colors.grey.shade300, width: 1.5), // Light gray border
+                            border: Border.all(
+                              color: service.hasActiveBoost ? Colors.amber.shade400 : Colors.grey.shade300,
+                              width: 1.5,
+                            ),
                             boxShadow: [
                               BoxShadow(
                                 color: Colors.grey.withOpacity(0.1),
@@ -487,9 +537,33 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                             children: [
                               Padding(
                                 padding: const EdgeInsets.all(8.0), // Padding around image
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(12), // Rounded corners for image
-                                  child: _buildServiceImage(service, double.infinity, 90),
+                                child: Stack(
+                                  children: [
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(12), // Rounded corners for image
+                                      child: _buildServiceImage(service, double.infinity, 90),
+                                    ),
+                                    if (service.hasActiveBoost)
+                                      Positioned(
+                                        top: 6,
+                                        right: 6,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: Colors.amber.shade100,
+                                            borderRadius: BorderRadius.circular(6),
+                                          ),
+                                          child: Text(
+                                            'Featured',
+                                            style: TextStyle(
+                                              fontSize: 9.5,
+                                              fontWeight: FontWeight.bold,
+                                              color: Colors.amber.shade900,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
                               Padding(

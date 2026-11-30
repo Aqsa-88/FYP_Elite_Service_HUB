@@ -224,9 +224,76 @@ class FirestoreService {
     });
   }
 
-  /// Delete a service
+  /// Delete a service, cancel open bookings for it, and free reserved time slots
   Future<void> deleteService(String serviceId) async {
+    final currentUid = _auth.currentUser?.uid;
+    if (currentUid != null && serviceId.trim().isNotEmpty) {
+      try {
+        final providerBookings = await _firestore
+            .collection('bookings')
+            .where('providerId', isEqualTo: currentUid)
+            .get();
+        for (final doc in providerBookings.docs) {
+          final data = doc.data();
+          if (data['serviceId'] == serviceId) {
+            final st = (data['bookingStatus'] ?? '').toString().toLowerCase();
+            if (st == 'pending' || st == 'confirmed' || st == 'active') {
+              await updateBookingStatus(doc.id, 'Cancelled');
+            }
+          }
+        }
+      } catch (e) {
+        debugPrint("Warning cleaning bookings for deleted service: $e");
+      }
+
+      try {
+        final slots = await _firestore
+            .collection(bookedSlotsCollection)
+            .where('serviceId', isEqualTo: serviceId)
+            .get();
+        for (final doc in slots.docs) {
+          if (doc.data()['providerId'] == currentUid) {
+            await doc.reference.delete();
+          }
+        }
+      } catch (e) {
+        debugPrint("Warning cleaning slots for deleted service: $e");
+      }
+    }
+
     await _firestore.collection(servicesCollection).doc(serviceId).delete();
+  }
+
+  /// Remove user-owned active listings, pending unpaid bookings, and reserved slots before account deletion
+  Future<void> cleanupBeforeAccountDeletion(String uid) async {
+    try {
+      final myServices = await _firestore
+          .collection(servicesCollection)
+          .where('provider_id', isEqualTo: uid)
+          .get();
+      for (final svc in myServices.docs) {
+        await deleteService(svc.id);
+      }
+    } catch (e) {
+      debugPrint("Warning cleaning provider services on account delete: $e");
+    }
+
+    try {
+      final myBookings = await _firestore
+          .collection('bookings')
+          .where('userId', isEqualTo: uid)
+          .get();
+      for (final b in myBookings.docs) {
+        final st = (b.data()['bookingStatus'] ?? '').toString().toLowerCase();
+        if (st == 'pending') {
+          await deleteBooking(b.id);
+        } else if (st == 'confirmed' || st == 'active') {
+          await updateBookingStatus(b.id, 'Cancelled');
+        }
+      }
+    } catch (e) {
+      debugPrint("Warning cleaning customer bookings on account delete: $e");
+    }
   }
 
   // --- CHAT OPERATIONS ---
@@ -796,7 +863,7 @@ class FirestoreService {
     });
   }
 
-  /// Check if the user already has a Pending or Active booking for a service
+  /// Check if the user already has a Pending or Active booking for a service (zero composite index needed)
   Future<bool> hasActiveBooking(String serviceId) async {
     final user = _auth.currentUser;
     if (user == null) return false;
@@ -804,11 +871,12 @@ class FirestoreService {
     final query = await _firestore
         .collection('bookings')
         .where('userId', isEqualTo: user.uid)
-        .where('serviceId', isEqualTo: serviceId)
         .get();
 
     return query.docs.any((doc) {
-      final st = (doc.data()['bookingStatus'] ?? '').toString().toLowerCase();
+      final data = doc.data();
+      if (data['serviceId'] != serviceId) return false;
+      final st = (data['bookingStatus'] ?? '').toString().toLowerCase();
       return st == 'active' || st == 'pending' || st == 'confirmed';
     });
   }
@@ -985,14 +1053,15 @@ class FirestoreService {
       throw Exception("This booking is already $currentStatus and cannot be paid again.");
     }
 
-    // Guard against duplicate transaction rows for the same booking
+    // Guard against duplicate transaction rows for the same booking (single-field query)
     final existingTx = await _firestore
         .collection('transactions')
         .where('userId', isEqualTo: user.uid)
-        .where('bookingId', isEqualTo: bookingId)
-        .limit(1)
         .get();
-    if (existingTx.docs.isNotEmpty) {
+    final alreadyPaid = existingTx.docs.any(
+      (doc) => doc.data()['bookingId'] == bookingId && (doc.data()['status']?.toString().toLowerCase() ?? '') == 'completed',
+    );
+    if (alreadyPaid) {
       throw Exception("Payment has already been recorded for this booking.");
     }
 

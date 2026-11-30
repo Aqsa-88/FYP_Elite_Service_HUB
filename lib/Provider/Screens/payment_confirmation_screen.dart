@@ -157,22 +157,17 @@ class PaymentConfirmationScreen extends StatelessWidget {
         children: [
           Expanded(
             child: AnimatedButton(
-              onPressed: () async {
-                await FirestoreService().activateServiceBoost(
-                  serviceId: target.id,
-                  serviceTitle: target.title,
-                  days: plan['days'] as int,
-                  amount: plan['price'] as int,
-                  paymentMethod: 'Card',
+              onPressed: () {
+                Navigator.pushReplacementNamed(
+                  context,
+                  '/activation_ads',
+                  arguments: {
+                    'service': target,
+                    'boostDays': plan['days'] as int,
+                  },
                 );
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text("Ad payment recorded!"), backgroundColor: Colors.green),
-                  );
-                  Navigator.pushReplacementNamed(context, '/activation_ads', arguments: target);
-                }
               },
-              text: "Pay & Activate Ad",
+              text: "Proceed to Payment",
               color: primaryColor,
               height: 44,
               fontSize: 14,

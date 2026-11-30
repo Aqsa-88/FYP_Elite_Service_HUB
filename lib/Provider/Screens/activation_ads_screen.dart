@@ -158,7 +158,12 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
             _buildDetailRow("Total:", "PKR $planPrice", isTotal: true),
             const Divider(height: 10, thickness: 1, color: Colors.grey),
             _buildDetailRow("Approval:", service.approvedStatus ?? 'Pending'),
-            _buildDetailRow("Featured:", service.isFeatured ? 'Yes (${service.boostDays}d)' : 'Standard'),
+            _buildDetailRow(
+              "Featured:",
+              service.hasActiveBoost
+                  ? 'Yes (${service.boostDays}d)'
+                  : (service.isFeatured ? 'Expired' : 'Standard'),
+            ),
             _buildDetailRow("Created:", dateStr),
           ],
         ),
@@ -326,9 +331,11 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
                   const SizedBox(height: 14),
                 ],
                 _buildAlertBox(
-                  activeService.isFeatured
+                  activeService.hasActiveBoost
                       ? "This listing is currently Featured (${activeService.boostDays} days). You can extend its boost below."
-                      : "Promote your listing with a Featured badge to stand out in Customer search results.",
+                      : (activeService.isFeatured
+                          ? "Your previous boost has expired. Renew below to re-enable your Featured badge."
+                          : "Promote your listing with a Featured badge to stand out in Customer search results."),
                   icon: Icons.campaign,
                   color: alertColor,
                 ),

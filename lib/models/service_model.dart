@@ -83,6 +83,14 @@ class ServiceModel {
     );
   }
 
+  bool isBoostActiveAt(DateTime now) {
+    if (!isFeatured) return false;
+    if (boostExpiresAt == null) return true;
+    return boostExpiresAt!.isAfter(now);
+  }
+
+  bool get hasActiveBoost => isBoostActiveAt(DateTime.now());
+
   Map<String, dynamic> toJson() => {
     'service_id': id,
     'title': title,

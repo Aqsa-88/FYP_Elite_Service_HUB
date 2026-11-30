@@ -105,6 +105,46 @@ void main() {
       expect(model.toJson()['is_featured'], isTrue);
     });
 
+    test('ServiceModel boost expiry check detects active vs expired boosts', () {
+      final now = DateTime(2026, 6, 15);
+      final activeBoost = ServiceModel(
+        id: 's1',
+        title: 'Plumbing',
+        description: 'Quick fix',
+        price: '1000',
+        location: 'Lahore',
+        categoryId: 'Real Estate',
+        providerId: 'p1',
+        isFeatured: true,
+        boostExpiresAt: DateTime(2026, 6, 20),
+      );
+      final expiredBoost = ServiceModel(
+        id: 's2',
+        title: 'Cleaning',
+        description: 'Deep clean',
+        price: '2000',
+        location: 'Karachi',
+        categoryId: 'House Rental',
+        providerId: 'p2',
+        isFeatured: true,
+        boostExpiresAt: DateTime(2026, 6, 10),
+      );
+      final nonFeatured = ServiceModel(
+        id: 's3',
+        title: 'Taxi',
+        description: 'Ride',
+        price: '1500',
+        location: 'Islamabad',
+        categoryId: 'Car Rental',
+        providerId: 'p3',
+        isFeatured: false,
+      );
+
+      expect(activeBoost.isBoostActiveAt(now), isTrue);
+      expect(expiredBoost.isBoostActiveAt(now), isFalse);
+      expect(nonFeatured.isBoostActiveAt(now), isFalse);
+    });
+
     test('Complaint and FeedbackModel parse JSON safely', () {
       final complaint = Complaint.fromJson({
         'subject': 'Late arrival',

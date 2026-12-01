@@ -387,9 +387,9 @@ class FirestoreService {
           currentUserImage = userData?['profileImage'];
         }
 
-        // Fetch other user's image if not already known
+        // Fetch other user's non-PII public profile image if not already known
         String? otherUserImage;
-        final otherUserDoc = await _firestore.collection('users').doc(otherUserId).get();
+        final otherUserDoc = await _firestore.collection('public_profiles').doc(otherUserId).get();
         if (otherUserDoc.exists) {
            otherUserImage = otherUserDoc.data()?['profileImage'];
         }
@@ -443,7 +443,7 @@ class FirestoreService {
     }
 
     String? otherUserImage;
-    final otherUserDoc = await _firestore.collection('users').doc(otherUserId).get();
+    final otherUserDoc = await _firestore.collection('public_profiles').doc(otherUserId).get();
     if (otherUserDoc.exists) {
       otherUserImage = otherUserDoc.data()?['profileImage'];
     }
@@ -456,10 +456,15 @@ class FirestoreService {
     });
   }
 
-  /// Get user data by ID
+  /// Get user data safely: full profile for current user, non-PII `public_profiles` for others.
   Future<Map<String, dynamic>?> getUserData(String userId) async {
-    final doc = await _firestore.collection('users').doc(userId).get();
-    return doc.data();
+    if (userId.trim().isEmpty) return null;
+    if (_auth.currentUser?.uid == userId) {
+      final doc = await _firestore.collection('users').doc(userId).get();
+      if (doc.exists) return doc.data();
+    }
+    final pubDoc = await _firestore.collection('public_profiles').doc(userId).get();
+    return pubDoc.data();
   }
 
   /// Send a message
@@ -497,7 +502,7 @@ class FirestoreService {
 
       if (receiverName.isNotEmpty && receiverName != 'Chat') {
           updates['userInfo.${receiverId}.name'] = receiverName;
-          final receiverDoc = await _firestore.collection('users').doc(receiverId).get();
+          final receiverDoc = await _firestore.collection('public_profiles').doc(receiverId).get();
           if (receiverDoc.exists) {
             updates['userInfo.${receiverId}.profileImage'] = receiverDoc.data()?['profileImage'];
           }
@@ -655,8 +660,9 @@ class FirestoreService {
     } catch (_) {}
   }
 
+  /// Streams a user's non-PII online presence safely from `public_profiles`.
   Stream<DocumentSnapshot> getUserStatus(String userId) {
-    return _firestore.collection('users').doc(userId).snapshots();
+    return _firestore.collection('public_profiles').doc(userId).snapshots();
   }
 
   // --- NOTIFICATION OPERATIONS ---
@@ -714,6 +720,7 @@ class FirestoreService {
     final snap = await _firestore
         .collection('notifications')
         .where('userId', isEqualTo: user.uid)
+        .limit(200)
         .get();
     final unread = snap.docs.where((d) => d.data()['isRead'] != true).toList();
     if (unread.isEmpty) return;
@@ -953,6 +960,7 @@ class FirestoreService {
     final query = await _firestore
         .collection('bookings')
         .where('userId', isEqualTo: user.uid)
+        .limit(100)
         .get();
 
     return query.docs.any((doc) {
@@ -1023,14 +1031,15 @@ class FirestoreService {
     }
   }
 
-  /// Stream complaints where current user is the filer or involved provider
-  Stream<List<Complaint>> getMyComplaints() {
+  /// Stream complaints where current user is the filer (bounded query)
+  Stream<List<Complaint>> getMyComplaints({int limit = 50}) {
     final user = _auth.currentUser;
     if (user == null) return Stream.value([]);
 
     return _firestore
         .collection('complaints')
         .where('customer_id', isEqualTo: user.uid)
+        .limit(limit)
         .snapshots()
         .map((snap) {
       final list = snap.docs
@@ -1041,14 +1050,15 @@ class FirestoreService {
     });
   }
 
-  /// Stream complaints filed against services of a specific provider
-  Stream<List<Complaint>> getProviderComplaints({String? providerId}) {
+  /// Stream complaints filed against services of a specific provider (bounded query)
+  Stream<List<Complaint>> getProviderComplaints({String? providerId, int limit = 50}) {
     final uid = providerId ?? _auth.currentUser?.uid;
     if (uid == null || uid.isEmpty) return Stream.value([]);
 
     return _firestore
         .collection('complaints')
         .where('provider_id', isEqualTo: uid)
+        .limit(limit)
         .snapshots()
         .map((snap) {
       final list = snap.docs
@@ -1297,8 +1307,8 @@ class FirestoreService {
     }
   }
 
-  /// Stream transactions scoped strictly to current user (as Customer or Provider) without unscoped reads
-  Stream<List<TransactionModel>> getTransactions() {
+  /// Stream transactions scoped strictly to current user (bounded to avoid huge queries at scale)
+  Stream<List<TransactionModel>> getTransactions({int limit = 50}) {
     final user = _auth.currentUser;
     if (user == null) return const Stream.empty();
 
@@ -1319,6 +1329,7 @@ class FirestoreService {
         subCustomer = _firestore
             .collection('transactions')
             .where('userId', isEqualTo: user.uid)
+            .limit(limit)
             .snapshots()
             .listen(
           (snap) {
@@ -1333,6 +1344,7 @@ class FirestoreService {
         subProvider = _firestore
             .collection('transactions')
             .where('providerId', isEqualTo: user.uid)
+            .limit(limit)
             .snapshots()
             .listen(
           (snap) {
@@ -1445,12 +1457,13 @@ class FirestoreService {
     }
   }
 
-  /// Stream feedbacks for a specific service
-  Stream<List<FeedbackModel>> getServiceFeedbacks(String serviceId) {
+  /// Stream feedbacks for a specific service (bounded query)
+  Stream<List<FeedbackModel>> getServiceFeedbacks(String serviceId, {int limit = 50}) {
     if (serviceId.trim().isEmpty) return Stream.value([]);
     return _firestore
         .collection('feedbacks')
         .where('service_id', isEqualTo: serviceId)
+        .limit(limit)
         .snapshots()
         .map((snapshot) {
       final list = snapshot.docs
@@ -1461,13 +1474,14 @@ class FirestoreService {
     });
   }
 
-  /// Stream feedbacks submitted by current Customer
-  Stream<List<FeedbackModel>> getCustomerFeedbacks() {
+  /// Stream feedbacks submitted by current Customer (bounded query)
+  Stream<List<FeedbackModel>> getCustomerFeedbacks({int limit = 50}) {
     final user = _auth.currentUser;
     if (user == null) return const Stream.empty();
     return _firestore
         .collection('feedbacks')
         .where('customer_id', isEqualTo: user.uid)
+        .limit(limit)
         .snapshots()
         .map((snapshot) {
       final list = snapshot.docs

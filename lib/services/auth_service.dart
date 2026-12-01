@@ -1,11 +1,51 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/widgets.dart';
+import '../utils/validators.dart';
 import 'firestore_service.dart';
 
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+
+  static const int maxFailedLoginAttempts = 5;
+  static const Duration loginLockoutDuration = Duration(seconds: 30);
+  static const Duration verificationResendCooldown = Duration(seconds: 45);
+  static final Map<String, ({int failures, DateTime? lockedUntil})> _loginGuard = {};
+  static DateTime? _lastVerificationEmailSentAt;
+
+  /// Returns remaining brute-force lockout seconds for [email], or 0 if allowed.
+  static int remainingLockoutSeconds(String email, {DateTime? now}) {
+    final key = email.trim().toLowerCase();
+    final state = _loginGuard[key];
+    if (state == null || state.lockedUntil == null) return 0;
+    final diff = state.lockedUntil!.difference(now ?? DateTime.now()).inSeconds;
+    if (diff <= 0) {
+      _loginGuard.remove(key);
+      return 0;
+    }
+    return diff;
+  }
+
+  /// Tracks failed sign-in attempts per email and locks temporarily after 5 failures.
+  static void recordFailedLogin(String email, {DateTime? now}) {
+    final key = email.trim().toLowerCase();
+    if (key.isEmpty) return;
+    final current = _loginGuard[key];
+    final nextFailures = (current?.failures ?? 0) + 1;
+    final lockTime = nextFailures >= maxFailedLoginAttempts
+        ? (now ?? DateTime.now()).add(loginLockoutDuration)
+        : null;
+    _loginGuard[key] = (
+      failures: nextFailures >= maxFailedLoginAttempts ? 0 : nextFailures,
+      lockedUntil: lockTime,
+    );
+  }
+
+  /// Clears failure history for [email] after a successful login.
+  static void clearFailedLogins(String email) {
+    _loginGuard.remove(email.trim().toLowerCase());
+  }
 
   // Stream of user changes
   Stream<User?> get authStateChanges => _auth.authStateChanges();
@@ -24,14 +64,25 @@ class AuthService {
     try {
       const allowedSignupRoles = {'Customer', 'ServiceProvider', 'Service Provider'};
       final safeRole = role.trim();
+      final cleanEmail = email.trim();
+      final cleanPhone = phone.trim();
       if (!allowedSignupRoles.contains(safeRole)) {
         throw Exception('Invalid account role selected.');
+      }
+      if (!AppValidators.isValidEmail(cleanEmail)) {
+        throw 'Please enter a valid email address.';
+      }
+      if (!AppValidators.isStrongPassword(password)) {
+        throw 'Password must be at least 8 characters and include both letters and numbers.';
+      }
+      if (cleanPhone.replaceAll(RegExp(r'\D'), '').length < 7) {
+        throw 'Please enter a valid phone number.';
       }
 
       // 1. Create User in Auth
       UserCredential userCredential =
           await _auth.createUserWithEmailAndPassword(
-        email: email.trim(),
+        email: cleanEmail,
         password: password,
       );
       await userCredential.user?.updateDisplayName(name.trim());
@@ -77,20 +128,30 @@ class AuthService {
     }
   }
 
-  /// Sign In with Email and Password
+  /// Sign In with Email and Password (with brute-force cooldown guard)
   Future<UserCredential> signIn({
     required String email,
     required String password,
   }) async {
+    final cleanEmail = email.trim();
+    if (!AppValidators.isValidEmail(cleanEmail)) {
+      throw 'Please enter a valid email address.';
+    }
+    if (password.isEmpty) {
+      throw 'Please enter your password.';
+    }
+    final waitSec = remainingLockoutSeconds(cleanEmail);
+    if (waitSec > 0) {
+      throw 'Too many failed login attempts. Please wait $waitSec seconds and try again.';
+    }
+
     try {
-      debugPrint("🔐 Starting login process...");
-      debugPrint("📧 Email: $email");
-      debugPrint("🔥 Attempting Firebase Auth sign in...");
-      
+      debugPrint("🔐 Attempting Firebase Auth sign in for $cleanEmail...");
       final result = await _auth.signInWithEmailAndPassword(
-        email: email,
+        email: cleanEmail,
         password: password,
       );
+      clearFailedLogins(cleanEmail);
 
       // Sync non-PII public profile (name, role, avatar, presence) for chat/service views
       try {
@@ -116,6 +177,7 @@ class AuthService {
       debugPrint("✅ Login successful! UID: ${result.user!.uid}");
       return result;
     } on FirebaseAuthException catch (e) {
+      recordFailedLogin(cleanEmail);
       debugPrint("❌ Login Error - Code: ${e.code}");
       debugPrint("❌ Login Error - Message: ${e.message}");
       throw _handleAuthException(e);
@@ -211,8 +273,12 @@ class AuthService {
 
   /// Password Reset
   Future<void> sendPasswordResetEmail(String email) async {
+    final cleanEmail = email.trim();
+    if (!AppValidators.isValidEmail(cleanEmail)) {
+      throw 'Please enter a valid email address.';
+    }
     try {
-      await _auth.sendPasswordResetEmail(email: email);
+      await _auth.sendPasswordResetEmail(email: cleanEmail);
     } on FirebaseAuthException catch (e) {
       throw _handleAuthException(e);
     }
@@ -226,6 +292,9 @@ class AuthService {
     final user = _auth.currentUser;
     if (user == null || user.email == null) {
       throw 'No signed-in user found.';
+    }
+    if (!AppValidators.isStrongPassword(newPassword)) {
+      throw 'New password must be at least 8 characters and include both letters and numbers.';
     }
     try {
       final cred = EmailAuthProvider.credential(
@@ -254,11 +323,20 @@ class AuthService {
     }
   }
 
-  /// Resend verification email
+  /// Resend verification email with client-side anti-spam cooldown
   Future<void> resendEmailVerification() async {
     final user = _auth.currentUser;
     if (user == null) throw 'No signed-in user found.';
+    final now = DateTime.now();
+    if (_lastVerificationEmailSentAt != null) {
+      final elapsed = now.difference(_lastVerificationEmailSentAt!);
+      if (elapsed < verificationResendCooldown) {
+        final left = (verificationResendCooldown - elapsed).inSeconds;
+        throw 'Please wait $left seconds before requesting another verification email.';
+      }
+    }
     await user.sendEmailVerification();
+    _lastVerificationEmailSentAt = now;
   }
 
   /// Reload Firebase Auth user and return latest emailVerified flag

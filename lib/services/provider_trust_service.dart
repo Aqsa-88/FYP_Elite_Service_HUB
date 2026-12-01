@@ -131,12 +131,14 @@ class ProviderTrustService {
         return _parseSummary(pub.data()!);
       }
     } catch (_) {}
-    try {
-      final usr = await _firestore.collection('users').doc(providerId).get();
-      if (usr.exists && usr.data() != null) {
-        return _parseSummary(usr.data()!);
-      }
-    } catch (_) {}
+    if (_auth.currentUser?.uid == providerId) {
+      try {
+        final usr = await _firestore.collection('users').doc(providerId).get();
+        if (usr.exists && usr.data() != null) {
+          return _parseSummary(usr.data()!);
+        }
+      } catch (_) {}
+    }
     return const ProviderTrustSummary();
   }
 

@@ -422,7 +422,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                       onPressed: () {
                         final phoneText = (_providerPhone != null && _providerPhone!.isNotEmpty)
                             ? 'Provider Phone: $_providerPhone'
-                            : 'Phone number not listed. Please use Chat.';
+                            : 'Direct phone hidden for privacy. Use Chat to connect.';
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(content: Text(phoneText)),
                         );

@@ -646,4 +646,34 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  group('AuthService Hardening (Rate Limiting)', () {
+    test('locks email temporarily after 5 failed attempts and clears on success', () {
+      const email = 'tester@example.com';
+      final t0 = DateTime(2026, 12, 1, 16, 0, 0);
+      AuthService.clearFailedLogins(email);
+
+      for (int i = 0; i < 4; i++) {
+        AuthService.recordFailedLogin(email, now: t0);
+        expect(AuthService.remainingLockoutSeconds(email, now: t0), 0);
+      }
+
+      // 5th consecutive failure activates 30s cooldown
+      AuthService.recordFailedLogin(email, now: t0);
+      expect(AuthService.remainingLockoutSeconds(email, now: t0), 30);
+      expect(
+        AuthService.remainingLockoutSeconds(email, now: t0.add(const Duration(seconds: 31))),
+        0,
+      );
+
+      // Explicit clear on successful login resets immediately
+      AuthService.recordFailedLogin(email, now: t0);
+      for (int i = 0; i < 4; i++) {
+        AuthService.recordFailedLogin(email, now: t0);
+      }
+      expect(AuthService.remainingLockoutSeconds(email, now: t0), 30);
+      AuthService.clearFailedLogins(email);
+      expect(AuthService.remainingLockoutSeconds(email, now: t0), 0);
+    });
+  });
 }

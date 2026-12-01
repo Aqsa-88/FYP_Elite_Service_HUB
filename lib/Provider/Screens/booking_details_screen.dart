@@ -137,7 +137,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                   );
                 }
                 return FutureBuilder<DocumentSnapshot>(
-                  future: FirebaseFirestore.instance.collection('users').doc(customerUid).get(),
+                  future: FirebaseFirestore.instance.collection('public_profiles').doc(customerUid).get(),
                   builder: (context, snapshot) {
                     String customerName = "Loading...";
                     String? customerImage;

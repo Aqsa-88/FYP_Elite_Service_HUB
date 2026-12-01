@@ -376,7 +376,9 @@ service cloud.firestore {
           request.resource.data.senderId == request.auth.uid &&
           request.resource.data.text is string &&
           request.resource.data.text.size() > 0 &&
-          request.resource.data.text.size() <= 2000;
+          request.resource.data.text.size() <= 2000 &&
+          request.resource.data.get('messageType', 'text') in ['text', 'image', 'document', 'location', 'call'] &&
+          validOptionalBase64(request.resource.data, 'mediaBase64');
         allow update: if isAdmin() || (
           isActiveUser() &&
           request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.users &&

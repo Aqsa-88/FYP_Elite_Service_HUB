@@ -484,27 +484,55 @@ class FirestoreService {
     return pubDoc.data();
   }
 
-  /// Send a message
-  Future<void> sendMessage(String chatRoomId, String text, String receiverId, String receiverName) async {
+  /// Send a message (supports WhatsApp-style text, image, document, location, and call logs)
+  Future<void> sendMessage(
+    String chatRoomId,
+    String text,
+    String receiverId,
+    String receiverName, {
+    String messageType = 'text',
+    String? mediaBase64,
+    String? fileName,
+    int? fileSizeBytes,
+    double? latitude,
+    double? longitude,
+    String? locationLabel,
+  }) async {
     final currentUser = _auth.currentUser;
     if (currentUser == null) throw Exception("User not logged in");
-    
-    // Validate inputs
-    if(chatRoomId.isEmpty || text.isEmpty) return;
+
+    if (chatRoomId.isEmpty || text.trim().isEmpty) return;
+    if (mediaBase64 != null && mediaBase64.length > maxBase64Chars) {
+      throw Exception('Attachment exceeds 500 KB limit. Please pick a smaller image/file.');
+    }
 
     try {
       // 1. Add Message to Subcollection
-      debugPrint("Sending message to $chatRoomId...");
       await _firestore.collection('chats').doc(chatRoomId).collection('messages').add({
         'senderId': currentUser.uid,
-        'text': text,
+        'text': text.trim(),
+        'messageType': messageType,
+        if (mediaBase64 != null) 'mediaBase64': mediaBase64,
+        if (fileName != null) 'fileName': fileName,
+        if (fileSizeBytes != null) 'fileSizeBytes': fileSizeBytes,
+        if (latitude != null) 'latitude': latitude,
+        if (longitude != null) 'longitude': longitude,
+        if (locationLabel != null) 'locationLabel': locationLabel,
         'timestamp': FieldValue.serverTimestamp(),
         'isRead': false,
       });
 
+      final previewText = messageType == 'image'
+          ? '📷 Photo'
+          : (messageType == 'document'
+              ? '📄 Document: ${fileName ?? 'File'}'
+              : (messageType == 'location'
+                  ? '📍 Location: ${locationLabel ?? text}'
+                  : (messageType == 'call' ? '📞 $text' : text.trim())));
+
       // 2. Update Chat Room (Last Message + Unread Count)
       Map<String, dynamic> updates = {
-        'lastMessage': text,
+        'lastMessage': previewText,
         'lastMessageTime': FieldValue.serverTimestamp(),
         'lastSenderId': currentUser.uid,
         'unreadCount.$receiverId': FieldValue.increment(1),
@@ -532,7 +560,7 @@ class FirestoreService {
       await sendNotification(
         receiverId,
         'New Message from ${currentUser.displayName ?? "User"}',
-        text,
+        previewText,
         'chat',
         {'chatRoomId': chatRoomId, 'senderId': currentUser.uid},
       );

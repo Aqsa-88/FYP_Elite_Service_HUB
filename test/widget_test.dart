@@ -14,6 +14,8 @@ import 'package:elite_services_hub/Customer/Screens/CustomerDashboard.dart';
 import 'package:elite_services_hub/services/auth_service.dart';
 import 'package:elite_services_hub/services/job_lifecycle_service.dart';
 import 'package:elite_services_hub/services/category_service.dart';
+import 'package:elite_services_hub/models/message.dart';
+import 'package:elite_services_hub/widgets/whatsapp_chat_widgets.dart';
 import 'package:elite_services_hub/services/provider_trust_service.dart';
 import 'package:elite_services_hub/services/payout_service.dart';
 import 'package:elite_services_hub/theme/app_theme.dart';
@@ -761,6 +763,82 @@ void main() {
         }, now: now),
         throwsException,
       );
+    });
+  });
+
+  group('WhatsApp Chat Features (Online/Last Seen, Ticks, Location, Docs, Call)', () {
+    test('ChatFormatters formats Online, Last Seen, Dates, File Sizes, and Maps URL cleanly', () {
+      final ref = DateTime(2026, 12, 1, 17, 0);
+      expect(ChatFormatters.formatLastSeen(true, ref, now: ref), 'Online');
+      expect(
+        ChatFormatters.formatLastSeen(false, ref.subtract(const Duration(hours: 2)), now: ref),
+        startsWith('Last seen today at'),
+      );
+      expect(
+        ChatFormatters.formatLastSeen(false, ref.subtract(const Duration(days: 1)), now: ref),
+        startsWith('Last seen yesterday at'),
+      );
+      expect(ChatFormatters.formatLastSeen(false, null, now: ref), 'Offline');
+      expect(ChatFormatters.formatDateHeader(ref, now: ref), 'Today');
+      expect(ChatFormatters.formatFileSize(2048), '2.0 KB');
+      expect(
+        ChatFormatters.buildMapsUrl(31.5204, 74.3587, 'Lahore'),
+        'https://maps.google.com/?q=31.5204,74.3587',
+      );
+    });
+
+    testWidgets('WhatsAppMessageBubble renders location, document, call log, and read ticks cleanly', (tester) async {
+      final now = DateTime(2026, 12, 1, 17, 15);
+      final locationMsg = MessageModel(
+        id: 'm1',
+        senderId: 'u1',
+        text: 'Gulberg III, Lahore',
+        locationLabel: 'Gulberg III, Lahore',
+        latitude: 31.5204,
+        longitude: 74.3587,
+        messageType: 'location',
+        timestamp: now,
+        isRead: true,
+      );
+      final docMsg = MessageModel(
+        id: 'm2',
+        senderId: 'u2',
+        text: 'AC compressor inspection quote attached',
+        fileName: 'Quote_AC.pdf',
+        fileSizeBytes: 12400,
+        messageType: 'document',
+        timestamp: now,
+      );
+      final callMsg = MessageModel(
+        id: 'm3',
+        senderId: 'u1',
+        text: 'Voice Call • 01:12',
+        messageType: 'call',
+        timestamp: now,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: ListView(
+              padding: const EdgeInsets.all(12),
+              children: [
+                WhatsAppMessageBubble(message: locationMsg, isMe: true),
+                WhatsAppMessageBubble(message: docMsg, isMe: false),
+                WhatsAppMessageBubble(message: callMsg, isMe: true),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Shared Location'), findsOneWidget);
+      expect(find.text('Quote_AC.pdf'), findsOneWidget);
+      expect(find.textContaining('Voice Call • 01:12'), findsOneWidget);
+      expect(find.byIcon(Icons.done_all_rounded), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 }

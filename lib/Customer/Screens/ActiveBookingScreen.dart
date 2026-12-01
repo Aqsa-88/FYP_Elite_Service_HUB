@@ -10,6 +10,7 @@ import '../../services/firestore_service.dart';
 import '../../services/job_lifecycle_service.dart';
 import '../../widgets/complaint_dialog.dart';
 import '../../widgets/job_tracking_widgets.dart';
+import '../../widgets/booking_invoice_sheet.dart';
 import '../../models/complaint.dart';
 import '../../utils/image_utils.dart';
 import '../../utils/validators.dart';
@@ -572,19 +573,22 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                       fontSize: 12.5,
                     ),
                     IconButton(
+                      tooltip: 'Digital Invoice',
+                      icon: const Icon(Icons.receipt_long_outlined, color: Color(0xFF00675B)),
+                      onPressed: () => BookingInvoiceSheet.showFromBooking(context, booking),
+                    ),
+                    IconButton(
                       tooltip: 'Report Issue',
                       icon: const Icon(Icons.flag_outlined, color: Colors.red),
                       onPressed: () => _showComplaintDialog(booking),
                     ),
                   ],
-                  if (status == 'Cancelled') ...[
-                    OutlinedButton.icon(
-                      onPressed: () => Navigator.pushNamed(context, '/ListingScreen'),
-                      icon: const Icon(Icons.swap_horiz_rounded, size: 16),
-                      label: const Text('Find Backup Provider'),
-                    ),
-                  ],
                   if (status == 'Completed') ...[
+                    OutlinedButton.icon(
+                      onPressed: () => BookingInvoiceSheet.showFromBooking(context, booking),
+                      icon: const Icon(Icons.receipt_long_outlined, size: 16, color: Color(0xFF00675B)),
+                      label: const Text('Invoice', style: TextStyle(color: Color(0xFF00675B))),
+                    ),
                     AnimatedButton(
                       onPressed: () {
                         Navigator.push(

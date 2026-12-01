@@ -1,0 +1,370 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
+import 'package:elite_services_hub/models/transaction_model.dart';
+import 'package:elite_services_hub/theme/app_theme.dart';
+import 'package:elite_services_hub/utils/validators.dart';
+
+/// Pure invoice calculation and share-text data model used by [BookingInvoiceSheet].
+class BookingInvoiceData {
+  final String referenceId;
+  final String serviceTitle;
+  final String status;
+  final String dateLabel;
+  final String? scheduledLabel;
+  final String? paymentMethod;
+  final String? transactionRef;
+  final String? promoCode;
+  final double baseAmount;
+  final double discountAmount;
+  final double extraApprovedAmount;
+  final String? extraQuoteNote;
+  final double netTotal;
+  final double platformFee;
+  final double providerShare;
+  final bool isBoost;
+  final DateTime? warrantyExpiresAt;
+
+  const BookingInvoiceData({
+    required this.referenceId,
+    required this.serviceTitle,
+    required this.status,
+    required this.dateLabel,
+    this.scheduledLabel,
+    this.paymentMethod,
+    this.transactionRef,
+    this.promoCode,
+    required this.baseAmount,
+    this.discountAmount = 0,
+    this.extraApprovedAmount = 0,
+    this.extraQuoteNote,
+    required this.netTotal,
+    required this.platformFee,
+    required this.providerShare,
+    this.isBoost = false,
+    this.warrantyExpiresAt,
+  });
+
+  factory BookingInvoiceData.fromBooking(Map<String, dynamic> b) {
+    final base = AppValidators.extractNumericPrice((b['price'] ?? '0').toString());
+    final discount = double.tryParse((b['discountAmount'] ?? 0).toString()) ?? 0;
+    final quoteApproved = (b['extraQuoteStatus'] ?? '').toString() == 'Approved';
+    final extra = quoteApproved
+        ? (double.tryParse((b['extraQuoteAmount'] ?? 0).toString()) ?? 0)
+        : 0.0;
+    final total = ((base - discount) < 0 ? 0.0 : (base - discount)) + extra;
+    final split = AppValidators.calculateCommissionSplit(total);
+    final ts = b['timestamp'] as Timestamp?;
+    final dateStr = ts != null
+        ? DateFormat('dd MMM yyyy, hh:mm a').format(ts.toDate())
+        : DateFormat('dd MMM yyyy').format(DateTime.now());
+    final schedDate = b['scheduledDate']?.toString() ?? '';
+    final schedTime = b['scheduledTime']?.toString() ?? '';
+    final scheduled = schedDate.isNotEmpty ? '$schedDate $schedTime'.trim() : null;
+    final wTs = b['warrantyExpiresAt'] as Timestamp?;
+
+    return BookingInvoiceData(
+      referenceId: (b['id'] ?? 'BKG').toString(),
+      serviceTitle: (b['title'] ?? 'Service Booking').toString(),
+      status: (b['bookingStatus'] ?? 'Pending').toString(),
+      dateLabel: dateStr,
+      scheduledLabel: scheduled,
+      paymentMethod: b['paymentMethod']?.toString(),
+      transactionRef: b['transactionRef']?.toString(),
+      promoCode: b['promoCode']?.toString(),
+      baseAmount: base,
+      discountAmount: discount,
+      extraApprovedAmount: extra,
+      extraQuoteNote: quoteApproved ? b['extraQuoteNote']?.toString() : null,
+      netTotal: total,
+      platformFee: split.adminFee,
+      providerShare: split.providerNet,
+      warrantyExpiresAt: wTs?.toDate(),
+    );
+  }
+
+  factory BookingInvoiceData.fromTransaction(TransactionModel t) {
+    final isBoost = t.title.toLowerCase().startsWith('ad boost');
+    final gross = t.grossAmount ?? AppValidators.extractNumericPrice(t.amount);
+    final split = AppValidators.calculateCommissionSplit(gross);
+    final fee = isBoost ? gross : (t.platformFee ?? split.adminFee);
+    final net = isBoost ? 0.0 : (t.providerEarning ?? split.providerNet);
+
+    return BookingInvoiceData(
+      referenceId: (t.bookingId != null && t.bookingId!.isNotEmpty) ? t.bookingId! : t.id,
+      serviceTitle: t.title,
+      status: t.status,
+      dateLabel: DateFormat('dd MMM yyyy, hh:mm a').format(t.timestamp),
+      paymentMethod: t.paymentMethod,
+      transactionRef: t.transactionRef,
+      baseAmount: gross,
+      netTotal: gross,
+      platformFee: fee,
+      providerShare: net,
+      isBoost: isBoost,
+    );
+  }
+
+  String buildShareText() {
+    final lines = <String>[
+      'ELITE SERVICES HUB - DIGITAL RECEIPT',
+      'Ref: $referenceId',
+      'Service: $serviceTitle',
+      'Status: $status',
+      'Date: $dateLabel',
+      if (scheduledLabel != null) 'Scheduled: $scheduledLabel',
+      if (paymentMethod != null && paymentMethod!.isNotEmpty) 'Payment: $paymentMethod',
+      if (transactionRef != null && transactionRef!.isNotEmpty) 'TID: $transactionRef',
+      'Base Price: PKR ${baseAmount.toStringAsFixed(0)}',
+      if (discountAmount > 0)
+        'Promo (${promoCode ?? 'APPLIED'}): - PKR ${discountAmount.toStringAsFixed(0)}',
+      if (extraApprovedAmount > 0)
+        'Approved Extra (${extraQuoteNote ?? 'Parts'}): + PKR ${extraApprovedAmount.toStringAsFixed(0)}',
+      'Total Paid: PKR ${netTotal.toStringAsFixed(0)}',
+      if (!isBoost) 'Platform Fee (10%): PKR ${platformFee.toStringAsFixed(0)}',
+      if (!isBoost) 'Provider Net (90%): PKR ${providerShare.toStringAsFixed(0)}',
+      if (warrantyExpiresAt != null)
+        'Warranty Valid Till: ${DateFormat('dd MMM yyyy').format(warrantyExpiresAt!)}',
+    ];
+    return lines.join('\n');
+  }
+}
+
+/// Reusable Digital Invoice modal for both Bookings and Transactions across Customer/Provider views.
+class BookingInvoiceSheet extends StatelessWidget {
+  final BookingInvoiceData invoice;
+
+  const BookingInvoiceSheet({super.key, required this.invoice});
+
+  static Future<void> showFromBooking(BuildContext context, Map<String, dynamic> booking) {
+    return _showDialog(context, BookingInvoiceData.fromBooking(booking));
+  }
+
+  static Future<void> showFromTransaction(BuildContext context, TransactionModel t) {
+    return _showDialog(context, BookingInvoiceData.fromTransaction(t));
+  }
+
+  static Future<void> _showDialog(BuildContext context, BookingInvoiceData data) {
+    return showDialog<void>(
+      context: context,
+      builder: (_) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        child: BookingInvoiceSheet(invoice: data),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isPositive = ['completed', 'paid', 'confirmed', 'active']
+        .contains(invoice.status.toLowerCase());
+    final badgeColor = isPositive
+        ? Colors.green.shade700
+        : (invoice.status.toLowerCase() == 'cancelled' ||
+                invoice.status.toLowerCase() == 'refunded'
+            ? Colors.red.shade700
+            : Colors.orange.shade800);
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 420),
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF00675B).withValues(alpha: 0.12),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.receipt_long_rounded, color: Color(0xFF00675B), size: 20),
+                  ),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Text(
+                      'Digital Invoice',
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: badgeColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      invoice.status,
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: badgeColor),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Ref ID: ${invoice.referenceId}',
+                style: TextStyle(fontSize: 11.5, color: AppTheme.mutedTextColor(context)),
+              ),
+              const Divider(height: 18),
+              _RowLine('Service', invoice.serviceTitle),
+              _RowLine('Issued On', invoice.dateLabel),
+              if (invoice.scheduledLabel != null)
+                _RowLine('Scheduled', invoice.scheduledLabel!),
+              if (invoice.paymentMethod != null && invoice.paymentMethod!.isNotEmpty)
+                _RowLine('Payment Method', invoice.paymentMethod!),
+              if (invoice.transactionRef != null && invoice.transactionRef!.isNotEmpty)
+                _RowLine('Transaction ID', invoice.transactionRef!),
+              const Divider(height: 16),
+              _RowLine('Base Price', 'PKR ${invoice.baseAmount.toStringAsFixed(0)}'),
+              if (invoice.discountAmount > 0)
+                _RowLine(
+                  'Promo (${invoice.promoCode ?? 'Applied'})',
+                  '- PKR ${invoice.discountAmount.toStringAsFixed(0)}',
+                  valueColor: Colors.green.shade700,
+                ),
+              if (invoice.extraApprovedAmount > 0)
+                _RowLine(
+                  'Extra Parts (${invoice.extraQuoteNote ?? 'Approved'})',
+                  '+ PKR ${invoice.extraApprovedAmount.toStringAsFixed(0)}',
+                ),
+              const SizedBox(height: 4),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Total Amount',
+                    style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
+                  ),
+                  Text(
+                    'PKR ${invoice.netTotal.toStringAsFixed(0)}',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF00675B),
+                    ),
+                  ),
+                ],
+              ),
+              if (!invoice.isBoost) ...[
+                const SizedBox(height: 8),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppTheme.canvasColor(context),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppTheme.borderColor(context)),
+                  ),
+                  child: Column(
+                    children: [
+                      _RowLine(
+                        'Platform Fee (10%)',
+                        'PKR ${invoice.platformFee.toStringAsFixed(0)}',
+                      ),
+                      _RowLine(
+                        'Provider Net Share (90%)',
+                        'PKR ${invoice.providerShare.toStringAsFixed(0)}',
+                        valueColor: const Color(0xFF00675B),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              if (invoice.warrantyExpiresAt != null) ...[
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Icon(Icons.verified_user_outlined, size: 15, color: Colors.teal.shade700),
+                    const SizedBox(width: 6),
+                    Text(
+                      '7-Day Warranty until ${DateFormat('dd MMM yyyy').format(invoice.warrantyExpiresAt!)}',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.teal.shade700,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 16),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      await Clipboard.setData(ClipboardData(text: invoice.buildShareText()));
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Receipt copied to clipboard!'),
+                            backgroundColor: Color(0xFF00675B),
+                          ),
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.copy_rounded, size: 15),
+                    label: const Text('Copy'),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    onPressed: () => Navigator.pop(context),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF00675B),
+                      foregroundColor: Colors.white,
+                    ),
+                    child: const Text('Close'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RowLine extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color? valueColor;
+
+  const _RowLine(this.label, this.value, {this.valueColor});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(fontSize: 12, color: AppTheme.mutedTextColor(context)),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: valueColor ?? AppTheme.textColor(context),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

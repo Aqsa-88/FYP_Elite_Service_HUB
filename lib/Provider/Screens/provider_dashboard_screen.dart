@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:elite_services_hub/widgets/animated_button.dart';
 import 'package:elite_services_hub/widgets/email_verification_banner.dart';
 import 'package:elite_services_hub/widgets/app_help_center.dart';
+import 'package:elite_services_hub/widgets/payout_request_sheet.dart';
 import 'package:elite_services_hub/theme/app_theme.dart';
 import 'package:elite_services_hub/models/service_model.dart';
 import 'package:elite_services_hub/services/firestore_service.dart';
@@ -208,6 +209,7 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
 
                         // --- Earnings Analytics Overview Card (GAP 23) ---
                         _buildEarningsAnalyticsCard(totalEarnings, bookingCount),
+                        ProviderWalletPayoutCard(totalEarnings: totalEarnings),
 
                         const SizedBox(height: 25),
                         _buildSectionHeader("My Listing", '/details_services'),

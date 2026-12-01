@@ -43,6 +43,17 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       );
       if (pickedFile != null) {
         final bytes = await pickedFile.readAsBytes();
+        if (bytes.length > 500 * 1024) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Image is too large (max 500 KB). Please pick a smaller photo.'),
+                backgroundColor: Colors.orange,
+              ),
+            );
+          }
+          return;
+        }
         if (mounted) {
           setState(() {
             _imageBytes = bytes;

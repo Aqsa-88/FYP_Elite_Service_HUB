@@ -6,6 +6,7 @@ import '../../utils/validators.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/job_tracking_widgets.dart';
 import '../../widgets/provider_job_actions.dart';
+import '../../widgets/booking_invoice_sheet.dart';
 import 'package:intl/intl.dart';
 
 class BookingDetailsScreen extends StatefulWidget {
@@ -238,7 +239,16 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
             JobStageTimeline(booking: booking),
             ExtraQuoteBanner(booking: booking),
             WarrantyBadgeCard(booking: booking),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
+            if (status.toLowerCase() != 'pending')
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () => BookingInvoiceSheet.showFromBooking(context, booking),
+                  icon: Icon(Icons.receipt_long_outlined, size: 15, color: primaryColor),
+                  label: Text('Digital Invoice', style: TextStyle(color: primaryColor, fontSize: 12.5)),
+                ),
+              ),
             Align(
               alignment: Alignment.centerRight,
               child: ProviderJobActionBar(

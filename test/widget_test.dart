@@ -14,6 +14,7 @@ import 'package:elite_services_hub/Customer/Screens/CustomerDashboard.dart';
 import 'package:elite_services_hub/services/auth_service.dart';
 import 'package:elite_services_hub/services/job_lifecycle_service.dart';
 import 'package:elite_services_hub/services/provider_trust_service.dart';
+import 'package:elite_services_hub/services/payout_service.dart';
 import 'package:elite_services_hub/theme/app_theme.dart';
 import 'package:elite_services_hub/utils/image_utils.dart';
 import 'package:elite_services_hub/utils/validators.dart';
@@ -21,6 +22,7 @@ import 'package:elite_services_hub/widgets/animated_button.dart';
 import 'package:elite_services_hub/widgets/app_dialogs.dart';
 import 'package:elite_services_hub/widgets/job_tracking_widgets.dart';
 import 'package:elite_services_hub/widgets/provider_trust_widgets.dart';
+import 'package:elite_services_hub/widgets/booking_invoice_sheet.dart';
 
 void main() {
   setUpAll(() {
@@ -575,6 +577,72 @@ void main() {
 
       expect(find.text('Gold Pro • KYC Verified'), findsOneWidget);
       expect(find.text('Master Electrician'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('PayoutService & Digital Booking Invoice (Batch 3)', () {
+    test('PayoutService computes available, pending, and paid out balances accurately', () {
+      final summary = PayoutService.computeBalanceSummary(
+        totalEarned: 18000,
+        payouts: [
+          {'amount': 5000, 'status': 'Paid'},
+          {'amount': 3000, 'status': 'Pending'},
+          {'amount': 2000, 'status': 'Rejected'},
+        ],
+      );
+
+      expect(summary.paidOut, 5000);
+      expect(summary.pendingAmount, 3000);
+      expect(summary.available, 10000);
+    });
+
+    test('BookingInvoiceData calculates discount, approved extra parts, and 90/10 split', () {
+      final invoice = BookingInvoiceData.fromBooking({
+        'id': 'BKG-101',
+        'title': 'AC Deep Clean',
+        'price': '4000',
+        'discountAmount': 500,
+        'promoCode': 'SAVE500',
+        'extraQuoteStatus': 'Approved',
+        'extraQuoteAmount': 1000,
+        'extraQuoteNote': 'Copper Pipe',
+        'bookingStatus': 'Completed',
+        'paymentMethod': 'JazzCash',
+        'transactionRef': 'JC-884422',
+      });
+
+      expect(invoice.netTotal, 4500);
+      expect(invoice.platformFee, 450);
+      expect(invoice.providerShare, 4050);
+
+      final shareText = invoice.buildShareText();
+      expect(shareText, contains('Ref: BKG-101'));
+      expect(shareText, contains('Promo (SAVE500): - PKR 500'));
+      expect(shareText, contains('Total Paid: PKR 4500'));
+    });
+
+    testWidgets('BookingInvoiceSheet renders itemized breakdown and Copy button cleanly', (tester) async {
+      final data = BookingInvoiceData.fromBooking({
+        'id': 'BKG-202',
+        'title': 'UPS Battery Wiring',
+        'price': '3000',
+        'bookingStatus': 'Completed',
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: BookingInvoiceSheet(invoice: data),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Digital Invoice'), findsOneWidget);
+      expect(find.text('PKR 3000'), findsWidgets);
+      expect(find.text('Copy'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

@@ -3,8 +3,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:elite_services_hub/theme/app_theme.dart';
 import 'package:elite_services_hub/utils/validators.dart';
 import 'package:elite_services_hub/widgets/animated_button.dart';
-import 'package:elite_services_hub/widgets/app_dialogs.dart';
 import 'package:elite_services_hub/widgets/app_motion.dart';
+import 'package:elite_services_hub/widgets/booking_invoice_sheet.dart';
 import '../../services/firestore_service.dart';
 import '../../models/transaction_model.dart';
 import 'FeedbackScreen.dart';
@@ -186,7 +186,7 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
               alignment: WrapAlignment.end,
               children: [
                 OutlinedButton.icon(
-                  onPressed: () => _showReceiptDialog(transaction, dateStr),
+                  onPressed: () => BookingInvoiceSheet.showFromTransaction(context, transaction),
                   icon: const Icon(Icons.receipt_long, size: 15, color: AppColors.primary),
                   label: Text('Receipt', style: GoogleFonts.poppins(color: AppColors.primary, fontSize: 12, fontWeight: FontWeight.w600)),
                   style: OutlinedButton.styleFrom(
@@ -215,61 +215,6 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
                 ),
               ],
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showReceiptDialog(TransactionModel t, String dateStr) {
-    final gross = t.grossAmount ?? AppValidators.extractNumericPrice(t.amount);
-    final split = AppValidators.calculateCommissionSplit(gross);
-    final fee = t.platformFee ?? split.adminFee;
-    final net = t.providerEarning ?? split.providerNet;
-
-    AppDialogs.showAnimated(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: const BoxDecoration(color: AppColors.mintSurface, shape: BoxShape.circle),
-              child: const Icon(Icons.receipt_long_rounded, color: AppColors.primary, size: 22),
-            ),
-            const SizedBox(width: 10),
-            Text('Payment Receipt', style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 18)),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Receipt ID: ${t.id.isNotEmpty ? t.id : 'TXN'}', style: GoogleFonts.poppins(fontSize: 11.5, color: AppColors.textMuted)),
-            const Divider(height: 16),
-            Text('Service: ${t.title}', style: GoogleFonts.poppins(fontWeight: FontWeight.w600, fontSize: 13.5)),
-            const SizedBox(height: 6),
-            Text('Total Paid: PKR ${t.amount}', style: GoogleFonts.poppins(color: AppColors.primary, fontWeight: FontWeight.w700)),
-            if (fee > 0 && !t.title.toLowerCase().startsWith('ad boost')) ...[
-              const SizedBox(height: 4),
-              Text('10% Admin Commission: PKR ${fee.toStringAsFixed(0)}', style: GoogleFonts.poppins(fontSize: 12.5, color: AppColors.textMuted)),
-              Text('90% Provider Share: PKR ${net.toStringAsFixed(0)}', style: GoogleFonts.poppins(fontSize: 12.5, color: AppColors.textMuted)),
-            ],
-            const SizedBox(height: 6),
-            Text('Status: ${t.status}', style: GoogleFonts.poppins(fontSize: 13)),
-            const SizedBox(height: 4),
-            Text('Date: $dateStr', style: GoogleFonts.poppins(fontSize: 12.5, color: AppColors.textMuted)),
-          ],
-        ),
-        actions: [
-          AnimatedButton(
-            onPressed: () => Navigator.pop(ctx),
-            text: 'Close',
-            color: AppColors.primary,
-            width: 100,
-            height: 38,
-            fontSize: 13,
           ),
         ],
       ),

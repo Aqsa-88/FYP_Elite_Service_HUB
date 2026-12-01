@@ -247,6 +247,25 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // Provider Payout Requests: Provider can request against earned balance; only Admin marks Paid/Rejected
+    match /payout_requests/{payoutId} {
+      allow read: if isAdmin() || (
+        isSignedIn() &&
+        resource.data.providerId == request.auth.uid
+      );
+      allow create: if isProvider() &&
+        request.resource.data.providerId == request.auth.uid &&
+        request.resource.data.status == 'Pending' &&
+        request.resource.data.amount is number &&
+        request.resource.data.amount >= 500 &&
+        request.resource.data.method in ['JazzCash', 'EasyPaisa', 'Bank Transfer'] &&
+        request.resource.data.accountTitle is string &&
+        request.resource.data.accountTitle.size() >= 2 &&
+        request.resource.data.accountNumber is string &&
+        request.resource.data.accountNumber.size() >= 7;
+      allow update, delete: if isAdmin();
+    }
+
     // Feedbacks: verified non-self ratings (1..5) strictly on Completed bookings; Providers can only reply
     match /feedbacks/{feedbackId} {
       allow read: if isSignedIn();

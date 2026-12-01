@@ -6,6 +6,7 @@ import 'package:elite_services_hub/models/transaction_model.dart';
 import 'package:elite_services_hub/theme/app_theme.dart';
 import 'package:elite_services_hub/utils/validators.dart';
 import 'package:elite_services_hub/widgets/app_motion.dart';
+import 'package:elite_services_hub/widgets/booking_invoice_sheet.dart';
 
 class TransactionHistoryScreen extends StatefulWidget {
   const TransactionHistoryScreen({super.key});
@@ -233,6 +234,18 @@ class _TransactionCardItemState extends State<TransactionCardItem> {
                   : (widget.transaction.title.toLowerCase().startsWith('ad boost') ? 'Ad Boost' : 'N/A'),
               labelStyle,
               valueStyle,
+            ),
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: () => BookingInvoiceSheet.showFromTransaction(context, widget.transaction),
+                icon: const Icon(Icons.receipt_long_outlined, size: 16, color: Color(0xFF00675B)),
+                label: const Text(
+                  'View Invoice',
+                  style: TextStyle(color: Color(0xFF00675B), fontWeight: FontWeight.w600, fontSize: 12.5),
+                ),
+              ),
             ),
           ],
         ),

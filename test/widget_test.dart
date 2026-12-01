@@ -2,11 +2,13 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:elite_services_hub/constants/app_categories.dart';
 import 'package:elite_services_hub/models/complaint.dart';
 import 'package:elite_services_hub/models/feedback.dart';
 import 'package:elite_services_hub/models/service_model.dart';
 import 'package:elite_services_hub/models/transaction_model.dart';
+import 'package:elite_services_hub/HomeScreen.dart';
 import 'package:elite_services_hub/SignupPage.dart';
 import 'package:elite_services_hub/Customer/Screens/CustomerDashboard.dart';
 import 'package:elite_services_hub/services/auth_service.dart';
@@ -19,6 +21,7 @@ import 'package:elite_services_hub/widgets/app_dialogs.dart';
 void main() {
   setUpAll(() {
     GoogleFonts.config.allowRuntimeFetching = false;
+    SharedPreferences.setMockInitialValues({});
   });
   group('AppCategories', () {
     test('normalizes legacy category names consistently', () {
@@ -444,6 +447,33 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('HomeScreen switches cleanly between pure Light and Dark scaffold colors', (tester) async {
+    addTearDown(() => ThemeController.setTheme(ThemeMode.light));
+
+    await tester.pumpWidget(
+      ValueListenableBuilder<ThemeMode>(
+        valueListenable: ThemeController.mode,
+        builder: (_, mode, __) => MaterialApp(
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: mode,
+          home: const HomeScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Scaffold lightScaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+    expect(lightScaffold.backgroundColor, AppColors.card);
+
+    await tester.tap(find.byIcon(Icons.dark_mode_rounded));
+    await tester.pumpAndSettle();
+
+    Scaffold darkScaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+    expect(darkScaffold.backgroundColor, AppColors.darkScaffold);
     expect(tester.takeException(), isNull);
   });
 }

@@ -155,8 +155,9 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
+    final fgColor = AppTheme.textColor(context);
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.scaffoldColor(context),
       body: SafeArea(
         child: Stack(
           children: [
@@ -218,7 +219,7 @@ class _LoginPageState extends State<LoginPage> {
                           style: GoogleFonts.poppins(
                             fontWeight: FontWeight.bold,
                             fontSize: 22,
-                            color: Colors.black,
+                            color: fgColor,
                           ),
                           textAlign: TextAlign.left,
                         ),

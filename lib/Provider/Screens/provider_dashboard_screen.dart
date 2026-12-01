@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:elite_services_hub/widgets/animated_button.dart';
 import 'package:elite_services_hub/widgets/email_verification_banner.dart';
 import 'package:elite_services_hub/widgets/app_help_center.dart';
+import 'package:elite_services_hub/theme/app_theme.dart';
 import 'package:elite_services_hub/models/service_model.dart';
 import 'package:elite_services_hub/services/firestore_service.dart';
 import 'package:elite_services_hub/models/transaction_model.dart';
@@ -104,34 +105,45 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                     final pendingServicesCount = services.where((s) => s.approvedStatus == 'Pending').length;
                     final activeServicesCount = services.where((s) => s.approvedStatus == 'Approved').length;
 
+                    final fgColor = AppTheme.textColor(context);
+                    final isDark = AppTheme.isDark(context);
                     return Scaffold(
-                      backgroundColor: Colors.white,
+                      backgroundColor: AppTheme.scaffoldColor(context),
                       appBar: AppBar(
                         automaticallyImplyLeading: false,
-                        title: const Text(
+                        title: Text(
                           "Welcome",
                           style: TextStyle(
-                            color: Colors.black,
+                            color: fgColor,
                             fontWeight: FontWeight.bold,
                             fontSize: 22,
                           ),
                         ),
-                        backgroundColor: Colors.white,
+                        backgroundColor: AppTheme.surfaceColor(context),
+                        surfaceTintColor: Colors.transparent,
                         elevation: 0,
                         actions: [
                           IconButton(
+                            tooltip: isDark ? "Switch to Light Mode" : "Switch to Dark Mode",
+                            onPressed: () => ThemeController.toggleTheme(),
+                            icon: Icon(
+                              isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+                              color: fgColor,
+                            ),
+                          ),
+                          IconButton(
                             tooltip: "Help & FAQ Center",
                             onPressed: () => AppHelpCenter.show(context, isProvider: true),
-                            icon: const Icon(Icons.help_outline_rounded, color: Colors.black),
+                            icon: Icon(Icons.help_outline_rounded, color: fgColor),
                           ),
                           IconButton(
                             tooltip: "Disputes & Complaints",
                             onPressed: () => _showComplaintsSheet(context, user.uid),
-                            icon: const Icon(Icons.report_problem_outlined, color: Colors.black),
+                            icon: Icon(Icons.report_problem_outlined, color: fgColor),
                           ),
                           IconButton(
                             onPressed: () => _goTo('/notification'),
-                            icon: const Icon(Icons.notifications_none, color: Colors.black),
+                            icon: Icon(Icons.notifications_none, color: fgColor),
                           ),
                         ],
                       ),
@@ -318,10 +330,10 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppTheme.surfaceColor(context),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isHovered ? primaryTeal : Colors.grey.shade200,
+            color: isHovered ? primaryTeal : AppTheme.borderColor(context),
           ),
           boxShadow: [
             BoxShadow(
@@ -381,12 +393,12 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppTheme.surfaceColor(context),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: isHovered
                 ? primaryTeal.withOpacity(0.5)
-                : Colors.grey.shade200,
+                : AppTheme.borderColor(context),
           ),
         ),
         child: Row(
@@ -399,16 +411,17 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 14,
+                      color: AppTheme.textColor(context),
                     ),
                   ),
                   Text(
                     sub,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, color: Colors.black54),
+                    style: TextStyle(fontSize: 12, color: AppTheme.mutedTextColor(context)),
                   ),
                   Text(
                     "Status : $status",
@@ -556,9 +569,9 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
       margin: const EdgeInsets.only(right: 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppTheme.surfaceColor(context),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: AppTheme.borderColor(context)),
       ),
       child: Column(
         children: [
@@ -606,12 +619,12 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppTheme.surfaceColor(context),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: isHovered
                 ? primaryTeal.withOpacity(0.5)
-                : Colors.grey.shade200,
+                : AppTheme.borderColor(context),
           ),
         ),
         child: Row(

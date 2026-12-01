@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:elite_services_hub/widgets/animated_button.dart';
 import 'package:elite_services_hub/utils/validators.dart';
+import 'package:elite_services_hub/theme/app_theme.dart';
 
 class SignupPage extends StatefulWidget {
   const SignupPage({super.key});
@@ -97,7 +98,7 @@ class _SignupPageState extends State<SignupPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.scaffoldColor(context),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(

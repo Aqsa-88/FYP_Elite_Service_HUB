@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({Key? key}) : super(key: key);
@@ -64,20 +65,34 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
               }
             } else {
                // Unknown role or incomplete setup
-               Navigator.pushReplacementNamed(context, '/homescreen');
+               await _navigateToHomeOrOnboarding();
             }
           } else {
              // User doc missing
-             Navigator.pushReplacementNamed(context, '/homescreen');
+             await _navigateToHomeOrOnboarding();
           }
         } catch (e) {
           debugPrint("Error fetching user role: $e");
-           Navigator.pushReplacementNamed(context, '/homescreen');
+          await _navigateToHomeOrOnboarding();
         }
       } else {
         // Not logged in
-        Navigator.pushReplacementNamed(context, '/homescreen');
+        await _navigateToHomeOrOnboarding();
       }
+    }
+  }
+
+  Future<void> _navigateToHomeOrOnboarding() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final seen = prefs.getBool('seen_onboarding') ?? false;
+      if (!seen && mounted) {
+        Navigator.pushReplacementNamed(context, '/onboarding');
+        return;
+      }
+    } catch (_) {}
+    if (mounted) {
+      Navigator.pushReplacementNamed(context, '/homescreen');
     }
   }
 

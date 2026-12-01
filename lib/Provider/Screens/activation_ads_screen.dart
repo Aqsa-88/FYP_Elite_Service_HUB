@@ -653,7 +653,7 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
     }
 
     return Scaffold(
-      backgroundColor: AppColors.card,
+      backgroundColor: AppTheme.scaffoldColor(context),
       appBar: AppTheme.buildAppBar(context, title: "Boost & Ad Activation"),
       body: StreamBuilder<List<ServiceModel>>(
         stream: _firestoreService.getProviderServices(user.uid),

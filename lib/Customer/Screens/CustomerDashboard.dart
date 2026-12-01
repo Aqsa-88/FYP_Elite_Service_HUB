@@ -7,6 +7,7 @@ import '../../utils/image_utils.dart';
 import '../../utils/validators.dart';
 import '../../widgets/email_verification_banner.dart';
 import '../../widgets/app_help_center.dart';
+import '../../theme/app_theme.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 import 'user_custom_nav_bar.dart';
 import 'ServicesListingScreen.dart';
@@ -41,24 +42,37 @@ class _CustomerDashboard extends State<CustomerDashboard> {
 
   @override
   Widget build(BuildContext context) {
+    final bgColor = AppTheme.scaffoldColor(context);
+    final fgColor = AppTheme.textColor(context);
+    final isDark = AppTheme.isDark(context);
+
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: bgColor,
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        backgroundColor: Colors.white,
+        backgroundColor: AppTheme.surfaceColor(context),
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
-        title: const Text(
+        title: Text(
           "Welcome",
           style: TextStyle(
             fontWeight: FontWeight.bold,
             fontSize: 22,
-            color: Colors.black,
+            color: fgColor,
           ),
         ),
         actions: [
           IconButton(
+            tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+            icon: Icon(
+              isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+              color: fgColor,
+            ),
+            onPressed: () => ThemeController.toggleTheme(),
+          ),
+          IconButton(
             tooltip: 'Help & FAQ Center',
-            icon: const Icon(Icons.help_outline_rounded, color: Colors.black87),
+            icon: Icon(Icons.help_outline_rounded, color: fgColor),
             onPressed: () => AppHelpCenter.show(context, isProvider: false),
           ),
         ],
@@ -281,11 +295,12 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                     },
                     child: Container(
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: AppTheme.surfaceColor(context),
                       borderRadius: BorderRadius.circular(16),
-                      // Added border to make it visible on white background
                       border: Border.all(
-                        color: Colors.black.withOpacity(0.2),
+                        color: AppTheme.isDark(context)
+                            ? AppColors.darkBorder
+                            : Colors.black.withOpacity(0.2),
                         width: 1,
                       ),
                       boxShadow: [
@@ -470,9 +485,11 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                           margin: const EdgeInsets.only(right: 15),
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(15),
-                            color: Colors.white,
+                            color: AppTheme.surfaceColor(context),
                             border: Border.all(
-                              color: service.hasActiveBoost ? Colors.amber.shade400 : Colors.grey.shade300,
+                              color: service.hasActiveBoost
+                                  ? Colors.amber.shade400
+                                  : (AppTheme.isDark(context) ? AppColors.darkBorder : Colors.grey.shade300),
                               width: 1.5,
                             ),
                             boxShadow: [
@@ -815,9 +832,12 @@ class StepItem extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppTheme.surfaceColor(context),
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: Colors.black.withOpacity(0.2), width: 1),
+        border: Border.all(
+          color: AppTheme.isDark(context) ? AppColors.darkBorder : Colors.black.withOpacity(0.2),
+          width: 1,
+        ),
         // 20% black outline
         boxShadow: [
           BoxShadow(
@@ -1027,9 +1047,12 @@ class TransactionHistoryCard extends StatelessWidget {
       // Changed from Card directly to Container for explicit border control
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppTheme.surfaceColor(context),
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: Colors.black.withOpacity(0.2), width: 1),
+        border: Border.all(
+          color: AppTheme.isDark(context) ? AppColors.darkBorder : Colors.black.withOpacity(0.2),
+          width: 1,
+        ),
         // 20% black outline
         boxShadow: [
           BoxShadow(
@@ -1121,9 +1144,12 @@ class ActiveBookingCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppTheme.surfaceColor(context),
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: Colors.black.withOpacity(0.2), width: 1),
+        border: Border.all(
+          color: AppTheme.isDark(context) ? AppColors.darkBorder : Colors.black.withOpacity(0.2),
+          width: 1,
+        ),
         // 20% black outline
         boxShadow: [
           BoxShadow(

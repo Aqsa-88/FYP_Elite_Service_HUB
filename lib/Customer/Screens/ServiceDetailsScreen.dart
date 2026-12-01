@@ -8,6 +8,7 @@ import '../../services/firestore_service.dart';
 import '../../utils/image_utils.dart';
 import '../../utils/validators.dart';
 import '../../widgets/animated_button.dart';
+import '../../theme/app_theme.dart';
 
 class ServiceDetailsScreen extends StatefulWidget {
   final ServiceModel service;
@@ -55,7 +56,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.scaffoldColor(context),
       body: CustomScrollView(
         slivers: [
           _buildSliverAppBar(context),
@@ -166,7 +167,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                 style: GoogleFonts.poppins(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: Colors.black,
+                  color: AppTheme.textColor(context),
                 ),
               ),
             ),
@@ -239,7 +240,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
               style: GoogleFonts.poppins(
                 fontSize: 15,
                 fontWeight: FontWeight.bold,
-                color: Colors.black,
+                color: AppTheme.textColor(context),
               ),
             ),
             const SizedBox(height: 8),
@@ -247,7 +248,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
               widget.service.description,
               style: GoogleFonts.poppins(
                 fontSize: 13.5,
-                color: Colors.grey[700],
+                color: AppTheme.mutedTextColor(context),
                 height: 1.55,
               ),
             ),
@@ -263,22 +264,42 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF16A34A),
-                          shape: BoxShape.circle,
-                        ),
+                      Row(
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF16A34A),
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            'دستیاب • Available Today',
+                            style: GoogleFonts.poppins(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF166534),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Available for Booking Today',
-                        style: GoogleFonts.poppins(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: const Color(0xFF166534),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                        decoration: BoxDecoration(
+                          color: Colors.amber.shade100,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          '🔥 High Demand',
+                          style: GoogleFonts.poppins(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.amber.shade900,
+                          ),
                         ),
                       ),
                     ],
@@ -329,7 +350,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
           style: GoogleFonts.poppins(
             fontSize: 15,
             fontWeight: FontWeight.bold,
-            color: Colors.black,
+            color: AppTheme.textColor(context),
           ),
         ),
         const SizedBox(height: 12),
@@ -412,6 +433,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
 }
 
   bool _isBooking = false;
+  String _selectedFrequency = 'One-Time';
 
   Future<void> _pickScheduleDate() async {
     final now = DateTime.now();
@@ -512,9 +534,34 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Preferred Schedule',
-              style: GoogleFonts.poppins(fontSize: 15, fontWeight: FontWeight.bold),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Preferred Schedule',
+                  style: GoogleFonts.poppins(fontSize: 15, fontWeight: FontWeight.bold),
+                ),
+                // GAP 19: Estimated Duration
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.timer_outlined, size: 13, color: AppColors.primary),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Est. 1.5 - 2 Hrs',
+                        style: GoogleFonts.poppins(fontSize: 11, fontWeight: FontWeight.w600, color: const Color(0xFF334155)),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 10),
             Row(
@@ -522,8 +569,8 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: _pickScheduleDate,
-                    icon: const Icon(Icons.calendar_today, size: 16, color: Color(0xFF00675B)),
-                    label: Text(dateText, style: GoogleFonts.poppins(fontSize: 12.5, color: Colors.black87)),
+                    icon: Icon(Icons.calendar_today, size: 16, color: AppTheme.accentColor(context)),
+                    label: Text(dateText, style: GoogleFonts.poppins(fontSize: 12.5, color: AppTheme.textColor(context))),
                     style: OutlinedButton.styleFrom(
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
@@ -533,12 +580,42 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: _pickScheduleSlot,
-                    icon: const Icon(Icons.access_time, size: 16, color: Color(0xFF00675B)),
-                    label: Text(timeText, style: GoogleFonts.poppins(fontSize: 12.5, color: Colors.black87)),
+                    icon: Icon(Icons.access_time, size: 16, color: AppTheme.accentColor(context)),
+                    label: Text(timeText, style: GoogleFonts.poppins(fontSize: 12.5, color: AppTheme.textColor(context))),
                     style: OutlinedButton.styleFrom(
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
                   ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            // GAP 21 & 22: Repeat Booking / Package Frequency
+            Text(
+              'Booking Plan / Frequency',
+              style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textColor(context)),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              children: [
+                ChoiceChip(
+                  label: Text('One-Time', style: GoogleFonts.poppins(fontSize: 11.5, fontWeight: FontWeight.w600)),
+                  selected: _selectedFrequency == 'One-Time',
+                  selectedColor: AppColors.primary.withValues(alpha: 0.15),
+                  onSelected: (_) => setState(() => _selectedFrequency = 'One-Time'),
+                ),
+                ChoiceChip(
+                  label: Text('Weekly (-10%)', style: GoogleFonts.poppins(fontSize: 11.5, fontWeight: FontWeight.w600)),
+                  selected: _selectedFrequency == 'Weekly',
+                  selectedColor: const Color(0xFF10B981).withValues(alpha: 0.2),
+                  onSelected: (_) => setState(() => _selectedFrequency = 'Weekly'),
+                ),
+                ChoiceChip(
+                  label: Text('Monthly (-15%)', style: GoogleFonts.poppins(fontSize: 11.5, fontWeight: FontWeight.w600)),
+                  selected: _selectedFrequency == 'Monthly',
+                  selectedColor: const Color(0xFF10B981).withValues(alpha: 0.2),
+                  onSelected: (_) => setState(() => _selectedFrequency = 'Monthly'),
                 ),
               ],
             ),
@@ -747,10 +824,12 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
         return;
       }
 
+      final planNote = _selectedFrequency != 'One-Time' ? ' [$_selectedFrequency]' : '';
+
       await _firestoreService.createBooking(
         providerId: widget.service.providerId,
         serviceId: widget.service.id,
-        title: widget.service.title,
+        title: '${widget.service.title}$planNote',
         price: widget.service.price,
         location: widget.service.location,
         description: widget.service.description,
@@ -778,7 +857,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppTheme.surfaceColor(context),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.05),
@@ -793,7 +872,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
             Expanded(
               child: AnimatedButton(
                 onPressed: _isBooking ? () {} : _handleBookNow,
-                text: _isBooking ? 'Processing...' : 'Book Now',
+                text: _isBooking ? 'Processing / جاری ہے...' : 'کتاب کریں / Book Now',
                 color: const Color(0xFF00675B),
                 height: 56,
               ),

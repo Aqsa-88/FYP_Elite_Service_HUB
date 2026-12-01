@@ -60,13 +60,13 @@ class AppDialogs {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+              style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.w700, color: AppTheme.textColor(context)),
             ),
             const SizedBox(height: 8),
             Text(
               message,
               textAlign: TextAlign.center,
-              style: GoogleFonts.poppins(fontSize: 13.5, color: AppColors.textMuted, height: 1.45),
+              style: GoogleFonts.poppins(fontSize: 13.5, color: AppTheme.mutedTextColor(context), height: 1.45),
             ),
             const SizedBox(height: 20),
             Row(
@@ -75,8 +75,8 @@ class AppDialogs {
                   child: OutlinedButton(
                     onPressed: () => Navigator.pop(dialogCtx, false),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.textMuted,
-                      side: const BorderSide(color: AppColors.border),
+                      foregroundColor: AppTheme.mutedTextColor(context),
+                      side: BorderSide(color: AppTheme.borderColor(context)),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
                       minimumSize: const Size(0, 44),
                     ),

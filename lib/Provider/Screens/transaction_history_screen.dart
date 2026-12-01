@@ -33,7 +33,7 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
     if (user == null) return const Scaffold(body: Center(child: Text("Please Login")));
 
     return Scaffold(
-      backgroundColor: AppColors.card,
+      backgroundColor: AppTheme.scaffoldColor(context),
       appBar: AppTheme.buildAppBar(context, title: "Transaction History"),
       body: SafeArea(
         child: Padding(

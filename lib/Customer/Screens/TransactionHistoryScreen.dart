@@ -32,7 +32,7 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.card,
+      backgroundColor: AppTheme.scaffoldColor(context),
       appBar: AppTheme.buildAppBar(context, title: "Transaction History"),
       body: SafeArea(
         child: Center(
@@ -50,7 +50,7 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
                       hintText: 'Search Transactions',
                       prefixIcon: const Icon(Icons.search),
                       filled: true,
-                      fillColor: Colors.grey.shade50,
+                      fillColor: AppTheme.canvasColor(context),
                       contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14.0),

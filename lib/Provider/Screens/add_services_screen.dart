@@ -354,7 +354,7 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.card,
+      backgroundColor: AppTheme.scaffoldColor(context),
       appBar: AppTheme.buildAppBar(context, title: _isEditMode ? "Edit Service" : "Add Service"),
       body: Form(
         key: _formKey,

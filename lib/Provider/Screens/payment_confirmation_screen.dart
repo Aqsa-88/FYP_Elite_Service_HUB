@@ -24,7 +24,7 @@ class PaymentConfirmationScreen extends StatelessWidget {
     final argService = service ?? (ModalRoute.of(context)?.settings.arguments as ServiceModel?);
 
     return Scaffold(
-      backgroundColor: AppColors.card,
+      backgroundColor: AppTheme.scaffoldColor(context),
       appBar: AppTheme.buildAppBar(context, title: "Payment Confirmation"),
       body: StreamBuilder<List<ServiceModel>>(
         stream: FirestoreService().getProviderServices(user.uid),

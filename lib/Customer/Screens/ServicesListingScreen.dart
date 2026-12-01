@@ -53,20 +53,22 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final fgColor = AppTheme.textColor(context);
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.scaffoldColor(context),
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppTheme.surfaceColor(context),
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black),
+          icon: Icon(Icons.arrow_back_ios_new, color: fgColor),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
           'Services Listing',
           style: GoogleFonts.poppins(
             fontWeight: FontWeight.bold,
-            color: Colors.black,
+            color: fgColor,
             fontSize: 20,
           ),
         ),
@@ -75,7 +77,7 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
             tooltip: 'Filter Options',
             icon: Stack(
               children: [
-                const Icon(Icons.tune_rounded, color: Colors.black),
+                Icon(Icons.tune_rounded, color: fgColor),
                 if (_maxPrice < 50000 || _minRating > 0 || _sortBy != 'Default')
                   Positioned(
                     right: 0,
@@ -94,7 +96,7 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
             onPressed: _showFilterBottomSheet,
           ),
           IconButton(
-            icon: Icon(_showSearch ? Icons.close : Icons.search, color: Colors.black),
+            icon: Icon(_showSearch ? Icons.close : Icons.search, color: fgColor),
             onPressed: () {
               setState(() {
                 _showSearch = !_showSearch;
@@ -122,7 +124,7 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                       hintText: 'Search by title, category, or location...',
                       prefixIcon: const Icon(Icons.search, size: 20),
                       filled: true,
-                      fillColor: Colors.grey.shade100,
+                      fillColor: AppTheme.canvasColor(context),
                       contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
@@ -139,12 +141,12 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                   children: [
                     Text(
                       'Sort by:',
-                      style: GoogleFonts.poppins(fontSize: 12.5, color: Colors.grey.shade700, fontWeight: FontWeight.w500),
+                      style: GoogleFonts.poppins(fontSize: 12.5, color: AppTheme.mutedTextColor(context), fontWeight: FontWeight.w500),
                     ),
                     DropdownButton<String>(
                       value: _sortBy,
                       underline: const SizedBox.shrink(),
-                      style: GoogleFonts.poppins(fontSize: 12.5, color: const Color(0xFF00675B), fontWeight: FontWeight.w600),
+                      style: GoogleFonts.poppins(fontSize: 12.5, color: AppTheme.accentColor(context), fontWeight: FontWeight.w600),
                       items: const [
                         DropdownMenuItem(value: 'Default', child: Text('Default')),
                         DropdownMenuItem(value: 'PriceLow', child: Text('Price: Low to High')),
@@ -486,10 +488,12 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
 
 
   Widget _buildServiceCard(ServiceModel service, bool isSaved) {
+    final textMain = AppTheme.textColor(context);
+    final textSub = AppTheme.mutedTextColor(context);
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppTheme.surfaceColor(context),
         borderRadius: BorderRadius.circular(15),
         boxShadow: [
           BoxShadow(
@@ -498,7 +502,7 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
             offset: const Offset(0, 4),
           ),
         ],
-        border: Border.all(color: Colors.grey.shade100),
+        border: Border.all(color: AppTheme.borderColor(context)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(12.0),
@@ -528,7 +532,7 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                           style: GoogleFonts.poppins(
                             fontWeight: FontWeight.bold,
                             fontSize: 13.5,
-                            color: Colors.black87,
+                            color: textMain,
                           ),
                         ),
                       ),
@@ -565,7 +569,7 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                   // Location
                   Row(
                     children: [
-                      const Icon(Icons.location_on, size: 12, color: Colors.black54),
+                      Icon(Icons.location_on, size: 12, color: textSub),
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
@@ -574,7 +578,7 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.poppins(
                             fontSize: 11,
-                            color: Colors.black54,
+                            color: textSub,
                           ),
                         ),
                       ),
@@ -592,7 +596,7 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                         style: GoogleFonts.poppins(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: Colors.black87,
+                          color: textMain,
                         ),
                       ),
                     ],
@@ -610,7 +614,7 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                         icon: Icon(
                           isSaved ? Icons.bookmark : Icons.bookmark_border,
                           size: 22,
-                          color: isSaved ? const Color(0xFF00675B) : Colors.black54,
+                          color: isSaved ? AppTheme.accentColor(context) : textSub,
                         ),
                         onPressed: () async {
                           final savedNow = await _firestoreService.toggleFavorite(service.id);

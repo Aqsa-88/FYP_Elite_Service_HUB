@@ -38,7 +38,7 @@ class _MyListingScreenState extends State<MyListingScreen> {
     }
 
     return Scaffold(
-      backgroundColor: AppColors.card,
+      backgroundColor: AppTheme.scaffoldColor(context),
       appBar: AppTheme.buildAppBar(context, title: "My Listings"),
       body: Center(
         child: ConstrainedBox(

@@ -414,4 +414,36 @@ void main() {
     await tester.pump();
     expect(find.text('Please fill all fields'), findsOneWidget);
   });
+
+  testWidgets('ThemeController defaults to lightTheme and toggles darkTheme cleanly without Row button overflow', (tester) async {
+    expect(ThemeController.mode.value, ThemeMode.light);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
+        themeMode: ThemeMode.dark,
+        home: Builder(
+          builder: (context) => Scaffold(
+            backgroundColor: AppTheme.scaffoldColor(context),
+            appBar: AppTheme.buildAppBar(context, title: 'Theme Check'),
+            body: Column(
+              children: [
+                Text('Sample Text', style: AppTheme.headingStyle(color: AppTheme.textColor(context))),
+                Row(
+                  children: [
+                    ElevatedButton(onPressed: () {}, child: const Text('Action A')),
+                    const SizedBox(width: 8),
+                    ElevatedButton(onPressed: () {}, child: const Text('Action B')),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
 }

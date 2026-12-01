@@ -388,7 +388,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     }
 
     return Scaffold(
-      backgroundColor: AppColors.card,
+      backgroundColor: AppTheme.scaffoldColor(context),
       appBar: AppTheme.buildAppBar(context, title: 'Payment Details'),
       body: Stack(
         children: [
@@ -466,7 +466,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: AppColors.mintSurface,
+        color: AppTheme.mintSurfaceColor(context),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: AppColors.primary.withValues(alpha: 0.16)),
       ),
@@ -599,16 +599,16 @@ class _PaymentScreenState extends State<PaymentScreen> {
       margin: const EdgeInsets.only(top: 14),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppTheme.surfaceColor(context),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: hasApplied ? AppColors.success : AppColors.border),
+        border: Border.all(color: hasApplied ? AppColors.success : AppTheme.borderColor(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.local_offer_outlined, size: 18, color: hasApplied ? AppColors.success : AppColors.primary),
+              Icon(Icons.local_offer_outlined, size: 18, color: hasApplied ? AppColors.success : AppTheme.accentColor(context)),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -616,7 +616,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   style: GoogleFonts.poppins(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                    color: hasApplied ? AppColors.success : AppColors.textPrimary,
+                    color: hasApplied ? AppColors.success : AppTheme.textColor(context),
                   ),
                 ),
               ),

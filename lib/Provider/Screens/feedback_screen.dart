@@ -115,7 +115,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.canvas,
+      backgroundColor: AppTheme.canvasColor(context),
       appBar: AppTheme.buildAppBar(context, title: "Customer Feedback", showBack: false),
       body: SafeArea(
         child: Padding(

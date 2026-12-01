@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../services/firestore_service.dart';
 import 'utils/image_utils.dart';
 import 'models/message.dart';
+import 'theme/app_theme.dart';
 
 class ChatScreen extends StatefulWidget {
   final String receiverId;
@@ -157,13 +158,15 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final fgColor = AppTheme.textColor(context);
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.scaffoldColor(context),
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppTheme.surfaceColor(context),
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black),
+          icon: Icon(Icons.arrow_back_ios_new, color: fgColor),
           onPressed: () => Navigator.pop(context),
         ),
         title: Row(

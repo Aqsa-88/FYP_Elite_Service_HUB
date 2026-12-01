@@ -96,12 +96,12 @@ class _AppHoverCardState extends State<AppHoverCard> {
       padding: widget.padding,
       transform: elevated ? Matrix4.translationValues(0, -2, 0) : Matrix4.identity(),
       decoration: BoxDecoration(
-        color: widget.backgroundColor ?? AppColors.card,
+        color: widget.backgroundColor ?? AppTheme.surfaceColor(context),
         borderRadius: BorderRadius.circular(widget.borderRadius),
         border: Border.all(
           color: elevated
-              ? AppColors.primary.withValues(alpha: 0.45)
-              : (widget.borderColor ?? AppColors.border),
+              ? AppTheme.accentColor(context).withValues(alpha: 0.45)
+              : (widget.borderColor ?? AppTheme.borderColor(context)),
           width: elevated ? 1.4 : 1.0,
         ),
         boxShadow: [

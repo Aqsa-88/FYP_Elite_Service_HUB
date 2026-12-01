@@ -10,7 +10,7 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.scaffoldColor(context),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -64,7 +64,7 @@ class HomeScreen extends StatelessWidget {
                     child: Text(
                       'Book trusted professionals or offer your services effortlessly.',
                       textAlign: TextAlign.center,
-                      style: AppTheme.bodyStyle(size: 13.5, color: AppColors.textMuted),
+                      style: AppTheme.bodyStyle(size: 13.5, color: AppTheme.mutedTextColor(context)),
                     ),
                   ),
                   const SizedBox(height: 28),

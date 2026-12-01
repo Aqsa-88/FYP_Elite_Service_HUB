@@ -30,7 +30,7 @@ class _ActivationServiceScreenState extends State<ActivationServiceScreen> {
     final argService = widget.service ?? (ModalRoute.of(context)?.settings.arguments as ServiceModel?);
 
     return Scaffold(
-      backgroundColor: AppColors.card,
+      backgroundColor: AppTheme.scaffoldColor(context),
       appBar: AppTheme.buildAppBar(context, title: "Activation Service"),
       body: StreamBuilder<List<ServiceModel>>(
         stream: FirestoreService().getProviderServices(user.uid),

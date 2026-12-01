@@ -33,6 +33,7 @@ import 'package:elite_services_hub/Customer/Screens/PaymentScreen.dart';
 import 'package:elite_services_hub/Customer/Screens/MessageListScreen.dart';
 import 'package:elite_services_hub/Customer/Screens/ServicesListingScreen.dart';
 import 'package:elite_services_hub/Customer/Screens/CustomerDashboard.dart';
+import 'package:elite_services_hub/Customer/Screens/OnboardingScreen.dart';
 
 // ---- COMMON SCREENS ----
 import 'package:elite_services_hub/ChatScreen.dart';
@@ -67,6 +68,8 @@ void main() async {
     debugPrint("Global Error: ${details.exception}");
     if (details.stack != null) debugPrint("Stack: ${details.stack}");
   };
+
+  await ThemeController.init();
 
   runApp(const MyApp());
 }
@@ -112,15 +115,19 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: "Elite Services Hub",
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.system,
-      initialRoute: '/',
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: ThemeController.mode,
+      builder: (context, themeMode, _) {
+        return MaterialApp(
+          title: "Elite Services Hub",
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: themeMode,
+          initialRoute: '/',
       routes: {
         '/': (context) => const SplashScreen(),
+        '/onboarding': (context) => const OnboardingScreen(),
 
         // PROVIDER ROUTES (Role-Guarded)
         '/home': (context) => _RoleGuard(
@@ -247,6 +254,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               allowedRoles: const {'customer'},
               child: const cust.ProfileScreen(),
             ),
+          },
+        );
       },
     );
   }

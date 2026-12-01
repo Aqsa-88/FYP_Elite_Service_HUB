@@ -31,7 +31,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.card,
+      backgroundColor: AppTheme.scaffoldColor(context),
       appBar: AppTheme.buildAppBar(
         context,
         title: "Notifications",
@@ -131,9 +131,11 @@ class _NotificationScreenState extends State<NotificationScreen> {
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: isRead ? Colors.white : const Color(0xFFCAEEEF).withValues(alpha: 0.3),
+          color: isRead
+              ? AppTheme.surfaceColor(context)
+              : AppTheme.mintSurfaceColor(context).withValues(alpha: 0.6),
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: Colors.grey.withValues(alpha: 0.12)),
+          border: Border.all(color: AppTheme.borderColor(context)),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.03),

@@ -91,9 +91,9 @@ class _HelpCenterSheetState extends State<_HelpCenterSheet> {
       minChildSize: 0.45,
       maxChildSize: 0.95,
       builder: (_, scrollController) => Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        decoration: BoxDecoration(
+          color: AppTheme.surfaceColor(context),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         ),
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
         child: Column(
@@ -102,7 +102,7 @@ class _HelpCenterSheetState extends State<_HelpCenterSheet> {
               child: Container(
                 width: 44,
                 height: 4,
-                decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
+                decoration: BoxDecoration(color: AppTheme.borderColor(context), borderRadius: BorderRadius.circular(2)),
               ),
             ),
             const SizedBox(height: 14),
@@ -111,16 +111,16 @@ class _HelpCenterSheetState extends State<_HelpCenterSheet> {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.help_center_rounded, color: AppColors.primary, size: 24),
+                    Icon(Icons.help_center_rounded, color: AppTheme.accentColor(context), size: 24),
                     const SizedBox(width: 8),
                     Text(
                       widget.isProvider ? 'Provider Help Center' : 'Help & FAQ Center',
-                      style: GoogleFonts.poppins(fontSize: 17, fontWeight: FontWeight.bold),
+                      style: GoogleFonts.poppins(fontSize: 17, fontWeight: FontWeight.bold, color: AppTheme.textColor(context)),
                     ),
                   ],
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close, size: 20, color: Colors.grey),
+                  icon: Icon(Icons.close, size: 20, color: AppTheme.mutedTextColor(context)),
                   onPressed: () => Navigator.pop(context),
                 ),
               ],
@@ -129,16 +129,16 @@ class _HelpCenterSheetState extends State<_HelpCenterSheet> {
             TextField(
               controller: _searchCtrl,
               onChanged: (v) => setState(() => _searchQuery = v.trim()),
-              style: GoogleFonts.poppins(fontSize: 13),
+              style: GoogleFonts.poppins(fontSize: 13, color: AppTheme.textColor(context)),
               decoration: InputDecoration(
                 hintText: 'Search help topics...',
-                hintStyle: GoogleFonts.poppins(fontSize: 13, color: Colors.grey.shade400),
-                prefixIcon: const Icon(Icons.search, size: 20, color: AppColors.primary),
+                hintStyle: GoogleFonts.poppins(fontSize: 13, color: AppTheme.mutedTextColor(context)),
+                prefixIcon: Icon(Icons.search, size: 20, color: AppTheme.accentColor(context)),
                 isDense: true,
                 filled: true,
-                fillColor: Colors.grey.shade50,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade300)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade300)),
+                fillColor: AppTheme.canvasColor(context),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: AppTheme.borderColor(context))),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: AppTheme.borderColor(context))),
               ),
             ),
             const SizedBox(height: 12),
@@ -147,7 +147,7 @@ class _HelpCenterSheetState extends State<_HelpCenterSheet> {
                   ? Center(
                       child: Text(
                         'No matching help topics found.',
-                        style: GoogleFonts.poppins(color: Colors.grey),
+                        style: GoogleFonts.poppins(color: AppTheme.mutedTextColor(context)),
                       ),
                     )
                   : ListView.separated(
@@ -163,7 +163,7 @@ class _HelpCenterSheetState extends State<_HelpCenterSheet> {
                             style: GoogleFonts.poppins(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,
-                              color: AppColors.textPrimary,
+                              color: AppTheme.textColor(context),
                             ),
                           ),
                           children: [
@@ -171,7 +171,7 @@ class _HelpCenterSheetState extends State<_HelpCenterSheet> {
                               padding: const EdgeInsets.only(bottom: 12, left: 4, right: 4),
                               child: Text(
                                 item['a']!,
-                                style: GoogleFonts.poppins(fontSize: 12.5, color: Colors.grey.shade700, height: 1.5),
+                                style: GoogleFonts.poppins(fontSize: 12.5, color: AppTheme.mutedTextColor(context), height: 1.5),
                               ),
                             ),
                           ],
@@ -183,20 +183,20 @@ class _HelpCenterSheetState extends State<_HelpCenterSheet> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: AppColors.mintSurface,
+                color: AppTheme.mintSurfaceColor(context),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.primary.withValues(alpha: 0.16)),
+                border: Border.all(color: AppTheme.accentColor(context).withValues(alpha: 0.25)),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.support_agent_rounded, color: AppColors.primary, size: 24),
+                  Icon(Icons.support_agent_rounded, color: AppTheme.accentColor(context), size: 24),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Need Direct Support?', style: GoogleFonts.poppins(fontWeight: FontWeight.bold, fontSize: 12.5)),
-                        Text('Email: support@eliteservices.com', style: GoogleFonts.poppins(fontSize: 11.5, color: AppColors.textMuted)),
+                        Text('Need Direct Support?', style: GoogleFonts.poppins(fontWeight: FontWeight.bold, fontSize: 12.5, color: AppTheme.textColor(context))),
+                        Text('Email: support@eliteservices.com', style: GoogleFonts.poppins(fontSize: 11.5, color: AppTheme.mutedTextColor(context))),
                       ],
                     ),
                   ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'services/auth_service.dart';
+import 'theme/app_theme.dart';
 
 class SelectRolePage extends StatefulWidget {
   const SelectRolePage({super.key});
@@ -89,7 +90,7 @@ class _SelectRolePageState extends State<SelectRolePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.scaffoldColor(context),
       body: SafeArea(
         child: Stack(
           children: [

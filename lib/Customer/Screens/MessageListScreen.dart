@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../../models/chat.dart';
 import '../../services/firestore_service.dart';
 import '../../utils/image_utils.dart';
+import '../../theme/app_theme.dart';
 import 'user_custom_nav_bar.dart'; 
 
 class MessageListScreen extends StatefulWidget {
@@ -34,10 +35,11 @@ class _MessageListScreenState extends State<MessageListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final fgColor = AppTheme.textColor(context);
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.scaffoldColor(context),
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppTheme.surfaceColor(context),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         automaticallyImplyLeading: false,
@@ -46,7 +48,7 @@ class _MessageListScreenState extends State<MessageListScreen> {
           style: GoogleFonts.poppins(
             fontWeight: FontWeight.w700,
             fontSize: 20,
-            color: const Color(0xFF1E293B),
+            color: fgColor,
           ),
         ),
       ),
@@ -117,7 +119,7 @@ class _MessageListScreenState extends State<MessageListScreen> {
       padding: const EdgeInsets.all(16.0),
       child: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppTheme.surfaceColor(context),
           borderRadius: BorderRadius.circular(30),
           boxShadow: [
             BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 10, offset: const Offset(0, 4)),
@@ -152,14 +154,14 @@ class _MessageListScreenState extends State<MessageListScreen> {
               margin: const EdgeInsets.only(right: 12),
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
               decoration: BoxDecoration(
-                color: isSelected ? const Color(0xFF1B5E57) : Colors.white,
+                color: isSelected ? const Color(0xFF1B5E57) : AppTheme.surfaceColor(context),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFF1B5E57)),
+                border: Border.all(color: isSelected ? const Color(0xFF1B5E57) : AppTheme.accentColor(context)),
               ),
               child: Text(
                 tab,
                 style: GoogleFonts.poppins(
-                  color: isSelected ? Colors.white : const Color(0xFF1B5E57),
+                  color: isSelected ? Colors.white : AppTheme.accentColor(context),
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -190,7 +192,9 @@ class _MessageListScreenState extends State<MessageListScreen> {
       duration: const Duration(milliseconds: 300),
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: unreadCount > 0 ? const Color(0xFFCAEEEF).withOpacity(0.7) : Colors.white,
+        color: unreadCount > 0
+            ? AppTheme.mintSurfaceColor(context)
+            : AppTheme.surfaceColor(context),
         borderRadius: BorderRadius.circular(15),
         border: Border.all(
           color: isSelected 

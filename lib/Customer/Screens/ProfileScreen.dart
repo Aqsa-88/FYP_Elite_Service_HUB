@@ -164,6 +164,37 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  Widget _buildAppVersionBanner() {
+    return Container(
+      margin: const EdgeInsets.only(top: 20, bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppTheme.canvasColor(context),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppTheme.borderColor(context)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: const BoxDecoration(
+              color: Color(0xFF10B981),
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            'Elite Services Hub v1.2.0 • Production Release',
+            style: GoogleFonts.poppins(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppTheme.mutedTextColor(context)),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildReferralCard() {
     final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
     final refCode = uid.length >= 6 ? 'ELITE-${uid.substring(0, 6).toUpperCase()}' : 'ELITE-VIP';
@@ -238,13 +269,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final fgColor = AppTheme.textColor(context);
+    final isDark = AppTheme.isDark(context);
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.scaffoldColor(context),
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        title: Text("Profile", style: GoogleFonts.poppins(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.black)),
-        backgroundColor: Colors.white,
+        title: Text("Profile", style: GoogleFonts.poppins(fontWeight: FontWeight.bold, fontSize: 18, color: fgColor)),
+        backgroundColor: AppTheme.surfaceColor(context),
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
+        actions: [
+          IconButton(
+            tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+            icon: Icon(
+              isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+              color: fgColor,
+            ),
+            onPressed: () => ThemeController.toggleTheme(),
+          ),
+        ],
       ),
       body: SafeArea(
         child: _isLoading 
@@ -296,6 +340,67 @@ class _ProfileScreenState extends State<ProfileScreen> {
               _buildHoverField(_emailController, "Email", Icons.email, keyboard: TextInputType.emailAddress, enabled: false),
               _buildHoverField(_passwordController, "Password", Icons.lock, isPassword: true, enabled: false),
               _buildHoverField(_phoneController, "Phone No", Icons.phone, keyboard: TextInputType.phone),
+
+              // --- Location & Coverage Badge (GAP 7) ---
+              Container(
+                margin: const EdgeInsets.only(top: 4, bottom: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: AppTheme.canvasColor(context),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppTheme.borderColor(context)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.location_on_outlined, color: AppTheme.accentColor(context), size: 16),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Active Service Area: Lahore, Islamabad, Karachi & Rawalpindi',
+                        style: GoogleFonts.poppins(fontSize: 11, color: AppTheme.mutedTextColor(context), fontWeight: FontWeight.w500),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // --- Theme Appearance Selector ---
+              ValueListenableBuilder<ThemeMode>(
+                valueListenable: ThemeController.mode,
+                builder: (ctx, mode, _) {
+                  final darkOn = mode == ThemeMode.dark;
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppTheme.canvasColor(context),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppTheme.borderColor(context)),
+                    ),
+                    child: SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      secondary: Icon(
+                        darkOn ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
+                        color: AppTheme.accentColor(context),
+                        size: 20,
+                      ),
+                      title: Text(
+                        'Dark Theme',
+                        style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppTheme.textColor(context)),
+                      ),
+                      subtitle: Text(
+                        darkOn ? 'Dark slate mode active' : 'Clean Light mode active (Default)',
+                        style: GoogleFonts.poppins(fontSize: 11, color: AppTheme.mutedTextColor(context)),
+                      ),
+                      value: darkOn,
+                      activeColor: AppTheme.accentColor(context),
+                      onChanged: (val) => ThemeController.setTheme(val ? ThemeMode.dark : ThemeMode.light),
+                    ),
+                  );
+                },
+              ),
 
               // --- Referral / Invite Card (GAP 15) ---
               _buildReferralCard(),
@@ -353,6 +458,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           style: GoogleFonts.poppins(color: Colors.red, fontWeight: FontWeight.w600),
                         ),
                       ),
+                      // --- App Version & Production Release Banner (GAP 29) ---
+                      _buildAppVersionBanner(),
                     ],
                   ),
                 ),
@@ -372,6 +479,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   // --- Input Field with Hover Effect ---
   Widget _buildHoverField(TextEditingController controller, String label, IconData icon, {bool isPassword = false, TextInputType keyboard = TextInputType.text, bool enabled = true}) {
+    final textCol = AppTheme.textColor(context);
+    final accent = AppTheme.accentColor(context);
     return _HoverWrapper(
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8.0),
@@ -380,16 +489,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
           obscureText: isPassword,
           keyboardType: keyboard,
           enabled: enabled,
-          style: GoogleFonts.poppins(fontSize: 13.5),
+          style: GoogleFonts.poppins(fontSize: 13.5, color: textCol),
           decoration: InputDecoration(
             labelText: label,
-            labelStyle: GoogleFonts.poppins(fontSize: 13.5),
-            prefixIcon: Icon(icon, color: primaryColor, size: 20),
+            labelStyle: GoogleFonts.poppins(fontSize: 13.5, color: AppTheme.mutedTextColor(context)),
+            prefixIcon: Icon(icon, color: accent, size: 20),
             filled: true,
-            fillColor: Colors.white,
+            fillColor: AppTheme.surfaceColor(context),
             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-            focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: primaryColor, width: 2), borderRadius: BorderRadius.circular(10)),
+            focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: accent, width: 2), borderRadius: BorderRadius.circular(10)),
           ),
         ),
       ),
@@ -398,8 +507,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   // --- Dropdown Menu (Arrow at Last) ---
   Widget _buildProfileMenu() {
+    final textCol = AppTheme.textColor(context);
+    final accent = AppTheme.accentColor(context);
     return PopupMenuButton<String>(
-      icon: const Icon(Icons.keyboard_arrow_down, color: Colors.black87, size: 30),
+      icon: Icon(Icons.keyboard_arrow_down, color: textCol, size: 30),
       onSelected: (value) {
         if (value == 'logout') {
           _logout();
@@ -410,21 +521,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
       itemBuilder: (BuildContext context) => [
         PopupMenuItem(
           enabled: false,
-          child: Text("Email: $_email", style: GoogleFonts.poppins(color: Colors.black, fontWeight: FontWeight.w500)),
+          child: Text("Email: $_email", style: GoogleFonts.poppins(color: textCol, fontWeight: FontWeight.w500)),
         ),
         PopupMenuItem(
           enabled: false,
-          child: Text("Phone: $_phoneNumber", style: GoogleFonts.poppins(color: Colors.black)),
+          child: Text("Phone: $_phoneNumber", style: GoogleFonts.poppins(color: textCol)),
         ),
         PopupMenuItem(
           enabled: false,
           child: Row(
             children: [
-              const Icon(Icons.security, size: 16, color: AppColors.primary),
+              Icon(Icons.security, size: 16, color: accent),
               const SizedBox(width: 6),
               Text(
                 "Security: Protected",
-                style: GoogleFonts.poppins(color: AppColors.primaryDark, fontSize: 12.5, fontWeight: FontWeight.w600),
+                style: GoogleFonts.poppins(color: accent, fontSize: 12.5, fontWeight: FontWeight.w600),
               ),
             ],
           ),
@@ -434,9 +545,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           value: 'change_password',
           child: Row(
             children: [
-              const Icon(Icons.lock_reset, color: AppColors.primary, size: 20),
+              Icon(Icons.lock_reset, color: accent, size: 20),
               const SizedBox(width: 8),
-              Text('Change Password', style: GoogleFonts.poppins(color: AppColors.primary)),
+              Text('Change Password', style: GoogleFonts.poppins(color: accent)),
             ],
           ),
         ),

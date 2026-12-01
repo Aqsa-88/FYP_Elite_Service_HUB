@@ -155,7 +155,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     const Color tealGreen = AppColors.primary;
 
     return Scaffold(
-      backgroundColor: AppColors.card,
+      backgroundColor: AppTheme.scaffoldColor(context),
       appBar: AppTheme.buildAppBar(
         context,
         title: "Feedback",

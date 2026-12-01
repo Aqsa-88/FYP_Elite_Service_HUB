@@ -5,6 +5,7 @@ import 'package:elite_services_hub/services/firestore_service.dart';
 import 'package:elite_services_hub/models/service_model.dart';
 import 'package:elite_services_hub/utils/image_utils.dart';
 import 'package:elite_services_hub/utils/validators.dart';
+import 'package:elite_services_hub/theme/app_theme.dart';
 
 class MyActiveServiceScreen extends StatefulWidget {
   const MyActiveServiceScreen({super.key});
@@ -86,16 +87,8 @@ class _MyActiveServiceScreenState extends State<MyActiveServiceScreen> {
     if (user == null) return const Scaffold(body: Center(child: Text("Please Login")));
 
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: const Text("My Active Services", style: TextStyle(fontWeight: FontWeight.w700, fontSize: 20, color: Color(0xFF1E293B))),
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black),
-          onPressed: () => Navigator.pop(context),
-        ),
-      ),
+      backgroundColor: AppTheme.scaffoldColor(context),
+      appBar: AppTheme.buildAppBar(context, title: "My Active Services"),
       body: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16.0),
         child: Column(

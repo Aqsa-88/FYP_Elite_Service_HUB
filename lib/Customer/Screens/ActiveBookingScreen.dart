@@ -315,14 +315,14 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.card,
+      backgroundColor: AppTheme.scaffoldColor(context),
       appBar: AppTheme.buildAppBar(
         context,
         title: "Active Bookings",
         actions: [
           IconButton(
             tooltip: 'My Complaints',
-            icon: const Icon(Icons.report_problem_outlined, color: AppColors.primary),
+            icon: Icon(Icons.report_problem_outlined, color: AppTheme.accentColor(context)),
             onPressed: _showMyComplaintsSheet,
           ),
         ],
@@ -346,13 +346,13 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                     const SizedBox(height: 14),
                     Text(
                       "No bookings found",
-                      style: GoogleFonts.poppins(color: Colors.black87, fontWeight: FontWeight.w600, fontSize: 15),
+                      style: GoogleFonts.poppins(color: AppTheme.textColor(context), fontWeight: FontWeight.w600, fontSize: 15),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       "Explore trusted providers and schedule your first service.",
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.poppins(color: Colors.grey[600], fontSize: 12.5),
+                      style: GoogleFonts.poppins(color: AppTheme.mutedTextColor(context), fontSize: 12.5),
                     ),
                     const SizedBox(height: 18),
                     AnimatedButton(
@@ -391,7 +391,7 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
     
     return Card(
       elevation: 4,
-      color: Colors.white,
+      color: AppTheme.surfaceColor(context),
       margin: const EdgeInsets.only(bottom: 16),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
       child: Padding(
@@ -622,19 +622,50 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (_) => DraggableScrollableSheet(
-        initialChildSize: 0.6,
-        minChildSize: 0.4,
-        maxChildSize: 0.9,
+        initialChildSize: 0.65,
+        minChildSize: 0.45,
+        maxChildSize: 0.92,
         expand: false,
         builder: (_, scrollCtrl) => Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('My Complaints & Disputes', style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.bold)),
+              Center(
+                child: Container(
+                  width: 44,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 16),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(Icons.gavel_rounded, color: AppColors.primary, size: 20),
+                  ),
+                  const SizedBox(width: 12),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Disputes & Resolution Center', style: AppTheme.headingStyle(size: 17)),
+                      Text('Fair mediation & refund tracking', style: AppTheme.bodyStyle(size: 12, color: Colors.grey)),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
               const Divider(),
               Expanded(
                 child: StreamBuilder<List<Complaint>>(
@@ -645,48 +676,140 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                     }
                     final items = snapshot.data ?? [];
                     if (items.isEmpty) {
-                      return Center(child: Text('No complaints submitted.', style: GoogleFonts.poppins(color: Colors.grey)));
+                      return Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.verified_user_outlined, size: 48, color: Colors.grey.shade400),
+                            const SizedBox(height: 12),
+                            Text('No active disputes', style: GoogleFonts.poppins(fontWeight: FontWeight.w600, color: Colors.grey.shade700)),
+                            const SizedBox(height: 4),
+                            Text('All your bookings are running smoothly.', style: GoogleFonts.poppins(fontSize: 12, color: Colors.grey)),
+                          ],
+                        ),
+                      );
                     }
                     return ListView.builder(
                       controller: scrollCtrl,
                       itemCount: items.length,
                       itemBuilder: (_, i) {
                         final c = items[i];
-                        final resolved = c.status.toLowerCase() == 'resolved';
+                        final st = c.status.toLowerCase();
+                        final bool isResolved = st == 'resolved';
+                        final bool isRefunded = st.contains('refund');
+                        final bool isInReview = st.contains('review') || st.contains('investigat');
+
+                        Color badgeBg;
+                        Color badgeColor;
+                        String statusLabel;
+
+                        if (isRefunded) {
+                          badgeBg = const Color(0xFF8B5CF6).withValues(alpha: 0.15);
+                          badgeColor = const Color(0xFF7C3AED);
+                          statusLabel = 'Refunded';
+                        } else if (isResolved) {
+                          badgeBg = Colors.green.withValues(alpha: 0.15);
+                          badgeColor = Colors.green.shade800;
+                          statusLabel = 'Resolved';
+                        } else if (isInReview) {
+                          badgeBg = Colors.blue.withValues(alpha: 0.15);
+                          badgeColor = Colors.blue.shade800;
+                          statusLabel = 'In Review';
+                        } else {
+                          badgeBg = Colors.orange.withValues(alpha: 0.15);
+                          badgeColor = Colors.orange.shade900;
+                          statusLabel = 'Open Dispute';
+                        }
+
                         return Card(
-                          margin: const EdgeInsets.only(bottom: 10),
-                          child: ListTile(
-                            title: Text(c.subject, style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
-                            subtitle: Column(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            side: BorderSide(color: Colors.grey.shade200),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                if (c.serviceTitle != null && c.serviceTitle!.isNotEmpty)
-                                  Text('Service: ${c.serviceTitle}', style: const TextStyle(fontSize: 12)),
-                                Text(c.reason, style: const TextStyle(fontSize: 12.5)),
-                                if (c.adminResponse != null && c.adminResponse!.trim().isNotEmpty)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 6),
-                                    child: Text(
-                                      'Admin Response: ${c.adminResponse}',
-                                      style: const TextStyle(color: Color(0xFF00675B), fontWeight: FontWeight.w600, fontSize: 12),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        c.subject,
+                                        style: GoogleFonts.poppins(fontWeight: FontWeight.w600, fontSize: 14),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                      decoration: BoxDecoration(
+                                        color: badgeBg,
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        statusLabel,
+                                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: badgeColor),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                if (c.serviceTitle != null && c.serviceTitle!.isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  Row(
+                                    children: [
+                                      const Icon(Icons.build_circle_outlined, size: 13, color: Colors.grey),
+                                      const SizedBox(width: 4),
+                                      Expanded(
+                                        child: Text(
+                                          c.serviceTitle!,
+                                          style: const TextStyle(fontSize: 12, color: Colors.grey),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                                const SizedBox(height: 6),
+                                Text(
+                                  c.reason,
+                                  style: TextStyle(fontSize: 12.5, color: AppTheme.textColor(context)),
+                                ),
+                                if (c.adminResponse != null && c.adminResponse!.trim().isNotEmpty) ...[
+                                  const SizedBox(height: 10),
+                                  Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFF0FDF4),
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(color: Colors.green.shade200),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            const Icon(Icons.admin_panel_settings, size: 14, color: Color(0xFF00675B)),
+                                            const SizedBox(width: 5),
+                                            Text(
+                                              'Official Admin Resolution:',
+                                              style: GoogleFonts.poppins(fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFF00675B)),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          c.adminResponse!,
+                                          style: const TextStyle(fontSize: 12, color: Color(0xFF166534)),
+                                        ),
+                                      ],
                                     ),
                                   ),
+                                ],
                               ],
-                            ),
-                            trailing: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: resolved ? Colors.green.withValues(alpha: 0.12) : Colors.orange.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                c.status,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                  color: resolved ? Colors.green : Colors.orange.shade800,
-                                ),
-                              ),
                             ),
                           ),
                         );
@@ -733,31 +856,42 @@ class _ComplaintDialog extends StatefulWidget {
 }
 
 class _ComplaintDialogState extends State<_ComplaintDialog> {
-  final TextEditingController _subjectCtrl = TextEditingController();
   final TextEditingController _reasonCtrl = TextEditingController();
+  String _selectedCategory = 'Service Quality Issue';
+  bool _requestRefund = false;
   bool _submitting = false;
+
+  final List<String> _categories = [
+    'Service Quality Issue',
+    'Provider No-Show / Late',
+    'Billing / Overcharged',
+    'Damaged Belongings',
+    'Unprofessional Behavior',
+    'Other Issue'
+  ];
 
   @override
   void dispose() {
-    _subjectCtrl.dispose();
     _reasonCtrl.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
-    final subj = _subjectCtrl.text.trim();
     final reason = _reasonCtrl.text.trim();
-    if (subj.isEmpty || reason.isEmpty) {
+    if (reason.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please fill both subject and description.')),
+        const SnackBar(content: Text('Please describe the issue in detail.')),
       );
       return;
     }
     setState(() => _submitting = true);
     try {
+      final formattedSubject = _requestRefund
+          ? '[REFUND REQUEST] $_selectedCategory'
+          : _selectedCategory;
       await widget.firestoreService.submitComplaint(
         bookingId: widget.booking['id']?.toString() ?? '',
-        subject: subj,
+        subject: formattedSubject,
         reason: reason,
         providerId: widget.booking['providerId']?.toString() ?? '',
         serviceTitle: widget.booking['title']?.toString() ?? '',
@@ -778,29 +912,74 @@ class _ComplaintDialogState extends State<_ComplaintDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: Text('Report Issue / Dispute', style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: Row(
         children: [
-          TextField(
-            controller: _subjectCtrl,
-            decoration: const InputDecoration(labelText: 'Subject (e.g. Late arrival / Poor quality)'),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _reasonCtrl,
-            maxLines: 3,
-            decoration: const InputDecoration(labelText: 'Describe the issue'),
+          const Icon(Icons.gavel_rounded, color: Colors.orange, size: 22),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text('Raise Dispute / Issue', style: GoogleFonts.poppins(fontWeight: FontWeight.bold, fontSize: 16)),
           ),
         ],
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Dispute Category', style: GoogleFonts.poppins(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey.shade700)),
+            const SizedBox(height: 6),
+            DropdownButtonFormField<String>(
+              value: _selectedCategory,
+              isExpanded: true,
+              decoration: InputDecoration(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              items: _categories.map((cat) => DropdownMenuItem(value: cat, child: Text(cat, style: const TextStyle(fontSize: 13)))).toList(),
+              onChanged: (val) {
+                if (val != null) setState(() => _selectedCategory = val);
+              },
+            ),
+            const SizedBox(height: 14),
+            Text('Issue Description', style: GoogleFonts.poppins(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey.shade700)),
+            const SizedBox(height: 6),
+            TextField(
+              controller: _reasonCtrl,
+              maxLines: 3,
+              decoration: InputDecoration(
+                hintText: 'Clearly explain what went wrong and your preferred resolution...',
+                hintStyle: const TextStyle(fontSize: 12, color: Colors.grey),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.amber.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.amber.shade300),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: Text('Request Admin Refund Review', style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                subtitle: const Text('Admin will mediate and process reversal if valid.', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                value: _requestRefund,
+                onChanged: (val) => setState(() => _requestRefund = val ?? false),
+                controlAffinity: ListTileControlAffinity.leading,
+              ),
+            ),
+          ],
+        ),
       ),
       actions: [
         TextButton(onPressed: _submitting ? null : () => Navigator.pop(context), child: const Text('Cancel')),
         ElevatedButton(
-          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF00675B)),
+          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF00675B), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
           onPressed: _submitting ? null : _submit,
-          child: Text(_submitting ? 'Sending...' : 'Submit', style: const TextStyle(color: Colors.white)),
+          child: Text(_submitting ? 'Submitting...' : 'Submit Dispute', style: const TextStyle(color: Colors.white)),
         ),
       ],
     );

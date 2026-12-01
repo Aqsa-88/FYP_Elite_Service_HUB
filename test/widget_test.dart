@@ -106,8 +106,16 @@ void main() {
           status: 'Pending',
           providerEarning: null as double?,
         ),
+        (
+          title: 'Refund Issued: Carpet Clean',
+          amount: '1000',
+          userId: 'cust-3',
+          providerId: 'prov-1',
+          status: 'Refunded',
+          providerEarning: null as double?,
+        ),
       ];
-      expect(AppValidators.calculateProviderEarnings(txs, 'prov-1'), 2700.0);
+      expect(AppValidators.calculateProviderEarnings(txs, 'prov-1'), 1800.0);
     });
 
     test('enforces strong passwords, positive prices, valid accounts, and future hourly slots', () {

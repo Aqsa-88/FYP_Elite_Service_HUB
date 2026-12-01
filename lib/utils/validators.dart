@@ -197,7 +197,7 @@ class AppValidators {
     return (gross: grossAmount, adminFee: fee, providerNet: net);
   }
 
-  /// Calculates Provider net earnings (90% after 10% platform commission), excluding Ad Boost expenses.
+  /// Calculates Provider net earnings (90% after 10% platform commission), excluding Ad Boost expenses and deducting refunds.
   static double calculateProviderEarnings(
     Iterable<({String title, String amount, String userId, String? providerId, String status, double? providerEarning})> transactions,
     String providerUid,
@@ -206,13 +206,21 @@ class AppValidators {
     for (final t in transactions) {
       final isAdExpense = t.userId == providerUid ||
           t.title.toLowerCase().startsWith('ad boost');
-      final isCompleted = t.status.toLowerCase() == 'completed';
-      if (!isAdExpense && isCompleted && (t.providerId == null || t.providerId == providerUid)) {
+      if (isAdExpense || (t.providerId != null && t.providerId != providerUid)) {
+        continue;
+      }
+      final st = t.status.toLowerCase();
+      if (st == 'completed') {
         final net = t.providerEarning ??
             calculateCommissionSplit(extractNumericPrice(t.amount)).providerNet;
         total += net;
+      } else if (st == 'refunded' && t.title.toLowerCase().startsWith('refund issued:')) {
+        final deduct = t.providerEarning ??
+            calculateCommissionSplit(extractNumericPrice(t.amount)).providerNet;
+        total -= deduct;
       }
     }
+    if (total < 0) total = 0;
     return double.parse(total.toStringAsFixed(2));
   }
 }

@@ -174,14 +174,17 @@ class _PaymentScreenState extends State<PaymentScreen> {
         method: _selectedMethod,
         transactionRef: generatedRef,
         senderAccount: senderInfo,
+        promoCode: _appliedPromo,
       );
 
+      final baseGross = AppValidators.extractNumericPrice(price);
+      final netPaid = (baseGross - _discountAmount) > 0 ? (baseGross - _discountAmount) : 0.0;
       if (mounted) {
         setState(() => _isProcessing = false);
         _showSuccessDialog(
           context,
           title: title,
-          price: price,
+          price: _discountAmount > 0 ? netPaid.toStringAsFixed(0) : price,
           method: _selectedMethod,
           transactionRef: generatedRef,
         );

@@ -571,27 +571,29 @@ class FirestoreService {
     });
   }
 
-  /// Get Messages Stream
-  Stream<List<MessageModel>> getMessages(String chatRoomId) {
+  /// Get Messages Stream (bounded query)
+  Stream<List<MessageModel>> getMessages(String chatRoomId, {int limit = 100}) {
     return _firestore
         .collection('chats')
         .doc(chatRoomId)
         .collection('messages')
         .orderBy('timestamp', descending: true)
+        .limit(limit)
         .snapshots()
         .map((snapshot) => snapshot.docs
             .map((doc) => MessageModel.fromFirestore(doc))
             .toList());
   }
 
-  /// Get My Chats Stream
-  Stream<List<ChatRoomModel>> getMyChats() {
+  /// Get My Chats Stream (bounded query)
+  Stream<List<ChatRoomModel>> getMyChats({int limit = 50}) {
     final user = _auth.currentUser;
     if (user == null) return const Stream.empty();
 
     return _firestore
         .collection('chats')
         .where('users', arrayContains: user.uid)
+        .limit(limit)
         .snapshots()
         .map((snapshot) {
           debugPrint("Firestore: getMyChats found ${snapshot.docs.length} docs for user ${user.uid}");
@@ -994,6 +996,7 @@ class FirestoreService {
     final existing = await _firestore
         .collection('complaints')
         .where('customer_id', isEqualTo: user.uid)
+        .limit(50)
         .get();
     final hasOpenForBooking = existing.docs.any((doc) {
       final data = doc.data();
@@ -1141,23 +1144,31 @@ class FirestoreService {
     if (!snap.exists) throw Exception("Booking not found.");
     final data = snap.data()!;
 
-    // Release old slot and claim new slot
-    await _releaseBookingSlot(data);
-
     final serviceId = data['serviceId']?.toString() ?? '';
     final targetProvider = providerId ?? data['providerId']?.toString() ?? '';
+    final oldDate = data['scheduledDate']?.toString() ?? '';
+    final oldTime = data['scheduledTime']?.toString() ?? '';
+    final oldSlotKey = (serviceId.isNotEmpty && oldDate.isNotEmpty && oldTime.isNotEmpty)
+        ? _buildSlotDocId(serviceId, oldDate, oldTime)
+        : '';
 
     if (serviceId.isNotEmpty) {
-      final slotKey = '${serviceId}_${newDate}_$newTimeSlot'.replaceAll(' ', '_');
-      await _firestore.collection(bookedSlotsCollection).doc(slotKey).set({
-        'serviceId': serviceId,
-        'providerId': targetProvider,
-        'userId': user.uid,
-        'date': newDate,
-        'timeSlot': newTimeSlot,
-        'bookingId': bookingId,
-        'bookedAt': FieldValue.serverTimestamp(),
-      });
+      final newSlotKey = _buildSlotDocId(serviceId, newDate, newTimeSlot);
+      if (newSlotKey != oldSlotKey) {
+        final existingSlot = await _firestore.collection(bookedSlotsCollection).doc(newSlotKey).get();
+        if (existingSlot.exists) {
+          throw Exception("Selected time slot is already booked. Please choose another time.");
+        }
+        await _firestore.collection(bookedSlotsCollection).doc(newSlotKey).set({
+          'serviceId': serviceId,
+          'providerId': targetProvider,
+          'userId': user.uid,
+          'scheduledDate': newDate,
+          'scheduledTime': newTimeSlot,
+          'bookingId': bookingId,
+          'bookedAt': FieldValue.serverTimestamp(),
+        });
+      }
     }
 
     await bookingRef.update({
@@ -1166,6 +1177,11 @@ class FirestoreService {
       'isRescheduled': true,
       'rescheduledAt': FieldValue.serverTimestamp(),
     });
+
+    if (oldSlotKey.isNotEmpty &&
+        _buildSlotDocId(serviceId, newDate, newTimeSlot) != oldSlotKey) {
+      await _releaseBookingSlot(data);
+    }
 
     if (targetProvider.trim().isNotEmpty) {
       await sendNotification(
@@ -1190,12 +1206,13 @@ class FirestoreService {
     await _firestore.collection('transactions').add(transaction.toJson());
   }
 
-  /// Complete payment for a pending booking with double-payment & price integrity checks
+  /// Complete payment for a pending booking with double-payment, promo & price integrity checks
   Future<void> completeBookingPayment({
     required String bookingId,
     required String method,
     String? transactionRef,
     String? senderAccount,
+    String? promoCode,
   }) async {
     final user = _auth.currentUser;
     if (user == null) throw Exception("User not logged in");
@@ -1218,10 +1235,11 @@ class FirestoreService {
       throw Exception("This booking is already $currentStatus and cannot be paid again.");
     }
 
-    // Guard against duplicate transaction rows for the same booking (single-field query)
+    // Guard against duplicate transaction rows for the same booking (bounded query)
     final existingTx = await _firestore
         .collection('transactions')
         .where('userId', isEqualTo: user.uid)
+        .limit(50)
         .get();
     final alreadyPaid = existingTx.docs.any(
       (doc) => doc.data()['bookingId'] == bookingId && (doc.data()['status']?.toString().toLowerCase() ?? '') == 'completed',
@@ -1234,14 +1252,24 @@ class FirestoreService {
     final verifiedPrice = bData['price']?.toString() ?? '0';
     final verifiedProviderId = bData['providerId']?.toString() ?? '';
 
-    final gross = AppValidators.extractNumericPrice(verifiedPrice);
-    final split = AppValidators.calculateCommissionSplit(gross);
+    final baseGross = AppValidators.extractNumericPrice(verifiedPrice);
+    final promoRes = AppValidators.calculatePromoDiscount(
+      rawCode: promoCode ?? '',
+      grossAmount: baseGross,
+    );
+    final effectiveGross = promoRes.isValid
+        ? ((baseGross - promoRes.discountAmount) > 0 ? (baseGross - promoRes.discountAmount) : 0.0)
+        : baseGross;
+    final effectiveAmountStr = promoRes.isValid ? effectiveGross.toStringAsFixed(0) : verifiedPrice;
+    final split = AppValidators.calculateCommissionSplit(effectiveGross);
     final adminUid = await getAdminUid();
 
     await bookingRef.update({
       'bookingStatus': 'Active',
       'paymentStatus': 'Paid',
       'paymentMethod': method,
+      if (promoRes.isValid) 'promoCode': promoRes.code,
+      if (promoRes.isValid) 'discountAmount': promoRes.discountAmount,
       if (transactionRef != null && transactionRef.trim().isNotEmpty) 'transactionRef': transactionRef.trim(),
       if (senderAccount != null && senderAccount.trim().isNotEmpty) 'senderAccount': senderAccount.trim(),
       'paidAt': FieldValue.serverTimestamp(),
@@ -1250,7 +1278,7 @@ class FirestoreService {
     await saveTransaction(TransactionModel(
       id: '',
       title: '$verifiedTitle ($method)',
-      amount: verifiedPrice,
+      amount: effectiveAmountStr,
       timestamp: DateTime.now(),
       status: 'Completed',
       userId: user.uid,

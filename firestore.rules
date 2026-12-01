@@ -165,8 +165,12 @@ service cloud.firestore {
         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'bookingStatus', 'jobStage', 'startOtp', 'otpVerified',
           'completedAt', 'warrantyExpiresAt', 'scheduledDate', 'scheduledTime',
+          'isRescheduled', 'rescheduledAt',
+          'paymentStatus', 'paymentMethod', 'transactionRef', 'senderAccount', 'paidAt',
+          'promoCode', 'discountAmount',
           'extraQuoteNote', 'extraQuoteAmount', 'extraQuoteStatus', 'reworkClaimed'
         ]) &&
+        request.resource.data.get('promoCode', '') in ['', 'WELCOME10', 'ELITE500', 'FIRSTORDER'] &&
         (
           (resource.data.userId == request.auth.uid && (
             request.resource.data.bookingStatus == resource.data.bookingStatus ||
@@ -221,7 +225,12 @@ service cloud.firestore {
            request.resource.data.get('commissionRate', 0.10) == 0.10 &&
            exists(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)) &&
            get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.userId == request.auth.uid &&
-           get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.price == request.resource.data.amount) ||
+           (
+             get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.price == request.resource.data.amount ||
+             (get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.get('promoCode', '') in ['WELCOME10', 'ELITE500', 'FIRSTORDER'] &&
+              request.resource.data.grossAmount is number &&
+              request.resource.data.grossAmount >= 0)
+           )) ||
           // Provider payment for Ad Boost package (only after Service is Approved)
           (isProvider() &&
            request.resource.data.providerId == request.auth.uid &&
@@ -314,7 +323,14 @@ service cloud.firestore {
         request.resource.data.customer_id == request.auth.uid &&
         request.resource.data.provider_id != request.auth.uid &&
         request.resource.data.status == 'Open' &&
-        request.resource.data.get('admin_response', null) == null;
+        request.resource.data.get('admin_response', null) == null &&
+        request.resource.data.subject is string &&
+        request.resource.data.subject.size() > 0 &&
+        request.resource.data.subject.size() <= 200 &&
+        request.resource.data.reason is string &&
+        request.resource.data.reason.size() > 0 &&
+        request.resource.data.reason.size() <= 2000 &&
+        validOptionalBase64(request.resource.data, 'evidence_image_base64');
       allow update, delete: if isAdmin();
     }
 

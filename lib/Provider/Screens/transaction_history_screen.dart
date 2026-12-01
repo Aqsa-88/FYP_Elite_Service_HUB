@@ -91,7 +91,7 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppTheme.surfaceColor(context),
         borderRadius: BorderRadius.circular(10),
         boxShadow: [
           BoxShadow(
@@ -105,15 +105,16 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
       child: TextField(
         controller: _searchController,
         onChanged: (v) => setState(() => _searchQuery = v.trim().toLowerCase()),
+        style: TextStyle(color: AppTheme.textColor(context)),
         decoration: InputDecoration(
           hintText: "Search Transactions",
-          prefixIcon: const Icon(Icons.search, color: Colors.grey),
+          prefixIcon: Icon(Icons.search, color: AppTheme.mutedTextColor(context)),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
             borderSide: BorderSide.none,
           ),
           filled: true,
-          fillColor: Colors.grey.shade50,
+          fillColor: AppTheme.canvasColor(context),
           contentPadding: const EdgeInsets.symmetric(
             vertical: 15,
             horizontal: 10,
@@ -159,8 +160,8 @@ class _TransactionCardItemState extends State<TransactionCardItem> {
     final statusText = widget.transaction.status;
     final dateStr = DateFormat('dd-MM-yyyy').format(widget.transaction.timestamp);
 
-    const labelStyle = TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Colors.black54);
-    const valueStyle = TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: Colors.black87);
+    final labelStyle = TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppTheme.mutedTextColor(context));
+    final valueStyle = TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: AppTheme.textColor(context));
 
     return MouseRegion(
       onEnter: (_) => setState(() => _isHovered = true),
@@ -175,7 +176,7 @@ class _TransactionCardItemState extends State<TransactionCardItem> {
             ? (Matrix4.translationValues(0, -2, 0)..scale(1.03))
             : Matrix4.identity(),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppTheme.surfaceColor(context),
           borderRadius: BorderRadius.circular(12),
           boxShadow: [
             BoxShadow(
@@ -195,7 +196,7 @@ class _TransactionCardItemState extends State<TransactionCardItem> {
               widget.transaction.title,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppTheme.textColor(context)),
             ),
             const SizedBox(height: 8),
             Builder(builder: (_) {

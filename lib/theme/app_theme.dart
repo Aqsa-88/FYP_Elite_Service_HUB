@@ -90,6 +90,27 @@ class AppTheme {
   static Color accentColor(BuildContext context) =>
       isDark(context) ? AppColors.primaryLight : AppColors.primary;
 
+  static Color successSurfaceColor(BuildContext context) =>
+      isDark(context) ? const Color(0xFF064E3B) : const Color(0xFFF0FDF4);
+
+  static Color successTextColor(BuildContext context) =>
+      isDark(context) ? const Color(0xFF6EE7B7) : const Color(0xFF166534);
+
+  static Color successBorderColor(BuildContext context) =>
+      isDark(context) ? const Color(0xFF10B981) : const Color(0xFF86EFAC);
+
+  static Color warningSurfaceColor(BuildContext context) =>
+      isDark(context) ? const Color(0xFF451A03) : const Color(0xFFFEF3C7);
+
+  static Color warningTextColor(BuildContext context) =>
+      isDark(context) ? const Color(0xFFFCD34D) : const Color(0xFF92400E);
+
+  static Color warningSubTextColor(BuildContext context) =>
+      isDark(context) ? const Color(0xFFFDE68A) : const Color(0xFF78350F);
+
+  static Color chipBgColor(BuildContext context) =>
+      isDark(context) ? const Color(0xFF334155) : const Color(0xFFF1F5F9);
+
   static TextStyle headingStyle({double size = 18, Color? color}) =>
       GoogleFonts.poppins(
         fontSize: size,

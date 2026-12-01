@@ -195,7 +195,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                     data['body'] ?? '',
                     style: GoogleFonts.poppins(
                       fontSize: 13,
-                      color: Colors.black87,
+                      color: AppTheme.textColor(context),
                       height: 1.4,
                     ),
                   ),

@@ -148,7 +148,7 @@ class _SelectRolePageState extends State<SelectRolePage> {
                         style: GoogleFonts.poppins(
                           fontSize: 22,
                           fontWeight: FontWeight.w700,
-                          color: Colors.black,
+                          color: AppTheme.textColor(context),
                         ),
                       ),
 
@@ -157,7 +157,7 @@ class _SelectRolePageState extends State<SelectRolePage> {
                   // Customer Box
                   _AnimatedRoleCard(
                     onTap: () => _handleRoleSelection('Customer'),
-                    color: const Color(0xFFCAEEEF),
+                    color: AppTheme.mintSurfaceColor(context),
                     title: 'Customer',
                     subtitle: 'User Looking to Booking Services',
                     imagePath: 'assets/images/Shoppingbags.png',
@@ -169,7 +169,7 @@ class _SelectRolePageState extends State<SelectRolePage> {
                   // Service Provider Box
                   _AnimatedRoleCard(
                     onTap: () => _handleRoleSelection('ServiceProvider'),
-                    color: const Color(0xFFCAEEEF),
+                    color: AppTheme.mintSurfaceColor(context),
                     title: 'Service Provider',
                     subtitle: 'User Offering Services',
                     imagePath: 'assets/images/User.png',
@@ -268,7 +268,7 @@ class _AnimatedRoleCardState extends State<_AnimatedRoleCard>
                 height: 52,
                 width: 52,
                 errorBuilder: (context, error, stackTrace) =>
-                    Icon(widget.iconData, size: 52, color: Colors.black54),
+                    Icon(widget.iconData, size: 52, color: AppTheme.mutedTextColor(context)),
               ),
               const SizedBox(width: 16),
               Expanded(
@@ -280,7 +280,7 @@ class _AnimatedRoleCardState extends State<_AnimatedRoleCard>
                       style: GoogleFonts.poppins(
                         fontSize: 16.5,
                         fontWeight: FontWeight.w700,
-                        color: Colors.black,
+                        color: AppTheme.textColor(context),
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -288,7 +288,7 @@ class _AnimatedRoleCardState extends State<_AnimatedRoleCard>
                       widget.subtitle,
                       style: GoogleFonts.poppins(
                         fontSize: 12.5,
-                        color: Colors.black87,
+                        color: AppTheme.mutedTextColor(context),
                       ),
                     ),
                   ],

@@ -9,6 +9,7 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppTheme.isDark(context);
     return Scaffold(
       backgroundColor: AppTheme.scaffoldColor(context),
       body: SafeArea(
@@ -16,9 +17,20 @@ class HomeScreen extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
               child: Column(
                 children: [
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: IconButton(
+                      tooltip: isDark ? 'Switch to Light Theme' : 'Switch to Dark Theme',
+                      icon: Icon(
+                        isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                        color: AppTheme.textColor(context),
+                      ),
+                      onPressed: () => ThemeController.toggleTheme(),
+                    ),
+                  ),
                   StaggeredGrid.count(
                     crossAxisCount: 2,
                     mainAxisSpacing: 10,

@@ -79,6 +79,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         backgroundColor: AppTheme.scaffoldColor(context),
         elevation: 0,
         actions: [
+          IconButton(
+            tooltip: isDark ? 'Switch to Light Theme' : 'Switch to Dark Theme',
+            icon: Icon(
+              isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+              color: AppTheme.textColor(context),
+            ),
+            onPressed: () => ThemeController.toggleTheme(),
+          ),
           TextButton(
             onPressed: _completeOnboarding,
             child: Text(
@@ -86,7 +94,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               style: GoogleFonts.poppins(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: Colors.grey.shade600,
+                color: AppTheme.mutedTextColor(context),
               ),
             ),
           ),

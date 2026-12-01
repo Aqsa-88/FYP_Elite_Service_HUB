@@ -82,7 +82,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppTheme.surfaceColor(context),
         borderRadius: BorderRadius.circular(10),
         boxShadow: [
           BoxShadow(
@@ -96,6 +96,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       child: TextField(
         controller: _searchController,
         onChanged: (value) => setState(() => _searchQuery = value.trim().toLowerCase()),
+        style: TextStyle(color: AppTheme.textColor(context)),
         decoration: InputDecoration(
           hintText: "Search Feedback",
           prefixIcon: const Icon(Icons.menu, color: Colors.grey),
@@ -105,7 +106,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
             borderSide: BorderSide.none,
           ),
           filled: true,
-          fillColor: Colors.grey.shade50,
+          fillColor: AppTheme.canvasColor(context),
           contentPadding: const EdgeInsets.symmetric(vertical: 15, horizontal: 10),
         ),
       ),
@@ -336,10 +337,10 @@ class _FeedbackHoverCardState extends State<_FeedbackHoverCard> {
             width: 110,
             child: Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.w500,
                 fontSize: 13,
-                color: Colors.black87,
+                color: AppTheme.textColor(context),
               ),
             ),
           ),
@@ -366,7 +367,7 @@ class _FeedbackHoverCardState extends State<_FeedbackHoverCard> {
             ? (Matrix4.identity()..translate(0, -5, 0))
             : Matrix4.identity(),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppTheme.surfaceColor(context),
           borderRadius: BorderRadius.circular(15),
           boxShadow: [
             BoxShadow(

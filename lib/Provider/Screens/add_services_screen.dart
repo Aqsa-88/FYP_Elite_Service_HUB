@@ -490,7 +490,7 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
     return _HoverContainer(focusNode: focusNode, child: child);
   }
 
-  Widget _buildLabel(String text) => Padding(padding: const EdgeInsets.only(bottom: 8.0, left: 4), child: Text(text, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.black87)));
+  Widget _buildLabel(String text) => Padding(padding: const EdgeInsets.only(bottom: 8.0, left: 4), child: Text(text, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textColor(context))));
 
   Widget _buildTextField({required TextEditingController controller, required String hintText, required FocusNode focusNode, int maxLines = 1, TextInputType keyboardType = TextInputType.text, String? Function(String?)? validator}) {
     return TextFormField(
@@ -578,7 +578,7 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
 
   Widget _summaryRow(String l, String v, {bool isRed = false, bool isBold = false}) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 4),
-    child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(l), Text(v, style: TextStyle(color: isRed ? Colors.red : (isBold ? tealColor : Colors.black), fontWeight: isBold ? FontWeight.bold : FontWeight.normal))]),
+    child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(l), Text(v, style: TextStyle(color: isRed ? Colors.red : (isBold ? tealColor : AppTheme.textColor(context)), fontWeight: isBold ? FontWeight.bold : FontWeight.normal))]),
   );
 }
 
@@ -609,9 +609,9 @@ class _HoverContainerState extends State<_HoverContainer> {
         duration: const Duration(milliseconds: 250),
         curve: Curves.easeInOut,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppTheme.surfaceColor(context),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: isActive ? const Color(0xFF00675B) : Colors.grey.shade300, width: isActive ? 1.5 : 1.0),
+          border: Border.all(color: isActive ? AppTheme.accentColor(context) : AppTheme.borderColor(context), width: isActive ? 1.5 : 1.0),
           boxShadow: [
             BoxShadow(
               color: isActive ? Colors.black.withOpacity(0.08) : Colors.black.withOpacity(0.03),

@@ -156,6 +156,7 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     final fgColor = AppTheme.textColor(context);
+    final isDark = AppTheme.isDark(context);
     return Scaffold(
       backgroundColor: AppTheme.scaffoldColor(context),
       body: SafeArea(
@@ -169,7 +170,20 @@ class _LoginPageState extends State<LoginPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const SizedBox(height: 12),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 6, right: 12),
+                          child: IconButton(
+                            tooltip: isDark ? 'Switch to Light Theme' : 'Switch to Dark Theme',
+                            icon: Icon(
+                              isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                              color: fgColor,
+                            ),
+                            onPressed: () => ThemeController.toggleTheme(),
+                          ),
+                        ),
+                      ),
 
                       // Login Illustration
                       Center(
@@ -240,19 +254,20 @@ class _LoginPageState extends State<LoginPage> {
                             style: GoogleFonts.poppins(
                               fontSize: 14,
                               fontWeight: FontWeight.w500,
-                              color: Colors.black87,
+                              color: AppTheme.textColor(context),
                             ),
                             decoration: InputDecoration(
                               filled: true,
-                              fillColor: const Color(0xFFCAEEEF),
+                              fillColor: AppTheme.mintSurfaceColor(context),
                               hintText: 'Email address',
-                              hintStyle: GoogleFonts.poppins(color: Colors.black54, fontSize: 13.5),
+                              hintStyle: GoogleFonts.poppins(color: AppTheme.mutedTextColor(context), fontSize: 13.5),
                               prefixIcon: Padding(
                                 padding: const EdgeInsets.all(12),
                                 child: Image.asset(
                                   'assets/images/mark_email_unread.png',
                                   height: 20,
-                                  errorBuilder: (context, error, stackTrace) => const Icon(Icons.email, color: Colors.black54, size: 20),
+                                  color: AppTheme.isDark(context) ? AppColors.darkTextMuted : null,
+                                  errorBuilder: (context, error, stackTrace) => Icon(Icons.email, color: AppTheme.mutedTextColor(context), size: 20),
                                 ),
                               ),
                               contentPadding: const EdgeInsets.symmetric(
@@ -287,19 +302,20 @@ class _LoginPageState extends State<LoginPage> {
                             style: GoogleFonts.poppins(
                               fontSize: 14,
                               fontWeight: FontWeight.w500,
-                              color: Colors.black87,
+                              color: AppTheme.textColor(context),
                             ),
                             decoration: InputDecoration(
                               filled: true,
-                              fillColor: const Color(0xFFCAEEEF),
+                              fillColor: AppTheme.mintSurfaceColor(context),
                               hintText: 'Password',
-                              hintStyle: GoogleFonts.poppins(color: Colors.black54, fontSize: 13.5),
+                              hintStyle: GoogleFonts.poppins(color: AppTheme.mutedTextColor(context), fontSize: 13.5),
                               prefixIcon: Padding(
                                 padding: const EdgeInsets.all(12),
                                 child: Image.asset(
                                   'assets/images/Lock.png',
                                   height: 20,
-                                  errorBuilder: (context, error, stackTrace) => const Icon(Icons.lock, color: Colors.black54, size: 20),
+                                  color: AppTheme.isDark(context) ? AppColors.darkTextMuted : null,
+                                  errorBuilder: (context, error, stackTrace) => Icon(Icons.lock, color: AppTheme.mutedTextColor(context), size: 20),
                                 ),
                               ),
                               suffixIcon: IconButton(
@@ -307,7 +323,7 @@ class _LoginPageState extends State<LoginPage> {
                                   _obscurePassword
                                       ? Icons.visibility_off
                                       : Icons.visibility,
-                                  color: Colors.black54,
+                                  color: AppTheme.mutedTextColor(context),
                                   size: 20,
                                 ),
                                 onPressed: () {
@@ -355,9 +371,8 @@ class _LoginPageState extends State<LoginPage> {
                           'Forgot password?',
                           style: GoogleFonts.poppins(
                             fontWeight: FontWeight.w600,
-                            // fontStyle: FontStyle.italic,
                             fontSize: 14,
-                            color: Colors.black87,
+                            color: AppTheme.textColor(context),
                           ),
                         ),
                       ),
@@ -389,7 +404,7 @@ class _LoginPageState extends State<LoginPage> {
                     children: [
                       Text(
                         'Do not have an account? ',
-                        style: GoogleFonts.poppins(fontSize: 14, color: Colors.black54),
+                        style: GoogleFonts.poppins(fontSize: 14, color: AppTheme.mutedTextColor(context)),
                       ),
                       GestureDetector(
                         onTap: () {

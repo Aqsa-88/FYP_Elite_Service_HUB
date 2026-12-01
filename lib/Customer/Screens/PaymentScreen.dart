@@ -721,9 +721,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
         margin: const EdgeInsets.only(right: 10),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF00675B) : Colors.white,
+          color: isSelected ? const Color(0xFF00675B) : AppTheme.surfaceColor(context),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: isSelected ? const Color(0xFF00675B) : Colors.grey.shade300),
+          border: Border.all(color: isSelected ? const Color(0xFF00675B) : AppTheme.borderColor(context)),
           boxShadow: isSelected
               ? [
                   BoxShadow(
@@ -737,12 +737,12 @@ class _PaymentScreenState extends State<PaymentScreen> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, color: isSelected ? Colors.white : Colors.black87, size: 18),
+            Icon(icon, color: isSelected ? Colors.white : AppTheme.textColor(context), size: 18),
             const SizedBox(width: 6),
             Text(
               method,
               style: GoogleFonts.poppins(
-                color: isSelected ? Colors.white : Colors.black87,
+                color: isSelected ? Colors.white : AppTheme.textColor(context),
                 fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                 fontSize: 12.5,
               ),
@@ -763,20 +763,20 @@ class _PaymentScreenState extends State<PaymentScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFF0FDF4),
+        color: AppTheme.successSurfaceColor(context),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFF86EFAC)),
+        border: Border.all(color: AppTheme.successBorderColor(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.verified_user_rounded, color: Color(0xFF16A34A), size: 18),
+              Icon(Icons.verified_user_rounded, color: AppTheme.successTextColor(context), size: 18),
               const SizedBox(width: 6),
               Text(
                 'Transfer to Official $title Account',
-                style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: FontWeight.w700, color: const Color(0xFF166534)),
+                style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppTheme.successTextColor(context)),
               ),
             ],
           ),
@@ -787,18 +787,18 @@ class _PaymentScreenState extends State<PaymentScreen> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Account Number', style: GoogleFonts.poppins(fontSize: 11, color: Colors.grey.shade700)),
-                  Text(accountNo, style: GoogleFonts.poppins(fontSize: 13.5, fontWeight: FontWeight.w700, color: Colors.black87)),
+                  Text('Account Number', style: GoogleFonts.poppins(fontSize: 11, color: AppTheme.mutedTextColor(context))),
+                  Text(accountNo, style: GoogleFonts.poppins(fontSize: 13.5, fontWeight: FontWeight.w700, color: AppTheme.textColor(context))),
                 ],
               ),
               IconButton(
-                icon: const Icon(Icons.copy_rounded, size: 18, color: Color(0xFF16A34A)),
+                icon: Icon(Icons.copy_rounded, size: 18, color: AppTheme.successTextColor(context)),
                 tooltip: 'Copy Number',
                 onPressed: () => _copyToClipboard(accountNo, 'Account Number'),
               ),
             ],
           ),
-          Text('Title: $accountTitle', style: GoogleFonts.poppins(fontSize: 11.5, color: Colors.grey.shade800)),
+          Text('Title: $accountTitle', style: GoogleFonts.poppins(fontSize: 11.5, color: AppTheme.textColor(context))),
           if (extraLabel != null && extraValue != null) ...[
             const SizedBox(height: 4),
             Row(
@@ -807,13 +807,13 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 Expanded(
                   child: Text(
                     '$extraLabel: $extraValue',
-                    style: GoogleFonts.poppins(fontSize: 11.5, color: Colors.grey.shade800),
+                    style: GoogleFonts.poppins(fontSize: 11.5, color: AppTheme.textColor(context)),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.copy_rounded, size: 16, color: Color(0xFF16A34A)),
+                  icon: Icon(Icons.copy_rounded, size: 16, color: AppTheme.successTextColor(context)),
                   tooltip: 'Copy $extraLabel',
                   onPressed: () => _copyToClipboard(extraValue, extraLabel),
                 ),
@@ -909,7 +909,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFFEF3C7),
+        color: AppTheme.warningSurfaceColor(context),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFFFCD34D)),
       ),
@@ -922,14 +922,14 @@ class _PaymentScreenState extends State<PaymentScreen> {
               const SizedBox(width: 8),
               Text(
                 'Pay Cash After Service Completion',
-                style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF92400E)),
+                style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.warningTextColor(context)),
               ),
             ],
           ),
           const SizedBox(height: 6),
           Text(
             'You will pay directly in cash to the service provider after the job is performed to your satisfaction. The 10% platform commission is automatically logged in the ledger.',
-            style: GoogleFonts.poppins(fontSize: 12, color: const Color(0xFF78350F), height: 1.4),
+            style: GoogleFonts.poppins(fontSize: 12, color: AppTheme.warningSubTextColor(context), height: 1.4),
           ),
         ],
       ),
@@ -947,20 +947,20 @@ class _PaymentScreenState extends State<PaymentScreen> {
       controller: controller,
       keyboardType: keyboardType,
       obscureText: obscureText,
-      style: GoogleFonts.poppins(fontSize: 13.5),
+      style: GoogleFonts.poppins(fontSize: 13.5, color: AppTheme.textColor(context)),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: GoogleFonts.poppins(color: Colors.grey.shade500, fontSize: 13),
-        prefixIcon: Icon(icon, color: const Color(0xFF00675B), size: 18),
+        hintStyle: GoogleFonts.poppins(color: AppTheme.mutedTextColor(context), fontSize: 13),
+        prefixIcon: Icon(icon, color: AppTheme.accentColor(context), size: 18),
         filled: true,
-        fillColor: Colors.grey.shade50,
+        fillColor: AppTheme.canvasColor(context),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey.shade300),
+          borderSide: BorderSide(color: AppTheme.borderColor(context)),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey.shade300),
+          borderSide: BorderSide(color: AppTheme.borderColor(context)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),

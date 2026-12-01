@@ -217,9 +217,9 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       decoration: BoxDecoration(
-                        color: Colors.grey.shade50,
+                        color: AppTheme.canvasColor(context),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.grey.shade300),
+                        border: Border.all(color: AppTheme.borderColor(context)),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -229,7 +229,7 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                             style: GoogleFonts.poppins(
                               fontSize: 13.5,
                               fontWeight: pickedDate == null ? FontWeight.normal : FontWeight.w600,
-                              color: pickedDate == null ? Colors.grey.shade600 : Colors.black87,
+                              color: pickedDate == null ? AppTheme.mutedTextColor(context) : AppTheme.textColor(context),
                             ),
                           ),
                           const Icon(Icons.calendar_month, color: AppColors.primary, size: 20),
@@ -246,10 +246,10 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                     children: AppValidators.standardHourlySlots.map((slot) {
                       final selected = pickedSlot == slot;
                       return ChoiceChip(
-                        label: Text(slot, style: GoogleFonts.poppins(fontSize: 11, color: selected ? Colors.white : Colors.black87)),
+                        label: Text(slot, style: GoogleFonts.poppins(fontSize: 11, color: selected ? Colors.white : AppTheme.textColor(context))),
                         selected: selected,
                         selectedColor: AppColors.primary,
-                        backgroundColor: Colors.grey.shade100,
+                        backgroundColor: AppTheme.chipBgColor(context),
                         onSelected: (val) {
                           if (val) setDialogState(() => pickedSlot = slot);
                         },
@@ -455,7 +455,7 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                           "Schedule: ${booking['scheduledDate']} ${booking['scheduledTime'] ?? ''}",
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.poppins(color: Colors.black87, fontSize: 11.5),
+                          style: GoogleFonts.poppins(color: AppTheme.textColor(context), fontSize: 11.5),
                         ),
                       Row(
                         children: [
@@ -483,7 +483,7 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
               "${booking['description'] ?? 'No description available.'}", 
               maxLines: 2, 
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.poppins(fontSize: 13, color: Colors.black87),
+              style: GoogleFonts.poppins(fontSize: 13, color: AppTheme.textColor(context)),
             ),
             const SizedBox(height: 12),
             Align(
@@ -726,7 +726,7 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                           elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
-                            side: BorderSide(color: Colors.grey.shade200),
+                            side: BorderSide(color: AppTheme.borderColor(context)),
                           ),
                           child: Padding(
                             padding: const EdgeInsets.all(14),
@@ -783,27 +783,27 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                                     width: double.infinity,
                                     padding: const EdgeInsets.all(10),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFF0FDF4),
+                                      color: AppTheme.successSurfaceColor(context),
                                       borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(color: Colors.green.shade200),
+                                      border: Border.all(color: AppTheme.successBorderColor(context)),
                                     ),
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
                                         Row(
                                           children: [
-                                            const Icon(Icons.admin_panel_settings, size: 14, color: Color(0xFF00675B)),
+                                            Icon(Icons.admin_panel_settings, size: 14, color: AppTheme.successTextColor(context)),
                                             const SizedBox(width: 5),
                                             Text(
                                               'Official Admin Resolution:',
-                                              style: GoogleFonts.poppins(fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFF00675B)),
+                                              style: GoogleFonts.poppins(fontSize: 11, fontWeight: FontWeight.bold, color: AppTheme.successTextColor(context)),
                                             ),
                                           ],
                                         ),
                                         const SizedBox(height: 3),
                                         Text(
                                           c.adminResponse!,
-                                          style: const TextStyle(fontSize: 12, color: Color(0xFF166534)),
+                                          style: TextStyle(fontSize: 12, color: AppTheme.successTextColor(context)),
                                         ),
                                       ],
                                     ),

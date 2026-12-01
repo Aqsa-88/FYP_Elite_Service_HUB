@@ -111,7 +111,7 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
               label,
               style: TextStyle(
                 fontWeight: isTotal ? FontWeight.bold : FontWeight.w500,
-                color: isTotal ? primaryColor : Colors.black87,
+                color: isTotal ? primaryColor : AppTheme.textColor(context),
                 fontSize: isSub ? 13 : 14,
               ),
             ),
@@ -121,7 +121,7 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
             child: Text(
               value,
               style: TextStyle(
-                color: isTotal ? primaryColor : Colors.black,
+                color: isTotal ? primaryColor : AppTheme.textColor(context),
                 fontWeight: isTotal ? FontWeight.bold : FontWeight.normal,
                 fontSize: isSub ? 13 : 14,
               ),
@@ -237,16 +237,16 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: BoxDecoration(
-          color: isSelected ? primaryColor.withValues(alpha: 0.1) : Colors.white,
+          color: isSelected ? primaryColor.withValues(alpha: 0.14) : AppTheme.surfaceColor(context),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: isSelected ? primaryColor : Colors.grey.shade300,
+            color: isSelected ? primaryColor : AppTheme.borderColor(context),
             width: 1.5,
           ),
         ),
         child: Row(
           children: [
-            Icon(icon, size: 18, color: isSelected ? primaryColor : Colors.black87),
+            Icon(icon, size: 18, color: isSelected ? primaryColor : AppTheme.textColor(context)),
             const SizedBox(width: 6),
             Expanded(
               child: Text(
@@ -255,7 +255,7 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 12.5,
-                  color: isSelected ? primaryColor : Colors.black87,
+                  color: isSelected ? primaryColor : AppTheme.textColor(context),
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -384,16 +384,16 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
                 const SizedBox(height: 40),
                 Icon(Icons.check_circle_outline, color: primaryColor, size: 78),
                 const SizedBox(height: 16),
-                const Text(
+                Text(
                   "Ad Boost Activated!",
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black87),
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppTheme.textColor(context)),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   "Your featured ad boost has been saved and Admin has been notified.",
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 13.5, color: Colors.grey.shade600),
+                  style: TextStyle(fontSize: 13.5, color: AppTheme.mutedTextColor(context)),
                 ),
                 const SizedBox(height: 30),
                 if (activeService != null)
@@ -440,7 +440,7 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
         children: [
           Icon(icon, color: color, size: 20),
           const SizedBox(width: 8),
-          Expanded(child: Text(text, style: const TextStyle(color: Colors.black87, fontSize: 14, height: 1.4))),
+          Expanded(child: Text(text, style: TextStyle(color: AppTheme.textColor(context), fontSize: 14, height: 1.4))),
         ],
       ),
     );

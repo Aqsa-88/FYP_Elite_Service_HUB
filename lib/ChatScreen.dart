@@ -204,7 +204,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     style: GoogleFonts.poppins(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
-                      color: Colors.black,
+                      color: AppTheme.textColor(context),
                     ),
                   ),
                   StreamBuilder<DocumentSnapshot>(
@@ -298,7 +298,7 @@ class _ChatScreenState extends State<ChatScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
             decoration: BoxDecoration(
-              color: isMe ? const Color(0xFF00675B) : const Color(0xFFCAEEEF),
+              color: isMe ? const Color(0xFF00675B) : AppTheme.mintSurfaceColor(context),
               borderRadius: BorderRadius.only(
                 topLeft: const Radius.circular(20),
                 topRight: const Radius.circular(20),
@@ -309,7 +309,7 @@ class _ChatScreenState extends State<ChatScreen> {
             child: Text(
               text,
               style: GoogleFonts.poppins(
-                color: isMe ? Colors.white : Colors.black87,
+                color: isMe ? Colors.white : AppTheme.textColor(context),
                 fontSize: 14,
               ),
             ),
@@ -331,7 +331,7 @@ class _ChatScreenState extends State<ChatScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppTheme.surfaceColor(context),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.05),
@@ -346,21 +346,21 @@ class _ChatScreenState extends State<ChatScreen> {
             Expanded(
               child: Container(
                 decoration: BoxDecoration(
-                  color: const Color(0xFFCAEEEF).withOpacity(0.5),
+                  color: AppTheme.canvasColor(context),
                   borderRadius: BorderRadius.circular(30),
-                  border: Border.all(color: const Color(0xFF00675B).withOpacity(0.3)),
+                  border: Border.all(color: AppTheme.accentColor(context).withValues(alpha: 0.3)),
                 ),
                 child: TextField(
                   controller: _messageController,
                   textInputAction: TextInputAction.send,
                   onSubmitted: (_) => _sendMessage(),
-                  style: GoogleFonts.poppins(fontSize: 14),
+                  style: GoogleFonts.poppins(fontSize: 14, color: AppTheme.textColor(context)),
                   decoration: InputDecoration(
                     hintText: 'Type a message...',
-                    hintStyle: GoogleFonts.poppins(color: Colors.black45, fontSize: 14),
+                    hintStyle: GoogleFonts.poppins(color: AppTheme.mutedTextColor(context), fontSize: 14),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                     border: InputBorder.none,
-                    prefixIcon: const Icon(Icons.emoji_emotions_outlined, color: Colors.grey),
+                    prefixIcon: Icon(Icons.emoji_emotions_outlined, color: AppTheme.mutedTextColor(context)),
                   ),
                 ),
               ),

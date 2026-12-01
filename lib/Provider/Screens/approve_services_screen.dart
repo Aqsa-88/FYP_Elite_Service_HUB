@@ -142,10 +142,11 @@ class _ApproveServicesScreenState extends State<ApproveServicesScreen> {
 
   Widget _buildSearchBar() {
     return Container(
-      decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(10)),
+      decoration: BoxDecoration(color: AppTheme.canvasColor(context), borderRadius: BorderRadius.circular(10)),
       child: TextField(
         controller: _searchController,
         onChanged: (v) => setState(() => _searchQuery = v.trim().toLowerCase()),
+        style: TextStyle(color: AppTheme.textColor(context)),
         decoration: const InputDecoration(
           hintText: "Search Services",
           border: InputBorder.none,
@@ -210,9 +211,9 @@ class _AnimatedServiceCardState extends State<_AnimatedServiceCard> {
         padding: const EdgeInsets.all(16),
         transform: _isHovered ? Matrix4.translationValues(0, -3, 0) : Matrix4.identity(),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppTheme.surfaceColor(context),
           borderRadius: BorderRadius.circular(15),
-          border: Border.all(color: _isHovered ? widget.primaryColor : Colors.grey.shade200),
+          border: Border.all(color: _isHovered ? widget.primaryColor : AppTheme.borderColor(context)),
           boxShadow: [
             BoxShadow(
               color: _isHovered ? Colors.black12 : Colors.black.withOpacity(0.05),

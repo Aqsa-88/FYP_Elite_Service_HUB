@@ -108,35 +108,37 @@ class PaymentConfirmationScreen extends StatelessWidget {
   }
 
   Widget _buildDetailRow(String label, String value, {bool isTotal = false, bool isSub = false}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4.0),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 110,
-            child: Text(
-              label,
-              style: TextStyle(
-                fontWeight: isTotal ? FontWeight.bold : FontWeight.w500,
-                color: isTotal ? primaryColor : Colors.black87,
-                fontSize: isSub ? 13 : 14,
+    return Builder(
+      builder: (context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4.0),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 110,
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontWeight: isTotal ? FontWeight.bold : FontWeight.w500,
+                  color: isTotal ? primaryColor : AppTheme.mutedTextColor(context),
+                  fontSize: isSub ? 13 : 14,
+                ),
               ),
             ),
-          ),
-          const Text(": ", style: TextStyle(fontWeight: FontWeight.w500)),
-          Expanded(
-            child: Text(
-              value,
-              style: TextStyle(
-                color: isTotal ? primaryColor : Colors.black,
-                fontWeight: isTotal ? FontWeight.bold : FontWeight.normal,
-                fontSize: isSub ? 13 : 14,
+            const Text(": ", style: TextStyle(fontWeight: FontWeight.w500)),
+            Expanded(
+              child: Text(
+                value,
+                style: TextStyle(
+                  color: isTotal ? primaryColor : AppTheme.textColor(context),
+                  fontWeight: isTotal ? FontWeight.bold : FontWeight.normal,
+                  fontSize: isSub ? 13 : 14,
+                ),
+                textAlign: TextAlign.right,
               ),
-              textAlign: TextAlign.right,
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -131,7 +131,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppTheme.surfaceColor(context),
         borderRadius: BorderRadius.circular(30),
         boxShadow: [
           BoxShadow(
@@ -144,10 +144,11 @@ class _NotificationScreenState extends State<NotificationScreen> {
       child: TextField(
         controller: _searchController,
         onChanged: (v) => setState(() => _searchQuery = v.trim().toLowerCase()),
+        style: TextStyle(color: AppTheme.textColor(context)),
         decoration: InputDecoration(
           hintText: "Search Notifications",
-          hintStyle: GoogleFonts.poppins(color: Colors.grey, fontSize: 14),
-          prefixIcon: const Icon(Icons.search, color: Colors.black54),
+          hintStyle: GoogleFonts.poppins(color: AppTheme.mutedTextColor(context), fontSize: 14),
+          prefixIcon: Icon(Icons.search, color: AppTheme.mutedTextColor(context)),
           border: InputBorder.none,
           contentPadding: const EdgeInsets.symmetric(vertical: 15, horizontal: 20),
         ),
@@ -178,9 +179,9 @@ class _NotificationScreenState extends State<NotificationScreen> {
         margin: const EdgeInsets.only(bottom: 15),
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: isRead ? Colors.white : const Color(0xFFCAEEEF).withValues(alpha: 0.3),
+          color: isRead ? AppTheme.surfaceColor(context) : AppTheme.mintSurfaceColor(context),
           borderRadius: BorderRadius.circular(25),
-          border: Border.all(color: Colors.grey.withValues(alpha: 0.1)),
+          border: Border.all(color: AppTheme.borderColor(context)),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.02),
@@ -201,20 +202,20 @@ class _NotificationScreenState extends State<NotificationScreen> {
                     style: GoogleFonts.poppins(
                       fontWeight: FontWeight.bold,
                       fontSize: 15,
-                      color: Colors.black,
+                      color: AppTheme.textColor(context),
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Text(
                   timeStr,
-                  style: GoogleFonts.poppins(fontSize: 11, color: Colors.grey),
+                  style: GoogleFonts.poppins(fontSize: 11, color: AppTheme.mutedTextColor(context)),
                 ),
                 IconButton(
                   tooltip: 'Delete notification',
                   constraints: const BoxConstraints(),
                   padding: const EdgeInsets.only(left: 6),
-                  icon: const Icon(Icons.delete_outline, size: 18, color: Colors.grey),
+                  icon: Icon(Icons.delete_outline, size: 18, color: AppTheme.mutedTextColor(context)),
                   onPressed: () => _firestoreService.deleteNotification(id),
                 ),
               ],
@@ -224,7 +225,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
               data['body'] ?? '',
               style: GoogleFonts.poppins(
                 fontSize: 13,
-                color: Colors.black87,
+                color: AppTheme.textColor(context),
                 height: 1.5,
               ),
             ),

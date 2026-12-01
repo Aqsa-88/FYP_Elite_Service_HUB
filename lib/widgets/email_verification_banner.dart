@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:elite_services_hub/services/auth_service.dart';
+import 'package:elite_services_hub/theme/app_theme.dart';
 
 /// Displays an unverified-email alert banner with status reload and a 60s resend cooldown.
 class EmailVerificationBanner extends StatefulWidget {
@@ -54,13 +55,13 @@ class _EmailVerificationBannerState extends State<EmailVerificationBanner> {
       margin: widget.margin,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.amber.shade50,
+        color: AppTheme.warningSurfaceColor(context),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: Colors.amber.shade400),
       ),
       child: Row(
         children: [
-          Icon(Icons.mark_email_unread_outlined, color: Colors.amber.shade900, size: 20),
+          Icon(Icons.mark_email_unread_outlined, color: AppTheme.warningTextColor(context), size: 20),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
@@ -71,12 +72,12 @@ class _EmailVerificationBannerState extends State<EmailVerificationBanner> {
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 12.5,
-                    color: Colors.amber.shade900,
+                    color: AppTheme.warningTextColor(context),
                   ),
                 ),
-                const Text(
+                Text(
                   "Verify your email to secure your account recovery.",
-                  style: TextStyle(fontSize: 11, color: Colors.black87),
+                  style: TextStyle(fontSize: 11, color: AppTheme.warningSubTextColor(context)),
                 ),
               ],
             ),

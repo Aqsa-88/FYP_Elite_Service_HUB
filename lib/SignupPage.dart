@@ -157,7 +157,7 @@ class _SignupPageState extends State<SignupPage> {
                       style: GoogleFonts.poppins(
                         fontWeight: FontWeight.bold,
                         fontSize: 22,
-                        color: Colors.black,
+                        color: AppTheme.textColor(context),
                       ),
                     ),
                   ),
@@ -194,7 +194,7 @@ class _SignupPageState extends State<SignupPage> {
                       suffixIcon: IconButton(
                         icon: Icon(
                           _obscurePassword ? Icons.visibility_off : Icons.visibility,
-                          color: Colors.black54,
+                          color: AppTheme.mutedTextColor(context),
                         ),
                         onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                       ),
@@ -210,7 +210,7 @@ class _SignupPageState extends State<SignupPage> {
                       suffixIcon: IconButton(
                         icon: Icon(
                           _obscureConfirmPassword ? Icons.visibility_off : Icons.visibility,
-                          color: Colors.black54,
+                          color: AppTheme.mutedTextColor(context),
                         ),
                         onPressed: () => setState(() => _obscureConfirmPassword = !_obscureConfirmPassword),
                       ),
@@ -245,7 +245,7 @@ class _SignupPageState extends State<SignupPage> {
                             'I agree with the privacy policy',
                             style: GoogleFonts.poppins(
                               fontSize: 14,
-                              color: Colors.black,
+                              color: AppTheme.textColor(context),
                             ),
                           ),
                         ),
@@ -273,7 +273,7 @@ class _SignupPageState extends State<SignupPage> {
                       children: [
                         Text(
                           'Already have an account? ',
-                          style: GoogleFonts.poppins(fontSize: 14, color: Colors.black54),
+                          style: GoogleFonts.poppins(fontSize: 14, color: AppTheme.mutedTextColor(context)),
                         ),
                         GestureDetector(
                           onTap: () {
@@ -319,19 +319,20 @@ class _SignupPageState extends State<SignupPage> {
       style: GoogleFonts.poppins(
         fontSize: 14,
         fontWeight: FontWeight.w500,
-        color: Colors.black87,
+        color: AppTheme.textColor(context),
       ),
       decoration: InputDecoration(
         filled: true,
-        fillColor: const Color(0xFFCAEEEF),
+        fillColor: AppTheme.mintSurfaceColor(context),
         hintText: hintText,
-        hintStyle: GoogleFonts.poppins(color: Colors.black54, fontSize: 13.5),
+        hintStyle: GoogleFonts.poppins(color: AppTheme.mutedTextColor(context), fontSize: 13.5),
         prefixIcon: Padding(
           padding: const EdgeInsets.all(12),
           child: Image.asset(
             iconPath,
             height: 20,
-            errorBuilder: (context, error, stackTrace) => const Icon(Icons.info, color: Colors.black54, size: 20),
+            color: AppTheme.isDark(context) ? AppColors.darkTextMuted : null,
+            errorBuilder: (context, error, stackTrace) => Icon(Icons.info, color: AppTheme.mutedTextColor(context), size: 20),
           ),
         ),
         suffixIcon: suffixIcon,

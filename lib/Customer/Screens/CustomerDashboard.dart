@@ -768,7 +768,7 @@ class _CustomerDashboard extends State<CustomerDashboard> {
             const Divider(height: 24),
             const Text("Description:", style: TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 6),
-            Text(description, style: const TextStyle(color: Colors.black87)),
+            Text(description, style: TextStyle(color: AppTheme.textColor(context))),
           ],
         ),
         actions: [

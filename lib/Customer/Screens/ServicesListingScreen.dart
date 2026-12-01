@@ -360,10 +360,10 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                     final isSel = tempMinRating == r;
                     final label = r == 0.0 ? 'All' : '$r+ ★';
                     return ChoiceChip(
-                      label: Text(label, style: GoogleFonts.poppins(fontSize: 12, color: isSel ? Colors.white : Colors.black87)),
+                      label: Text(label, style: GoogleFonts.poppins(fontSize: 12, color: isSel ? Colors.white : AppTheme.textColor(context))),
                       selected: isSel,
                       selectedColor: const Color(0xFF00675B),
-                      backgroundColor: Colors.grey.shade100,
+                      backgroundColor: AppTheme.chipBgColor(context),
                       onSelected: (val) {
                         if (val) setSheetState(() => tempMinRating = r);
                       },
@@ -383,10 +383,10 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                   ].map((s) {
                     final isSel = tempSortBy == s.$1;
                     return ChoiceChip(
-                      label: Text(s.$2, style: GoogleFonts.poppins(fontSize: 11.5, color: isSel ? Colors.white : Colors.black87)),
+                      label: Text(s.$2, style: GoogleFonts.poppins(fontSize: 11.5, color: isSel ? Colors.white : AppTheme.textColor(context))),
                       selected: isSel,
                       selectedColor: const Color(0xFF00675B),
-                      backgroundColor: Colors.grey.shade100,
+                      backgroundColor: AppTheme.chipBgColor(context),
                       onSelected: (val) {
                         if (val) setSheetState(() => tempSortBy = s.$1);
                       },
@@ -464,10 +464,10 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
               margin: const EdgeInsets.only(right: 12),
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 0),
               decoration: BoxDecoration(
-                color: isSelected ? const Color(0xFF00675B) : const Color(0xFFCAEEEF).withOpacity(0.5),
+                color: isSelected ? const Color(0xFF00675B) : AppTheme.mintSurfaceColor(context),
                 borderRadius: BorderRadius.circular(25),
                 border: Border.all(
-                  color: isSelected ? Colors.transparent : const Color(0xFF00675B).withOpacity(0.1),
+                  color: isSelected ? Colors.transparent : AppTheme.accentColor(context).withValues(alpha: 0.2),
                 ),
               ),
               alignment: Alignment.center,
@@ -476,7 +476,7 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                 style: GoogleFonts.poppins(
                   fontSize: 14,
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                  color: isSelected ? Colors.white : const Color(0xFF00675B),
+                  color: isSelected ? Colors.white : AppTheme.accentColor(context),
                 ),
               ),
             ),

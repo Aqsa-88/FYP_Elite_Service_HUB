@@ -319,7 +319,7 @@ class _MessageScreenState extends State<MessageScreen> {
                         style: GoogleFonts.poppins(
                           fontWeight: FontWeight.bold, 
                           fontSize: 15,
-                          color: unreadCount > 0 ? const Color(0xFF00675B) : Colors.black,
+                          color: unreadCount > 0 ? AppTheme.accentColor(context) : AppTheme.textColor(context),
                         ),
                       ),
                     ),

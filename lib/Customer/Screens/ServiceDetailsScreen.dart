@@ -256,9 +256,9 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFF0FDF4),
+                color: AppTheme.successSurfaceColor(context),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFBBF7D0)),
+                border: Border.all(color: AppTheme.successBorderColor(context)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -282,7 +282,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                             style: GoogleFonts.poppins(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w700,
-                              color: const Color(0xFF166534),
+                              color: AppTheme.successTextColor(context),
                             ),
                           ),
                         ],
@@ -290,7 +290,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                         decoration: BoxDecoration(
-                          color: Colors.amber.shade100,
+                          color: AppTheme.warningSurfaceColor(context),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
@@ -298,7 +298,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                           style: GoogleFonts.poppins(
                             fontSize: 10,
                             fontWeight: FontWeight.bold,
-                            color: Colors.amber.shade900,
+                            color: AppTheme.warningTextColor(context),
                           ),
                         ),
                       ),
@@ -307,14 +307,14 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                   const SizedBox(height: 6),
                   Row(
                     children: [
-                      const Icon(Icons.schedule_rounded, size: 15, color: Color(0xFF16A34A)),
+                      Icon(Icons.schedule_rounded, size: 15, color: AppTheme.successTextColor(context)),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
                           widget.service.timeRange != null && widget.service.timeRange!.trim().isNotEmpty
                               ? 'Working Hours: ${widget.service.timeRange}'
                               : 'Standard Hours: Mon - Sat (09:00 AM - 06:00 PM)',
-                          style: GoogleFonts.poppins(fontSize: 11.5, color: Colors.grey.shade800),
+                          style: GoogleFonts.poppins(fontSize: 11.5, color: AppTheme.textColor(context)),
                         ),
                       ),
                     ],
@@ -322,12 +322,12 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                   const SizedBox(height: 4),
                   Row(
                     children: [
-                      const Icon(Icons.bolt_rounded, size: 15, color: Color(0xFF16A34A)),
+                      Icon(Icons.bolt_rounded, size: 15, color: AppTheme.successTextColor(context)),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
                           'Average response: Under 15 mins • Free cancellation support',
-                          style: GoogleFonts.poppins(fontSize: 11.5, color: Colors.grey.shade700),
+                          style: GoogleFonts.poppins(fontSize: 11.5, color: AppTheme.mutedTextColor(context)),
                         ),
                       ),
                     ],
@@ -505,7 +505,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                   ),
                   selected: isSelected,
                   selectedColor: const Color(0xFF00675B),
-                  backgroundColor: enabled ? const Color(0xFFE0F2F1) : Colors.grey.shade200,
+                  backgroundColor: enabled ? AppTheme.mintSurfaceColor(context) : AppTheme.chipBgColor(context),
                   onSelected: enabled ? (_) => Navigator.pop(sheetCtx, slot) : null,
                 );
               }).toList(),
@@ -545,18 +545,18 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
+                    color: AppTheme.chipBgColor(context),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: AppTheme.borderColor(context)),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.timer_outlined, size: 13, color: AppColors.primary),
+                      Icon(Icons.timer_outlined, size: 13, color: AppTheme.accentColor(context)),
                       const SizedBox(width: 4),
                       Text(
                         'Est. 1.5 - 2 Hrs',
-                        style: GoogleFonts.poppins(fontSize: 11, fontWeight: FontWeight.w600, color: const Color(0xFF334155)),
+                        style: GoogleFonts.poppins(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.textColor(context)),
                       ),
                     ],
                   ),
@@ -646,7 +646,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade50,
+                  color: AppTheme.canvasColor(context),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(

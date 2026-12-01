@@ -203,27 +203,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
       margin: const EdgeInsets.only(top: 14),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFF0FDF4),
+        color: AppTheme.successSurfaceColor(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF86EFAC)),
+        border: Border.all(color: AppTheme.successBorderColor(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.card_giftcard_rounded, color: Color(0xFF16A34A), size: 20),
+              Icon(Icons.card_giftcard_rounded, color: AppTheme.successTextColor(context), size: 20),
               const SizedBox(width: 8),
               Text(
                 'Invite Friends & Earn Rewards',
-                style: GoogleFonts.poppins(fontSize: 13.5, fontWeight: FontWeight.bold, color: const Color(0xFF166534)),
+                style: GoogleFonts.poppins(fontSize: 13.5, fontWeight: FontWeight.bold, color: AppTheme.successTextColor(context)),
               ),
             ],
           ),
           const SizedBox(height: 6),
           Text(
             'Share your referral code. When a friend signs up & books, you both receive PKR 200 platform credit!',
-            style: GoogleFonts.poppins(fontSize: 12, color: Colors.grey.shade700, height: 1.4),
+            style: GoogleFonts.poppins(fontSize: 12, color: AppTheme.mutedTextColor(context), height: 1.4),
           ),
           const SizedBox(height: 10),
           Row(
@@ -232,13 +232,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppTheme.surfaceColor(context),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFF86EFAC)),
+                  border: Border.all(color: AppTheme.successBorderColor(context)),
                 ),
                 child: Text(
                   refCode,
-                  style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF166534)),
+                  style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.successTextColor(context)),
                 ),
               ),
               ElevatedButton.icon(

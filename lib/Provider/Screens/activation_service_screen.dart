@@ -192,14 +192,14 @@ class _ActivationServiceScreenState extends State<ActivationServiceScreen> {
       padding: const EdgeInsets.symmetric(vertical: 6.0),
       child: Row(
         children: [
-          SizedBox(width: 120, child: Text(label, style: const TextStyle(fontWeight: FontWeight.w500, color: Colors.black87))),
+          SizedBox(width: 120, child: Text(label, style: TextStyle(fontWeight: FontWeight.w500, color: AppTheme.mutedTextColor(context)))),
           const Text(": "),
           Expanded(
             child: Row(
               children: [
                 if (icon != null) Icon(icon, size: 16, color: primaryColor),
                 if (icon != null) const SizedBox(width: 4),
-                Expanded(child: Text(value, style: const TextStyle(color: Colors.black))),
+                Expanded(child: Text(value, style: TextStyle(color: AppTheme.textColor(context)))),
               ],
             ),
           ),
@@ -230,7 +230,7 @@ class _HoverWrapperState extends State<_HoverWrapper> {
         curve: Curves.easeOut,
         transform: _isHovered ? (Matrix4.identity()..scale(1.02)..translate(0, -3)) : Matrix4.identity(),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppTheme.surfaceColor(context),
           borderRadius: BorderRadius.circular(15),
           boxShadow: [
             BoxShadow(

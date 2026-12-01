@@ -775,7 +775,7 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                                   ),
                                 Text(
                                   c.reason,
-                                  style: const TextStyle(fontSize: 12, color: Colors.black87),
+                                  style: TextStyle(fontSize: 12, color: AppTheme.textColor(context)),
                                 ),
                                 if (c.adminResponse != null && c.adminResponse!.trim().isNotEmpty) ...[
                                   const SizedBox(height: 6),
@@ -783,12 +783,12 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                                     width: double.infinity,
                                     padding: const EdgeInsets.all(8),
                                     decoration: BoxDecoration(
-                                      color: Colors.blue.shade50,
+                                      color: AppTheme.successSurfaceColor(context),
                                       borderRadius: BorderRadius.circular(6),
                                     ),
                                     child: Text(
                                       'Admin Resolution: ${c.adminResponse}',
-                                      style: TextStyle(fontSize: 11.5, color: Colors.blue.shade900),
+                                      style: TextStyle(fontSize: 11.5, color: AppTheme.successTextColor(context)),
                                     ),
                                   ),
                                 ],

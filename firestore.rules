@@ -144,13 +144,19 @@ service cloud.firestore {
       );
       allow update: if isAdmin() || (
         isActiveUser() &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['bookingStatus']) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'bookingStatus', 'jobStage', 'startOtp', 'otpVerified',
+          'completedAt', 'warrantyExpiresAt', 'scheduledDate', 'scheduledTime',
+          'extraQuoteNote', 'extraQuoteAmount', 'extraQuoteStatus', 'reworkClaimed'
+        ]) &&
         (
           (resource.data.userId == request.auth.uid && (
+            request.resource.data.bookingStatus == resource.data.bookingStatus ||
             (resource.data.bookingStatus == 'Pending' && request.resource.data.bookingStatus == 'Active') ||
             (resource.data.bookingStatus in ['Pending', 'Confirmed', 'Active'] && request.resource.data.bookingStatus == 'Cancelled')
           )) ||
           (resource.data.providerId == request.auth.uid && (
+            request.resource.data.bookingStatus == resource.data.bookingStatus ||
             (resource.data.bookingStatus == 'Pending' && request.resource.data.bookingStatus in ['Confirmed', 'Cancelled']) ||
             (resource.data.bookingStatus in ['Confirmed', 'Active'] && request.resource.data.bookingStatus in ['Completed', 'Cancelled'])
           ))

@@ -12,11 +12,13 @@ import 'package:elite_services_hub/HomeScreen.dart';
 import 'package:elite_services_hub/SignupPage.dart';
 import 'package:elite_services_hub/Customer/Screens/CustomerDashboard.dart';
 import 'package:elite_services_hub/services/auth_service.dart';
+import 'package:elite_services_hub/services/job_lifecycle_service.dart';
 import 'package:elite_services_hub/theme/app_theme.dart';
 import 'package:elite_services_hub/utils/image_utils.dart';
 import 'package:elite_services_hub/utils/validators.dart';
 import 'package:elite_services_hub/widgets/animated_button.dart';
 import 'package:elite_services_hub/widgets/app_dialogs.dart';
+import 'package:elite_services_hub/widgets/job_tracking_widgets.dart';
 
 void main() {
   setUpAll(() {
@@ -475,5 +477,68 @@ void main() {
     Scaffold darkScaffold = tester.widget<Scaffold>(find.byType(Scaffold));
     expect(darkScaffold.backgroundColor, AppColors.darkScaffold);
     expect(tester.takeException(), isNull);
+  });
+
+  group('JobLifecycleService & Tracking Components (Gaps 1-4)', () {
+    test('resolves stages, validates 4-digit OTP, and computes 7-day warranty remaining days', () {
+      expect(JobLifecycleService.resolveJobStage({'bookingStatus': 'Pending'}), 'Requested');
+      expect(JobLifecycleService.resolveJobStage({'bookingStatus': 'Active'}), 'Confirmed');
+      expect(JobLifecycleService.resolveJobStage({'bookingStatus': 'Active', 'jobStage': 'On The Way'}), 'On The Way');
+      expect(JobLifecycleService.resolveJobStage({'bookingStatus': 'Completed', 'jobStage': 'On The Way'}), 'Completed');
+
+      final otp = JobLifecycleService.generateStartOtp();
+      expect(otp.length, 4);
+      expect(JobLifecycleService.isOtpMatch('4829', ' 4829 '), isTrue);
+      expect(JobLifecycleService.isOtpMatch('4829', '1234'), isFalse);
+
+      final now = DateTime(2026, 12, 1, 12, 0);
+      final days = JobLifecycleService.warrantyDaysRemaining({
+        'bookingStatus': 'Completed',
+        'warrantyExpiresAt': now.add(const Duration(days: 5)).toIso8601String(),
+      }, now: now);
+      expect(days, 5);
+    });
+
+    testWidgets('renders Live Progress, Arrival OTP, Extra Quote, and Warranty cards cleanly', (tester) async {
+      final now = DateTime.now();
+      final booking = <String, dynamic>{
+        'bookingStatus': 'Confirmed',
+        'jobStage': 'On The Way',
+        'startOtp': '7391',
+        'otpVerified': false,
+        'extraQuoteNote': 'Original AC Capacitor',
+        'extraQuoteAmount': 1200,
+        'extraQuoteStatus': 'Pending',
+      };
+      final completedBooking = <String, dynamic>{
+        'bookingStatus': 'Completed',
+        'warrantyExpiresAt': now.add(const Duration(days: 6)).toIso8601String(),
+      };
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                children: [
+                  JobStageTimeline(booking: booking),
+                  CustomerOtpBadge(booking: booking),
+                  ExtraQuoteBanner(booking: booking, onRespond: (_) {}),
+                  WarrantyBadgeCard(booking: completedBooking, onClaimRework: () {}),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('7391'), findsOneWidget);
+      expect(find.text('Approve Quote'), findsOneWidget);
+      expect(find.text('Claim Rework'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

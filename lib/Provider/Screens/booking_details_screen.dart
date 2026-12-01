@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../services/firestore_service.dart';
+import '../../services/job_lifecycle_service.dart';
 import '../../utils/validators.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/job_tracking_widgets.dart';
+import '../../widgets/provider_job_actions.dart';
 import 'package:intl/intl.dart';
 
 class BookingDetailsScreen extends StatefulWidget {
@@ -14,13 +17,19 @@ class BookingDetailsScreen extends StatefulWidget {
 
 class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
   final FirestoreService _firestoreService = FirestoreService();
+  final JobLifecycleService _jobService = JobLifecycleService();
   final Set<String> _updatingBookingIds = <String>{};
 
-  Future<void> _updateStatus(String bookingId, String newStatus, String successMessage, Color snackColor) async {
+  Future<void> _runAction(
+    String bookingId,
+    Future<void> Function() task,
+    String successMessage,
+    Color snackColor,
+  ) async {
     if (_updatingBookingIds.contains(bookingId)) return;
     setState(() => _updatingBookingIds.add(bookingId));
     try {
-      await _firestoreService.updateBookingStatus(bookingId, newStatus);
+      await task();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(successMessage), backgroundColor: snackColor),
@@ -29,13 +38,11 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not update booking: $e'), backgroundColor: Colors.red),
+          SnackBar(content: Text('$e'.replaceAll('Exception: ', '')), backgroundColor: Colors.red),
         );
       }
     } finally {
-      if (mounted) {
-        setState(() => _updatingBookingIds.remove(bookingId));
-      }
+      if (mounted) setState(() => _updatingBookingIds.remove(bookingId));
     }
   }
 
@@ -228,55 +235,73 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: primaryColor),
                 ),
               ),
+            JobStageTimeline(booking: booking),
+            ExtraQuoteBanner(booking: booking),
+            WarrantyBadgeCard(booking: booking),
             const SizedBox(height: 10),
             Align(
               alignment: Alignment.centerRight,
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                alignment: WrapAlignment.end,
-                children: [
-                  if (status.toLowerCase() == 'pending') ...[
-                    OutlinedButton(
-                      onPressed: _updatingBookingIds.contains(booking['id'])
-                          ? null
-                          : () => _updateStatus(
-                                booking['id'].toString(),
-                                'Cancelled',
-                                'Booking declined.',
-                                Colors.red,
-                              ),
-                      style: OutlinedButton.styleFrom(foregroundColor: cancelledColor),
-                      child: const Text("Decline"),
+              child: ProviderJobActionBar(
+                booking: booking,
+                isBusy: _updatingBookingIds.contains(booking['id']),
+                onDecline: () => _runAction(
+                  booking['id'].toString(),
+                  () => _firestoreService.updateBookingStatus(booking['id'].toString(), 'Cancelled'),
+                  'Booking declined.',
+                  Colors.red,
+                ),
+                onAccept: () => _runAction(
+                  booking['id'].toString(),
+                  () => _jobService.advanceStage(
+                    bookingId: booking['id'].toString(),
+                    newStage: 'Confirmed',
+                    newBookingStatus: 'Confirmed',
+                  ),
+                  'Booking accepted & Arrival OTP generated!',
+                  Colors.green,
+                ),
+                onMarkOnTheWay: () => _runAction(
+                  booking['id'].toString(),
+                  () => _jobService.advanceStage(
+                    bookingId: booking['id'].toString(),
+                    newStage: 'On The Way',
+                  ),
+                  'Customer notified: You are On The Way!',
+                  primaryColor,
+                ),
+                onVerifyOtpStart: () async {
+                  final otp = await ProviderJobDialogs.showOtpVerifyDialog(context);
+                  if (otp == null || otp.isEmpty) return;
+                  await _runAction(
+                    booking['id'].toString(),
+                    () => _jobService.verifyOtpAndStartJob(
+                      bookingId: booking['id'].toString(),
+                      enteredOtp: otp,
                     ),
-                    ElevatedButton(
-                      onPressed: _updatingBookingIds.contains(booking['id'])
-                          ? null
-                          : () => _updateStatus(
-                                booking['id'].toString(),
-                                'Confirmed',
-                                'Booking accepted!',
-                                Colors.green,
-                              ),
-                      style: ElevatedButton.styleFrom(backgroundColor: primaryColor),
-                      child: const Text("Accept", style: TextStyle(color: Colors.white)),
+                    'OTP Verified! Work started.',
+                    Colors.green,
+                  );
+                },
+                onSendExtraQuote: () async {
+                  final quote = await ProviderJobDialogs.showExtraQuoteDialog(context);
+                  if (quote == null) return;
+                  await _runAction(
+                    booking['id'].toString(),
+                    () => _jobService.sendExtraPartsQuote(
+                      bookingId: booking['id'].toString(),
+                      note: quote.note,
+                      amount: quote.amount,
                     ),
-                  ] else if (status.toLowerCase() == 'active' || status.toLowerCase() == 'confirmed') ...[
-                    ElevatedButton.icon(
-                      onPressed: _updatingBookingIds.contains(booking['id'])
-                          ? null
-                          : () => _updateStatus(
-                                booking['id'].toString(),
-                                'Completed',
-                                'Booking marked Completed!',
-                                Colors.green,
-                              ),
-                      icon: const Icon(Icons.check_circle_outline, size: 16, color: Colors.white),
-                      label: const Text("Mark Completed", style: TextStyle(color: Colors.white)),
-                      style: ElevatedButton.styleFrom(backgroundColor: confirmedColor),
-                    ),
-                  ],
-                ],
+                    'Extra parts quote sent to customer for approval.',
+                    primaryColor,
+                  );
+                },
+                onMarkCompleted: () => _runAction(
+                  booking['id'].toString(),
+                  () => _jobService.completeJobWithWarranty(booking['id'].toString()),
+                  'Completed! 7-Day Warranty activated.',
+                  Colors.green,
+                ),
               ),
             ),
           ],
@@ -294,12 +319,14 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
         children: [
           SizedBox(
             width: 110,
-            child: Text(
-              label,
-              style: const TextStyle(
-                fontWeight: FontWeight.w500,
-                fontSize: 13.5,
-                color: Colors.black54,
+            child: Builder(
+              builder: (context) => Text(
+                label,
+                style: TextStyle(
+                  fontWeight: FontWeight.w500,
+                  fontSize: 13.5,
+                  color: AppTheme.mutedTextColor(context),
+                ),
               ),
             ),
           ),

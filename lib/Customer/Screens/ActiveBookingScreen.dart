@@ -7,6 +7,9 @@ import '../../widgets/animated_button.dart';
 import '../../widgets/app_dialogs.dart';
 import '../../widgets/app_motion.dart';
 import '../../services/firestore_service.dart';
+import '../../services/job_lifecycle_service.dart';
+import '../../widgets/complaint_dialog.dart';
+import '../../widgets/job_tracking_widgets.dart';
 import '../../models/complaint.dart';
 import '../../utils/image_utils.dart';
 import '../../utils/validators.dart';
@@ -21,6 +24,7 @@ class ActiveBookingScreen extends StatefulWidget {
 
 class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
   final FirestoreService _firestoreService = FirestoreService();
+  final JobLifecycleService _jobService = JobLifecycleService();
   final String currentUserId = FirebaseAuth.instance.currentUser?.uid ?? '';
 
   // --- Unified animated delete confirmation popup ---
@@ -485,6 +489,16 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.poppins(fontSize: 13, color: AppTheme.textColor(context)),
             ),
+            JobStageTimeline(booking: booking),
+            CustomerOtpBadge(booking: booking),
+            ExtraQuoteBanner(
+              booking: booking,
+              onRespond: (approved) => _respondExtraQuote(booking['id']?.toString() ?? '', approved),
+            ),
+            WarrantyBadgeCard(
+              booking: booking,
+              onClaimRework: () => _showWarrantyReworkDialog(booking),
+            ),
             const SizedBox(height: 12),
             Align(
               alignment: Alignment.centerRight,
@@ -597,10 +611,68 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
     );
   }
 
+  Future<void> _respondExtraQuote(String bookingId, bool approved) async {
+    if (bookingId.isEmpty) return;
+    try {
+      await _jobService.respondToExtraQuote(bookingId: bookingId, approved: approved);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(approved ? 'Extra parts quote approved.' : 'Extra parts quote rejected.'),
+            backgroundColor: approved ? Colors.green : Colors.orange,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red));
+      }
+    }
+  }
+
+  void _showWarrantyReworkDialog(Map<String, dynamic> booking) {
+    final noteCtrl = TextEditingController();
+    AppDialogs.showAnimated(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Text('Claim 7-Day Warranty Rework', style: GoogleFonts.poppins(fontWeight: FontWeight.bold, fontSize: 16)),
+        content: TextField(
+          controller: noteCtrl,
+          maxLines: 3,
+          decoration: const InputDecoration(hintText: 'Describe the recurring issue for free rework...'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () async {
+              final text = noteCtrl.text.trim();
+              if (text.isEmpty) return;
+              Navigator.pop(ctx);
+              try {
+                await _jobService.claimWarrantyRework(booking: booking, issueNote: text);
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Warranty rework request submitted!'), backgroundColor: Colors.green),
+                  );
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red));
+                }
+              }
+            },
+            child: const Text('Submit Claim'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _showComplaintDialog(Map<String, dynamic> booking) {
     AppDialogs.showAnimated(
       context: context,
-      builder: (_) => _ComplaintDialog(
+      builder: (_) => BookingComplaintDialog(
         booking: booking,
         firestoreService: _firestoreService,
         onSubmitted: () {
@@ -836,152 +908,6 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
         height: 90,
         child: const Icon(Icons.image, color: Colors.grey),
       ),
-    );
-  }
-}
-
-class _ComplaintDialog extends StatefulWidget {
-  final Map<String, dynamic> booking;
-  final FirestoreService firestoreService;
-  final VoidCallback onSubmitted;
-
-  const _ComplaintDialog({
-    required this.booking,
-    required this.firestoreService,
-    required this.onSubmitted,
-  });
-
-  @override
-  State<_ComplaintDialog> createState() => _ComplaintDialogState();
-}
-
-class _ComplaintDialogState extends State<_ComplaintDialog> {
-  final TextEditingController _reasonCtrl = TextEditingController();
-  String _selectedCategory = 'Service Quality Issue';
-  bool _requestRefund = false;
-  bool _submitting = false;
-
-  final List<String> _categories = [
-    'Service Quality Issue',
-    'Provider No-Show / Late',
-    'Billing / Overcharged',
-    'Damaged Belongings',
-    'Unprofessional Behavior',
-    'Other Issue'
-  ];
-
-  @override
-  void dispose() {
-    _reasonCtrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    final reason = _reasonCtrl.text.trim();
-    if (reason.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please describe the issue in detail.')),
-      );
-      return;
-    }
-    setState(() => _submitting = true);
-    try {
-      final formattedSubject = _requestRefund
-          ? '[REFUND REQUEST] $_selectedCategory'
-          : _selectedCategory;
-      await widget.firestoreService.submitComplaint(
-        bookingId: widget.booking['id']?.toString() ?? '',
-        subject: formattedSubject,
-        reason: reason,
-        providerId: widget.booking['providerId']?.toString() ?? '',
-        serviceTitle: widget.booking['title']?.toString() ?? '',
-      );
-      if (mounted) Navigator.pop(context);
-      widget.onSubmitted();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _submitting = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: Row(
-        children: [
-          const Icon(Icons.gavel_rounded, color: Colors.orange, size: 22),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text('Raise Dispute / Issue', style: GoogleFonts.poppins(fontWeight: FontWeight.bold, fontSize: 16)),
-          ),
-        ],
-      ),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Dispute Category', style: GoogleFonts.poppins(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey.shade700)),
-            const SizedBox(height: 6),
-            DropdownButtonFormField<String>(
-              value: _selectedCategory,
-              isExpanded: true,
-              decoration: InputDecoration(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-              ),
-              items: _categories.map((cat) => DropdownMenuItem(value: cat, child: Text(cat, style: const TextStyle(fontSize: 13)))).toList(),
-              onChanged: (val) {
-                if (val != null) setState(() => _selectedCategory = val);
-              },
-            ),
-            const SizedBox(height: 14),
-            Text('Issue Description', style: GoogleFonts.poppins(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey.shade700)),
-            const SizedBox(height: 6),
-            TextField(
-              controller: _reasonCtrl,
-              maxLines: 3,
-              decoration: InputDecoration(
-                hintText: 'Clearly explain what went wrong and your preferred resolution...',
-                hintStyle: const TextStyle(fontSize: 12, color: Colors.grey),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.amber.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.amber.shade300),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              child: CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                title: Text('Request Admin Refund Review', style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: FontWeight.w600)),
-                subtitle: const Text('Admin will mediate and process reversal if valid.', style: TextStyle(fontSize: 11, color: Colors.grey)),
-                value: _requestRefund,
-                onChanged: (val) => setState(() => _requestRefund = val ?? false),
-                controlAffinity: ListTileControlAffinity.leading,
-              ),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(onPressed: _submitting ? null : () => Navigator.pop(context), child: const Text('Cancel')),
-        ElevatedButton(
-          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF00675B), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-          onPressed: _submitting ? null : _submit,
-          child: Text(_submitting ? 'Submitting...' : 'Submit Dispute', style: const TextStyle(color: Colors.white)),
-        ),
-      ],
     );
   }
 }

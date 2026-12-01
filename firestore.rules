@@ -57,9 +57,16 @@ service cloud.firestore {
         request.resource.data.role == resource.data.role &&
         request.resource.data.get('isSuspended', false) == resource.data.get('isSuspended', false) &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'name', 'phone', 'profileImage', 'isOnline', 'lastSeen', 'favorites'
+          'name', 'phone', 'profileImage', 'isOnline', 'lastSeen', 'favorites',
+          'kycCnicLast4', 'kycSkillTitle', 'kycDocBase64', 'kycSubmittedAt',
+          'kycStatus', 'portfolioImages'
         ]) &&
-        validOptionalBase64(request.resource.data, 'profileImage')
+        (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['kycStatus']) ||
+          request.resource.data.kycStatus == 'Pending'
+        ) &&
+        validOptionalBase64(request.resource.data, 'profileImage') &&
+        validOptionalBase64(request.resource.data, 'kycDocBase64')
       );
       allow delete: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
     }
@@ -70,7 +77,11 @@ service cloud.firestore {
       allow create, update: if isAdmin() || (
         isActiveUser() &&
         request.auth.uid == userId &&
-        !request.resource.data.keys().hasAny(['email', 'phone']) &&
+        !request.resource.data.keys().hasAny(['email', 'phone', 'kycDocBase64', 'kycCnicLast4']) &&
+        (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['kycStatus']) ||
+          request.resource.data.kycStatus == 'Pending'
+        ) &&
         validOptionalBase64(request.resource.data, 'profileImage')
       );
       allow delete: if isAdmin() || (isSignedIn() && request.auth.uid == userId);

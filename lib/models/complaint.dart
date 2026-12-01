@@ -10,6 +10,7 @@ class Complaint {
   final String? adminResponse;
   final String status;
   final String? serviceTitle;
+  final String? evidenceImageBase64;
   final DateTime? createdAt;
 
   Complaint({
@@ -22,6 +23,7 @@ class Complaint {
     this.adminResponse,
     this.status = 'Open',
     this.serviceTitle,
+    this.evidenceImageBase64,
     this.createdAt,
   });
 
@@ -43,6 +45,7 @@ class Complaint {
       adminResponse: json['admin_response'] ?? json['adminResponse'],
       status: json['status']?.toString() ?? 'Open',
       serviceTitle: json['service_title']?.toString() ?? json['serviceTitle']?.toString(),
+      evidenceImageBase64: json['evidence_image_base64']?.toString(),
       createdAt: parseDate(json['created_at'] ?? json['createdAt']),
     );
   }
@@ -57,5 +60,6 @@ class Complaint {
     'admin_response': adminResponse,
     'status': status,
     if (serviceTitle != null) 'service_title': serviceTitle,
+    if (evidenceImageBase64 != null) 'evidence_image_base64': evidenceImageBase64,
   };
 }

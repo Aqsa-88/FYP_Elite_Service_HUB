@@ -577,6 +577,13 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                       onPressed: () => _showComplaintDialog(booking),
                     ),
                   ],
+                  if (status == 'Cancelled') ...[
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.pushNamed(context, '/ListingScreen'),
+                      icon: const Icon(Icons.swap_horiz_rounded, size: 16),
+                      label: const Text('Find Backup Provider'),
+                    ),
+                  ],
                   if (status == 'Completed') ...[
                     AnimatedButton(
                       onPressed: () {
@@ -600,6 +607,13 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                       tooltip: 'Report Issue',
                       icon: const Icon(Icons.flag_outlined, color: Colors.red),
                       onPressed: () => _showComplaintDialog(booking),
+                    ),
+                  ],
+                  if (status == 'Cancelled') ...[
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.pushNamed(context, '/ListingScreen'),
+                      icon: const Icon(Icons.swap_horiz_rounded, size: 16),
+                      label: const Text('Find Backup Provider'),
                     ),
                   ],
                 ],

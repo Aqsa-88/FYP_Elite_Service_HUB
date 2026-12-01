@@ -5,9 +5,11 @@ import 'package:intl/intl.dart';
 import '../../models/service_model.dart';
 import '../../models/feedback.dart';
 import '../../services/firestore_service.dart';
+import '../../services/provider_trust_service.dart';
 import '../../utils/image_utils.dart';
 import '../../utils/validators.dart';
 import '../../widgets/animated_button.dart';
+import '../../widgets/provider_trust_widgets.dart';
 import '../../theme/app_theme.dart';
 
 class ServiceDetailsScreen extends StatefulWidget {
@@ -24,9 +26,11 @@ class ServiceDetailsScreen extends StatefulWidget {
 
 class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
   final FirestoreService _firestoreService = FirestoreService();
+  final ProviderTrustService _trustService = ProviderTrustService();
   String _providerName = 'Loading...';
   String? _providerImage;
   String? _providerPhone;
+  ProviderTrustSummary _trustSummary = const ProviderTrustSummary();
   DateTime? _selectedDate;
   String? _selectedSlot;
 
@@ -39,11 +43,13 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
   void _fetchProviderInfo() async {
     try {
       final userData = await _firestoreService.getUserData(widget.service.providerId);
-      if (mounted && userData != null) {
+      final trust = await _trustService.fetchSummary(widget.service.providerId);
+      if (mounted) {
         setState(() {
-          _providerName = userData['name'] ?? 'Provider';
-          _providerImage = userData['profileImage']?.toString();
-          _providerPhone = userData['phone']?.toString();
+          _providerName = userData?['name'] ?? 'Provider';
+          _providerImage = userData?['profileImage']?.toString();
+          _providerPhone = userData?['phone']?.toString();
+          _trustSummary = trust;
         });
       }
     } catch (e) {
@@ -359,75 +365,76 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
           child: Padding(
             padding: const EdgeInsets.all(12.0),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                CircleAvatar(
-                  radius: 25,
-                  backgroundColor: const Color(0xFFCAEEEF),
-                  backgroundImage: ImageUtils.safeImageProvider(_providerImage),
-                  child: ImageUtils.safeImageProvider(_providerImage) == null
-                      ? const Icon(Icons.person, color: Color(0xFF00675B))
-                      : null,
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _providerName,
-                        style: GoogleFonts.poppins(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14.5,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                      Row(
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 25,
+                      backgroundColor: const Color(0xFFCAEEEF),
+                      backgroundImage: ImageUtils.safeImageProvider(_providerImage),
+                      child: ImageUtils.safeImageProvider(_providerImage) == null
+                          ? const Icon(Icons.person, color: Color(0xFF00675B))
+                          : null,
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.verified, size: 14, color: Color(0xFF00675B)),
-                          const SizedBox(width: 4),
                           Text(
-                            "Verified Service Partner",
-                            style: GoogleFonts.poppins(fontSize: 11.5, color: const Color(0xFF00675B), fontWeight: FontWeight.w600),
+                            _providerName,
+                            style: GoogleFonts.poppins(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14.5,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 4),
+                          ProviderTierBadge(
+                            rating: widget.service.rating,
+                            kycVerified: _trustSummary.isKycVerified,
+                            skillTitle: _trustSummary.kycSkillTitle,
                           ),
                         ],
                       ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.chat_bubble_outline, color: Color(0xFF00675B)),
-                  onPressed: () {
-                    Navigator.pushNamed(
-                      context,
-                      '/ChatScreen',
-                      arguments: {
-                        'receiverId': widget.service.providerId,
-                        'receiverName': _providerName,
-                        'receiverImage': _providerImage,
-                        'serviceId': widget.service.id,
-                        'serviceTitle': widget.service.title,
+                    ),
+                    IconButton(
+                      icon: Icon(Icons.chat_bubble_outline, color: AppTheme.accentColor(context)),
+                      onPressed: () {
+                        Navigator.pushNamed(
+                          context,
+                          '/ChatScreen',
+                          arguments: {
+                            'receiverId': widget.service.providerId,
+                            'receiverName': _providerName,
+                            'receiverImage': _providerImage,
+                            'serviceId': widget.service.id,
+                            'serviceTitle': widget.service.title,
+                          },
+                        );
                       },
-                    );
-                  },
+                    ),
+                    IconButton(
+                      icon: Icon(Icons.call_outlined, color: AppTheme.accentColor(context)),
+                      onPressed: () {
+                        final phoneText = (_providerPhone != null && _providerPhone!.isNotEmpty)
+                            ? 'Provider Phone: $_providerPhone'
+                            : 'Phone number not listed. Please use Chat.';
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(phoneText)),
+                        );
+                      },
+                    ),
+                  ],
                 ),
-                IconButton(
-                  icon: const Icon(Icons.call_outlined, color: Color(0xFF00675B)),
-                  onPressed: () {
-                    final phoneText = (_providerPhone != null && _providerPhone!.isNotEmpty)
-                        ? 'Provider Phone: $_providerPhone'
-                        : 'Phone number not listed. Please use Chat.';
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(phoneText)),
-                    );
-                  },
-                ),
-            ],
+                ProviderPortfolioGallery(images: _trustSummary.portfolioImages),
+              ],
+            ),
           ),
         ),
-      ),
     ],
   );
 }

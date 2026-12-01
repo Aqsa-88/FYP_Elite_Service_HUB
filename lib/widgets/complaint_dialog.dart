@@ -1,7 +1,10 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
 import '../services/firestore_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/image_utils.dart';
 
 /// Modal dialog allowing customers to raise structured disputes or refund requests.
 class BookingComplaintDialog extends StatefulWidget {
@@ -23,6 +26,7 @@ class BookingComplaintDialog extends StatefulWidget {
 class _BookingComplaintDialogState extends State<BookingComplaintDialog> {
   final TextEditingController _reasonCtrl = TextEditingController();
   String _selectedCategory = 'Service Quality Issue';
+  String _evidenceBase64 = '';
   bool _requestRefund = false;
   bool _submitting = false;
 
@@ -60,6 +64,7 @@ class _BookingComplaintDialogState extends State<BookingComplaintDialog> {
         reason: reason,
         providerId: widget.booking['providerId']?.toString() ?? '',
         serviceTitle: widget.booking['title']?.toString() ?? '',
+        evidenceImageBase64: _evidenceBase64.isNotEmpty ? _evidenceBase64 : null,
       );
       if (mounted) Navigator.pop(context);
       widget.onSubmitted();
@@ -136,6 +141,36 @@ class _BookingComplaintDialogState extends State<BookingComplaintDialog> {
                 hintStyle: TextStyle(fontSize: 12, color: AppTheme.mutedTextColor(context)),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                OutlinedButton.icon(
+                  onPressed: _submitting
+                      ? null
+                      : () async {
+                          final picked = await ImagePicker().pickImage(
+                            source: ImageSource.gallery,
+                            maxWidth: 600,
+                            maxHeight: 600,
+                            imageQuality: 65,
+                          );
+                          if (picked != null) {
+                            final bytes = await picked.readAsBytes();
+                            if (mounted) setState(() => _evidenceBase64 = base64Encode(bytes));
+                          }
+                        },
+                  icon: Icon(_evidenceBase64.isEmpty ? Icons.add_photo_alternate_outlined : Icons.check_circle, size: 16),
+                  label: Text(_evidenceBase64.isEmpty ? 'Attach Photo (Optional)' : 'Photo Attached'),
+                ),
+                if (_evidenceBase64.isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: ImageUtils.buildImage(_evidenceBase64, width: 38, height: 38, fit: BoxFit.cover),
+                  ),
+                ],
+              ],
             ),
             const SizedBox(height: 12),
             Container(

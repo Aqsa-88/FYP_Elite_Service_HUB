@@ -5,9 +5,11 @@ import 'custom_nav_bar.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../services/auth_service.dart';
 import '../../services/firestore_service.dart';
+import '../../services/provider_trust_service.dart';
 import '../../utils/image_utils.dart';
 import '../../widgets/animated_button.dart';
 import '../../widgets/profile_security_dialogs.dart';
+import '../../widgets/provider_trust_widgets.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../theme/app_theme.dart';
 
@@ -21,7 +23,11 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   int _selectedIndex = 4;
   final AuthService _authService = AuthService();
+  final ProviderTrustService _trustService = ProviderTrustService();
   bool _isLoading = true;
+  String _kycStatus = 'None';
+  String? _kycSkill;
+  List<String> _portfolio = [];
 
   void _onItemTapped(int index) {
     setState(() => _selectedIndex = index);
@@ -62,11 +68,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (user != null) {
         final doc = await _authService.getUserDetails(user.uid);
         if (doc != null) {
+          final rawPort = doc['portfolioImages'];
           setState(() {
             _userName = doc['name'] ?? "No Name";
             _email = doc['email'] ?? user.email ?? "No Email";
             _phoneNumber = doc['phone'] ?? "No Phone";
-            _profileImageUrl = doc['profileImage']; 
+            _profileImageUrl = doc['profileImage'];
+            _kycStatus = (doc['kycStatus'] ?? 'None').toString();
+            _kycSkill = doc['kycSkillTitle']?.toString();
+            _portfolio = rawPort is List
+                ? rawPort.map((e) => e.toString()).where((s) => s.isNotEmpty).toList()
+                : [];
             
             _nameController.text = _userName;
             _emailController.text = _email;
@@ -300,7 +312,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       },
                     ),
 
-                    const SizedBox(height: 28),
+                    ProviderTrustSetupCard(
+                      kycStatus: _kycStatus,
+                      initialSkill: _kycSkill,
+                      initialPortfolio: _portfolio,
+                      trustService: _trustService,
+                      onUpdated: _fetchUserData,
+                    ),
+
+                    const SizedBox(height: 24),
 
                     Center(
                       child: Padding(

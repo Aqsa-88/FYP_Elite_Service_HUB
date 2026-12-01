@@ -13,12 +13,14 @@ import 'package:elite_services_hub/SignupPage.dart';
 import 'package:elite_services_hub/Customer/Screens/CustomerDashboard.dart';
 import 'package:elite_services_hub/services/auth_service.dart';
 import 'package:elite_services_hub/services/job_lifecycle_service.dart';
+import 'package:elite_services_hub/services/provider_trust_service.dart';
 import 'package:elite_services_hub/theme/app_theme.dart';
 import 'package:elite_services_hub/utils/image_utils.dart';
 import 'package:elite_services_hub/utils/validators.dart';
 import 'package:elite_services_hub/widgets/animated_button.dart';
 import 'package:elite_services_hub/widgets/app_dialogs.dart';
 import 'package:elite_services_hub/widgets/job_tracking_widgets.dart';
+import 'package:elite_services_hub/widgets/provider_trust_widgets.dart';
 
 void main() {
   setUpAll(() {
@@ -538,6 +540,41 @@ void main() {
       expect(find.text('7391'), findsOneWidget);
       expect(find.text('Approve Quote'), findsOneWidget);
       expect(find.text('Claim Rework'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('ProviderTrustService & Badges (Gaps 9-12)', () {
+    test('computes Gold Pro, KYC Verified, and Rising Star tiers accurately', () {
+      final gold = ProviderTrustService.computeProviderTier(rating: 4.8, kycVerified: true);
+      expect(gold.isGold, isTrue);
+      expect(gold.label, contains('Gold Pro'));
+
+      final verified = ProviderTrustService.computeProviderTier(rating: 4.1, kycVerified: true);
+      expect(verified.isGold, isFalse);
+      expect(verified.label, 'KYC Verified Partner');
+
+      final rising = ProviderTrustService.computeProviderTier(rating: 4.3, kycVerified: false);
+      expect(rising.label, 'Rising Star Partner');
+    });
+
+    testWidgets('ProviderTierBadge renders skill tag and tier badge cleanly', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const Scaffold(
+            body: ProviderTierBadge(
+              rating: 4.9,
+              kycVerified: true,
+              skillTitle: 'Master Electrician',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Gold Pro • KYC Verified'), findsOneWidget);
+      expect(find.text('Master Electrician'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

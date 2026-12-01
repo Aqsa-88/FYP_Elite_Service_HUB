@@ -977,6 +977,7 @@ class FirestoreService {
     required String reason,
     required String providerId,
     String serviceTitle = '',
+    String? evidenceImageBase64,
   }) async {
     final user = _auth.currentUser;
     if (user == null) throw Exception('User not logged in');
@@ -1003,6 +1004,8 @@ class FirestoreService {
       'customer_id': user.uid,
       'provider_id': providerId,
       'service_title': serviceTitle,
+      if (evidenceImageBase64 != null && evidenceImageBase64.trim().isNotEmpty)
+        'evidence_image_base64': evidenceImageBase64,
       'status': 'Open',
       'admin_response': null,
       'created_at': FieldValue.serverTimestamp(),

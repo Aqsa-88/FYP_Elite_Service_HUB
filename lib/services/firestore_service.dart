@@ -113,7 +113,11 @@ class FirestoreService {
         'updated_date': FieldValue.serverTimestamp(),
       };
 
-      if ((service.approvedStatus ?? '').trim().toLowerCase() == 'rejected') {
+      final currentApproval = (service.approvedStatus ?? '').trim().toLowerCase();
+      final requiresReapproval = currentApproval == 'rejected' ||
+          currentApproval == 'approved' ||
+          currentApproval == 'active';
+      if (requiresReapproval) {
         data['approved_status'] = 'Pending';
         data['is_active'] = false;
         data['rejection_reason'] = '';
@@ -125,6 +129,19 @@ class FirestoreService {
       }
 
       await _firestore.collection(servicesCollection).doc(service.id).update(data);
+
+      if (currentApproval == 'approved' || currentApproval == 'active') {
+        final adminUid = await getAdminUid();
+        if (adminUid != null) {
+          await sendNotification(
+            adminUid,
+            'Edited Service Needs Re-Approval',
+            '"${service.title}" was edited and moved to Pending review.',
+            'service_approval',
+            {'serviceId': service.id},
+          );
+        }
+      }
     } catch (e) {
       debugPrint("❌ Error updating service: $e");
       rethrow;
@@ -1102,13 +1119,32 @@ class FirestoreService {
     try {
       final docRef = _firestore.collection('bookings').doc(bookingId);
       final snap = await docRef.get();
+      final data = snap.data();
+      final prevStatus = (data?['bookingStatus'] ?? '').toString().trim().toLowerCase();
+      final wasPaid = (data?['paymentStatus'] ?? '').toString().trim().toLowerCase() == 'paid' ||
+          prevStatus == 'active' ||
+          prevStatus == 'confirmed';
+      final isCancellingPaid = newStatus.toLowerCase() == 'cancelled' && wasPaid;
+
       await docRef.update({
         'bookingStatus': newStatus,
+        if (isCancellingPaid) 'paymentStatus': 'Refund Requested',
       });
-      if (snap.exists) {
-        final data = snap.data()!;
+      if (snap.exists && data != null) {
         if (newStatus.toLowerCase() == 'cancelled') {
           await _releaseBookingSlot(data);
+        }
+        if (isCancellingPaid) {
+          final adminUid = await getAdminUid();
+          if (adminUid != null) {
+            await sendNotification(
+              adminUid,
+              'Paid Booking Cancelled — Refund Review',
+              'Booking "${data['title'] ?? bookingId}" was cancelled after payment. Review and issue refund in Admin Portal.',
+              'complaint',
+              {'bookingId': bookingId},
+            );
+          }
         }
         final currentUid = _auth.currentUser?.uid;
         final targetUid = currentUid == data['userId'] ? data['providerId'] : data['userId'];
@@ -1257,6 +1293,25 @@ class FirestoreService {
       rawCode: promoCode ?? '',
       grossAmount: baseGross,
     );
+    if (promoRes.isValid) {
+      final priorBookings = await _firestore
+          .collection('bookings')
+          .where('userId', isEqualTo: user.uid)
+          .limit(50)
+          .get();
+      final redeemCheck = AppValidators.canRedeemPromoCode(
+        rawCode: promoRes.code,
+        userBookings: priorBookings.docs
+            .where((d) => d.id != bookingId)
+            .map((d) => (
+                  promoCode: d.data()['promoCode']?.toString(),
+                  status: (d.data()['bookingStatus'] ?? 'Pending').toString(),
+                )),
+      );
+      if (!redeemCheck.allowed) {
+        throw Exception(redeemCheck.reason ?? 'Promo code cannot be applied to this booking.');
+      }
+    }
     final effectiveGross = promoRes.isValid
         ? ((baseGross - promoRes.discountAmount) > 0 ? (baseGross - promoRes.discountAmount) : 0.0)
         : baseGross;

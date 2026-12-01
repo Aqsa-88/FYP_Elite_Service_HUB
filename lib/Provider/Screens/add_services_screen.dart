@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../../widgets/animated_button.dart';
 import '../../models/service_model.dart';
 import '../../constants/app_categories.dart';
+import '../../services/category_service.dart';
 import '../../services/firestore_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/image_utils.dart';
@@ -59,9 +60,9 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
   final Color focusColor = const Color(0xFF00675B);
   final Color defaultBorderColor = Colors.grey.shade300;
 
-  final List<String> categories = AppCategories.serviceCategories;
   final List<String> priceTypes = ['Per Day', 'Per Event', 'Per Service', 'Per Ticket'];
   final List<Map<String, dynamic>> featureOptions = AppCategories.boostOptions;
+  final CategoryService _categoryService = CategoryService();
 
   final ImagePicker _picker = ImagePicker();
 
@@ -109,7 +110,9 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
     if (_editingService!.requestedBoostDays > 0) {
       _selectedFeature = _editingService!.requestedBoostDays.toString();
     }
-    _selectedCategory = categories.contains(_editingService!.categoryId) ? _editingService!.categoryId : categories.first;
+    _selectedCategory = _editingService!.categoryId.trim().isNotEmpty
+        ? _editingService!.categoryId.trim()
+        : null;
 
     // Parse Price and PriceType cleanly without duplicating PKR prefix
     try {
@@ -363,17 +366,29 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildLabel("Select Services Category"),
-              _buildHoverInput(
-                focusNode: _categoryFocus,
-                child: _buildDropdownField<String>(
-                  value: _selectedCategory,
-                  hint: "Select Category",
-                  items: categories,
-                  focusNode: _categoryFocus,
-                  onChanged: (v) => setState(() => _selectedCategory = v),
-                  validator: (v) => v == null ? 'Required' : null,
-                ),
+              _buildLabel("Select Services Category (Admin-Managed)"),
+              StreamBuilder<List<String>>(
+                stream: _categoryService.streamActiveCategories(),
+                builder: (context, catSnap) {
+                  final liveCats = catSnap.data ?? AppCategories.serviceCategories;
+                  final dropdownItems = liveCats.isNotEmpty
+                      ? liveCats
+                      : AppCategories.serviceCategories;
+                  final effectiveValue = (_selectedCategory != null && dropdownItems.contains(_selectedCategory))
+                      ? _selectedCategory
+                      : null;
+                  return _buildHoverInput(
+                    focusNode: _categoryFocus,
+                    child: _buildDropdownField<String>(
+                      value: effectiveValue,
+                      hint: dropdownItems.isEmpty ? "No active categories from Admin" : "Select Category",
+                      items: dropdownItems,
+                      focusNode: _categoryFocus,
+                      onChanged: (v) => setState(() => _selectedCategory = v),
+                      validator: (v) => v == null ? 'Required' : null,
+                    ),
+                  );
+                },
               ),
               const SizedBox(height: 15),
 

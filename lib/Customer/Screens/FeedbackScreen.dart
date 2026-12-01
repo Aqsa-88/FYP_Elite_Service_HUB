@@ -110,6 +110,10 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
         }
       }
 
+      if (effectiveBookingId.isEmpty) {
+        throw Exception('Please select a Completed booking to submit a verified review.');
+      }
+
       final feedback = FeedbackModel(
         id: '', // Auto-generated
         rating: _rating.toDouble(),

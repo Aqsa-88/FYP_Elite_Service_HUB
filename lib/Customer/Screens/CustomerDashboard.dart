@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart'; // Added for Timestamp
 import '../../models/service_model.dart';
 import '../../models/transaction_model.dart'; // Added for TransactionModel
+import '../../services/category_service.dart';
 import '../../services/firestore_service.dart';
 import '../../utils/image_utils.dart';
 import '../../utils/validators.dart';
@@ -142,21 +143,13 @@ class _CustomerDashboard extends State<CustomerDashboard> {
             ),
             const SizedBox(height: 20),
 
-            // 2. Category Grid
+            // 2. Dynamic Admin-Managed Category Grid
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16.0),
-              child: GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 10,
-                  mainAxisSpacing: 10,
-                  childAspectRatio: 1.5,
-                ),
-                itemCount: 8,
-                itemBuilder: (context, index) {
-                  final titles = [
+              child: StreamBuilder<List<String>>(
+                stream: CategoryService().streamActiveCategories(),
+                builder: (context, catSnap) {
+                  final titles = catSnap.data ?? const [
                     'Real Estate',
                     'Car Rental',
                     'House Rental',
@@ -166,33 +159,44 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                     'Visa Services',
                     'Tour Packages',
                   ];
-
-                  final imagePaths = [
-                    'assets/images/booking1.png',
-                    'assets/images/booking2.png',
-                    'assets/images/booking3.png',
-                    'assets/images/booking4.png',
-                    'assets/images/booking5.png',
-                    'assets/images/booking6.png',
-                    'assets/images/aroplan.jpeg',
-                    'assets/images/bannerpic.png',
-                  ];
-
-                  return GestureDetector(
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => ServicesListingScreen(
-                            initialCategory: titles[index],
-                          ),
+                  if (titles.isEmpty) {
+                    return const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(12),
+                        child: Text('No active categories yet.'),
+                      ),
+                    );
+                  }
+                  return GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      crossAxisSpacing: 10,
+                      mainAxisSpacing: 10,
+                      childAspectRatio: 1.5,
+                    ),
+                    itemCount: titles.length,
+                    itemBuilder: (context, index) {
+                      final catTitle = titles[index];
+                      final asset = CategoryService.assetForCategory(catTitle) ?? 'assets/images/booking1.png';
+                      return GestureDetector(
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => ServicesListingScreen(
+                                initialCategory: catTitle,
+                              ),
+                            ),
+                          );
+                        },
+                        child: CategoryGridItem(
+                          title: catTitle,
+                          imageUrl: asset,
                         ),
                       );
                     },
-                    child: CategoryGridItem(
-                      title: titles[index],
-                      imageUrl: imagePaths[index],
-                    ),
                   );
                 },
               ),

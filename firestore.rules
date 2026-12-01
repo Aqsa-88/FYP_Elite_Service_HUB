@@ -62,7 +62,9 @@ service cloud.firestore {
           'kycStatus', 'portfolioImages'
         ]) &&
         (
-          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['kycStatus']) ||
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+            'kycStatus', 'kycCnicLast4', 'kycSkillTitle', 'kycDocBase64', 'kycSubmittedAt'
+          ]) ||
           request.resource.data.kycStatus == 'Pending'
         ) &&
         validOptionalBase64(request.resource.data, 'profileImage') &&
@@ -86,12 +88,20 @@ service cloud.firestore {
         request.auth.uid == userId &&
         !request.resource.data.keys().hasAny(['email', 'phone', 'kycDocBase64', 'kycCnicLast4']) &&
         (
-          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['kycStatus']) ||
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+            'kycStatus', 'kycCnicLast4', 'kycSkillTitle', 'kycDocBase64', 'kycSubmittedAt'
+          ]) ||
           request.resource.data.kycStatus == 'Pending'
         ) &&
         validOptionalBase64(request.resource.data, 'profileImage')
       );
       allow delete: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
+    }
+
+    // Admin-Managed Service Categories: only Admin can create/edit/delete
+    match /categories/{categoryId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isAdmin();
     }
 
     // Services: strict approval gating (no self-approval or self-rating), bounded base64 & post-approval boost
@@ -100,6 +110,9 @@ service cloud.firestore {
       allow create: if isAdmin() || (
         isProvider() &&
         request.resource.data.provider_id == request.auth.uid &&
+        request.resource.data.category_id is string &&
+        request.resource.data.category_id.size() > 0 &&
+        request.resource.data.category_id.size() <= 80 &&
         request.resource.data.approved_status == 'Pending' &&
         request.resource.data.is_active == false &&
         request.resource.data.get('is_featured', false) == false &&
@@ -127,8 +140,8 @@ service cloud.firestore {
           // Provider deactivates own live listing
           (request.resource.data.approved_status == 'Inactive' &&
            request.resource.data.is_active == false) ||
-          // Provider resubmits a rejected listing back into Pending review queue
-          (resource.data.approved_status == 'Rejected' &&
+          // Provider resubmits a rejected or edited listing back into Pending review queue
+          (resource.data.approved_status in ['Rejected', 'Approved', 'Active'] &&
            request.resource.data.approved_status == 'Pending' &&
            request.resource.data.is_active == false)
         )
@@ -282,7 +295,7 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
-    // Feedbacks: verified non-self ratings (1..5) strictly on Completed bookings; Providers can only reply
+    // Feedbacks: verified non-self ratings (1..5) strictly tied to a Completed booking
     match /feedbacks/{feedbackId} {
       allow read: if isSignedIn();
       allow create: if isActiveUser() &&
@@ -292,12 +305,11 @@ service cloud.firestore {
         request.resource.data.rating >= 1 &&
         request.resource.data.rating <= 5 &&
         validOptionalBase64(request.resource.data, 'image_base64') &&
-        (
-          request.resource.data.get('booking_id', '') == '' ||
-          (exists(/databases/$(database)/documents/bookings/$(request.resource.data.booking_id)) &&
-           get(/databases/$(database)/documents/bookings/$(request.resource.data.booking_id)).data.userId == request.auth.uid &&
-           get(/databases/$(database)/documents/bookings/$(request.resource.data.booking_id)).data.bookingStatus == 'Completed')
-        );
+        request.resource.data.booking_id is string &&
+        request.resource.data.booking_id != '' &&
+        exists(/databases/$(database)/documents/bookings/$(request.resource.data.booking_id)) &&
+        get(/databases/$(database)/documents/bookings/$(request.resource.data.booking_id)).data.userId == request.auth.uid &&
+        get(/databases/$(database)/documents/bookings/$(request.resource.data.booking_id)).data.bookingStatus == 'Completed';
       allow update: if isAdmin() || (
         isActiveUser() &&
         resource.data.provider_id == request.auth.uid &&

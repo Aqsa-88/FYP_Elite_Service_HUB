@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../utils/validators.dart';
 
 typedef PayoutBalanceSummary = ({
   double totalEarned,
@@ -115,6 +116,47 @@ class PayoutService {
     }
     if (cleanNumber.length < 7) {
       throw Exception('Please enter a valid mobile wallet or IBAN number.');
+    }
+
+    // Re-verify live server earnings and block concurrent Pending requests
+    final txSnap = await _firestore
+        .collection('transactions')
+        .where('providerId', isEqualTo: user.uid)
+        .limit(50)
+        .get();
+    final payoutSnap = await _firestore
+        .collection('payout_requests')
+        .where('providerId', isEqualTo: user.uid)
+        .limit(50)
+        .get();
+
+    final existingPayouts = payoutSnap.docs.map((d) => d.data()).toList();
+    if (existingPayouts.any((p) => (p['status'] ?? '').toString().trim().toLowerCase() == 'pending')) {
+      throw Exception('You already have a pending payout request awaiting Admin processing.');
+    }
+
+    final liveEarned = AppValidators.calculateProviderEarnings(
+      txSnap.docs.map((d) {
+        final t = d.data();
+        return (
+          title: (t['title'] ?? '').toString(),
+          amount: (t['amount'] ?? '0').toString(),
+          userId: (t['userId'] ?? '').toString(),
+          providerId: t['providerId']?.toString(),
+          status: (t['status'] ?? 'Completed').toString(),
+          providerEarning: double.tryParse((t['providerEarning'] ?? '').toString()),
+        );
+      }),
+      user.uid,
+    );
+    final liveSummary = computeBalanceSummary(
+      totalEarned: liveEarned,
+      payouts: existingPayouts,
+    );
+    if (amount > liveSummary.available + 0.01) {
+      throw Exception(
+        'Requested amount exceeds verified balance (PKR ${liveSummary.available.toStringAsFixed(0)}).',
+      );
     }
 
     String providerName = user.displayName?.trim() ?? '';

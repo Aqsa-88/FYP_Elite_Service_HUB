@@ -13,6 +13,7 @@ import 'package:elite_services_hub/SignupPage.dart';
 import 'package:elite_services_hub/Customer/Screens/CustomerDashboard.dart';
 import 'package:elite_services_hub/services/auth_service.dart';
 import 'package:elite_services_hub/services/job_lifecycle_service.dart';
+import 'package:elite_services_hub/services/category_service.dart';
 import 'package:elite_services_hub/services/provider_trust_service.dart';
 import 'package:elite_services_hub/services/payout_service.dart';
 import 'package:elite_services_hub/theme/app_theme.dart';
@@ -682,6 +683,84 @@ void main() {
       expect(AuthService.remainingLockoutSeconds(email, now: t0), 30);
       AuthService.clearFailedLogins(email);
       expect(AuthService.remainingLockoutSeconds(email, now: t0), 0);
+    });
+  });
+
+  group('Admin Categories & Security Loophole Guards', () {
+    test('CategoryService uses defaults when empty and only Active categories when seeded', () {
+      expect(CategoryService.resolveActiveNames([]), AppCategories.serviceCategories);
+
+      final dynamicCats = CategoryService.resolveActiveNames([
+        {'name': 'Solar Installation', 'isActive': true},
+        {'name': 'Hidden Legacy', 'isActive': false},
+        {'name': 'AC Repair', 'isActive': true},
+      ]);
+      expect(dynamicCats, ['Solar Installation', 'AC Repair']);
+    });
+
+    test('Promo codes cannot be reused or applied after first paid booking', () {
+      final firstUse = AppValidators.canRedeemPromoCode(
+        rawCode: 'WELCOME10',
+        userBookings: const [],
+      );
+      expect(firstUse.allowed, isTrue);
+
+      final secondUseAfterPaid = AppValidators.canRedeemPromoCode(
+        rawCode: 'FIRSTORDER',
+        userBookings: [
+          (promoCode: null, status: 'Completed'),
+        ],
+      );
+      expect(secondUseAfterPaid.allowed, isFalse);
+
+      final duplicateElite = AppValidators.canRedeemPromoCode(
+        rawCode: 'ELITE500',
+        userBookings: [
+          (promoCode: 'ELITE500', status: 'Active'),
+        ],
+      );
+      expect(duplicateElite.allowed, isFalse);
+    });
+
+    test('Job completion requires Arrival OTP verification and warranty blocks double rework claim', () {
+      expect(
+        () => JobLifecycleService.validateCanCompleteJob({
+          'bookingStatus': 'Confirmed',
+          'startOtp': '4821',
+          'otpVerified': false,
+        }),
+        throwsException,
+      );
+
+      expect(
+        () => JobLifecycleService.validateCanCompleteJob({
+          'bookingStatus': 'Confirmed',
+          'startOtp': '4821',
+          'otpVerified': true,
+          'extraQuoteStatus': 'Pending',
+        }),
+        throwsException,
+      );
+
+      expect(
+        () => JobLifecycleService.validateCanCompleteJob({
+          'bookingStatus': 'Confirmed',
+          'startOtp': '4821',
+          'otpVerified': true,
+          'extraQuoteStatus': 'Approved',
+        }),
+        returnsNormally,
+      );
+
+      final now = DateTime(2026, 12, 1, 12, 0);
+      expect(
+        () => JobLifecycleService.validateWarrantyClaim({
+          'bookingStatus': 'Completed',
+          'reworkClaimed': true,
+          'warrantyExpiresAt': now.add(const Duration(days: 3)).toIso8601String(),
+        }, now: now),
+        throwsException,
+      );
     });
   });
 }

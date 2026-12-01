@@ -141,6 +141,35 @@ class AppValidators {
     }
   }
 
+  /// Prevents unlimited reuse of promo codes (1 redemption per user, first-booking check for WELCOME10/FIRSTORDER).
+  static ({bool allowed, String? reason}) canRedeemPromoCode({
+    required String rawCode,
+    required Iterable<({String? promoCode, String status})> userBookings,
+  }) {
+    final code = rawCode.trim().toUpperCase();
+    if (code.isEmpty) return (allowed: true, reason: null);
+
+    final activeOrPast = userBookings.where((b) {
+      final st = b.status.trim().toLowerCase();
+      return st != 'cancelled' && st != 'refunded';
+    });
+
+    if (activeOrPast.any((b) => (b.promoCode ?? '').trim().toUpperCase() == code)) {
+      return (allowed: false, reason: 'You have already redeemed promo code $code.');
+    }
+
+    const firstBookingOnlyCodes = {'WELCOME10', 'FIRSTORDER'};
+    if (firstBookingOnlyCodes.contains(code) &&
+        activeOrPast.any((b) {
+          final st = b.status.trim().toLowerCase();
+          return st == 'active' || st == 'confirmed' || st == 'completed';
+        })) {
+      return (allowed: false, reason: '$code is only valid on your first paid booking.');
+    }
+
+    return (allowed: true, reason: null);
+  }
+
   /// Standard fixed hourly booking slots to avoid overlapping sub-hour collisions.
   static const List<String> standardHourlySlots = [
     '09:00 AM',

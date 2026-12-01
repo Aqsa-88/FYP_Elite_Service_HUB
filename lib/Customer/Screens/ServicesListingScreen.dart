@@ -5,6 +5,7 @@ import '../../constants/app_categories.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/image_utils.dart';
 import '../../utils/validators.dart';
+import '../../services/category_service.dart';
 import '../../services/firestore_service.dart';
 import 'user_custom_nav_bar.dart';
 
@@ -17,8 +18,7 @@ class ServicesListingScreen extends StatefulWidget {
 }
 
 class _ServicesListingScreenState extends State<ServicesListingScreen> {
-  final List<String> _categories = AppCategories.listingFilters;
-  int _selectedCategoryIndex = 0;
+  String _selectedCategory = 'All';
   String _sortBy = 'Default'; // Default | PriceLow | PriceHigh | Rating
   String _selectedLocation = 'All';
   double _maxPrice = 50000;
@@ -28,6 +28,7 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
   String _searchQuery = '';
   bool _showSearch = false;
   final FirestoreService _firestoreService = FirestoreService();
+  final CategoryService _categoryService = CategoryService();
 
   double _extractPrice(String price) => AppValidators.extractNumericPrice(price);
 
@@ -35,13 +36,7 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
   void initState() {
     super.initState();
     if (widget.initialCategory != null && widget.initialCategory!.isNotEmpty) {
-      final target = widget.initialCategory!.toLowerCase();
-      final idx = _categories.indexWhere((c) {
-        final lc = c.toLowerCase();
-        return lc == target || lc.contains(target) || target.contains(lc) ||
-            (target.contains('photo') && lc.contains('photo'));
-      });
-      if (idx != -1) _selectedCategoryIndex = idx;
+      _selectedCategory = widget.initialCategory!.trim();
     }
   }
 
@@ -190,12 +185,12 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                         final activeLoc = locations.contains(_selectedLocation) ? _selectedLocation : 'All';
 
                         // Category + Saved + Location + Search Filtering Logic
-                        final selectedLabel = _categories[_selectedCategoryIndex];
+                        final selectedLabel = _selectedCategory;
                         final filteredServices = services.where((service) {
                           bool matchesCategory = true;
                           if (selectedLabel == 'Saved') {
                             matchesCategory = favoriteIds.contains(service.id);
-                          } else if (_selectedCategoryIndex != 0) {
+                          } else if (selectedLabel != 'All') {
                             matchesCategory = AppCategories.matches(service.categoryId, selectedLabel);
                           }
                           final matchesLoc = activeLoc == 'All' ||
@@ -449,40 +444,53 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
   }
 
   Widget _buildCategoryFilter() {
-    return Container(
-      height: 50,
-      margin: const EdgeInsets.only(top: 8),
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        itemCount: _categories.length,
-        itemBuilder: (context, index) {
-          bool isSelected = _selectedCategoryIndex == index;
-          return GestureDetector(
-            onTap: () => setState(() => _selectedCategoryIndex = index),
-            child: Container(
-              margin: const EdgeInsets.only(right: 12),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 0),
-              decoration: BoxDecoration(
-                color: isSelected ? const Color(0xFF00675B) : AppTheme.mintSurfaceColor(context),
-                borderRadius: BorderRadius.circular(25),
-                border: Border.all(
-                  color: isSelected ? Colors.transparent : AppTheme.accentColor(context).withValues(alpha: 0.2),
+    return StreamBuilder<List<String>>(
+      stream: _categoryService.streamActiveCategories(),
+      builder: (context, snapshot) {
+        final activeNames = snapshot.data ?? AppCategories.serviceCategories;
+        final categories = ['All', 'Saved', ...activeNames];
+        return Container(
+          height: 50,
+          margin: const EdgeInsets.only(top: 8),
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            itemCount: categories.length,
+            itemBuilder: (context, index) {
+              final label = categories[index];
+              final isSelected = label == _selectedCategory ||
+                  (label != 'All' &&
+                      label != 'Saved' &&
+                      AppCategories.matches(label, _selectedCategory) &&
+                      _selectedCategory != 'All' &&
+                      _selectedCategory != 'Saved');
+              return GestureDetector(
+                onTap: () => setState(() => _selectedCategory = label),
+                child: Container(
+                  margin: const EdgeInsets.only(right: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 0),
+                  decoration: BoxDecoration(
+                    color: isSelected ? const Color(0xFF00675B) : AppTheme.mintSurfaceColor(context),
+                    borderRadius: BorderRadius.circular(25),
+                    border: Border.all(
+                      color: isSelected ? Colors.transparent : AppTheme.accentColor(context).withValues(alpha: 0.2),
+                    ),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    label,
+                    style: GoogleFonts.poppins(
+                      fontSize: 14,
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                      color: isSelected ? Colors.white : AppTheme.accentColor(context),
+                    ),
+                  ),
                 ),
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                _categories[index],
-                style: GoogleFonts.poppins(
-                  fontSize: 14,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                  color: isSelected ? Colors.white : AppTheme.accentColor(context),
-                ),
-              ),
-            ),
-          );
-        },
-      ),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 

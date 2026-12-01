@@ -160,10 +160,39 @@ class JobLifecycleService {
     }
   }
 
+  /// Validates that Arrival OTP was verified and no Extra-Parts quote is pending before job completion.
+  static void validateCanCompleteJob(Map<String, dynamic> booking) {
+    final status = (booking['bookingStatus'] ?? '').toString().trim().toLowerCase();
+    if (status != 'confirmed' && status != 'active') {
+      throw Exception('Only active or confirmed bookings can be marked completed.');
+    }
+    final expectedOtp = (booking['startOtp'] ?? '').toString().trim();
+    if (expectedOtp.length == 4 && booking['otpVerified'] != true) {
+      throw Exception('Verify the Customer Arrival OTP before marking this job completed.');
+    }
+    if ((booking['extraQuoteStatus'] ?? '').toString().trim() == 'Pending') {
+      throw Exception('Wait for the customer to approve or reject your extra-parts quote first.');
+    }
+  }
+
+  /// Validates warranty eligibility and prevents duplicate free rework claims.
+  static void validateWarrantyClaim(Map<String, dynamic> booking, {DateTime? now}) {
+    if (booking['reworkClaimed'] == true) {
+      throw Exception('A 7-day warranty rework request was already claimed for this booking.');
+    }
+    if (warrantyDaysRemaining(booking, now: now) <= 0) {
+      throw Exception('The 7-day service warranty for this booking has expired.');
+    }
+  }
+
   /// Marks a booking Completed and activates a 7-day free rework warranty.
   Future<void> completeJobWithWarranty(String bookingId) async {
     final docRef = _firestore.collection('bookings').doc(bookingId);
     final snap = await docRef.get();
+    if (!snap.exists || snap.data() == null) {
+      throw Exception('Booking not found.');
+    }
+    validateCanCompleteJob(snap.data()!);
     final expiresAt = DateTime.now().add(const Duration(days: 7));
 
     await docRef.update({
@@ -255,6 +284,7 @@ class JobLifecycleService {
   }) async {
     final user = _auth.currentUser;
     if (user == null) throw Exception('User not logged in.');
+    validateWarrantyClaim(booking);
     final bookingId = booking['id']?.toString() ?? '';
     if (bookingId.isEmpty) throw Exception('Invalid booking.');
 

@@ -1242,4 +1242,61 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  group('QA Inspection Bug Fix Regression Tests', () {
+    testWidgets('QA-BUG-02: BookingInvoiceData grandTotal and sheet UI include tipAmount', (tester) async {
+      final inv = BookingInvoiceData.fromBooking({
+        'id': 'BK-TIP-01',
+        'title': 'Full House Cleaning',
+        'bookingStatus': 'Completed',
+        'price': 'PKR 2000',
+        'extraQuoteStatus': 'Approved',
+        'extraQuoteAmount': 250,
+        'tipAmount': 250,
+      });
+
+      expect(inv.netTotal, 2250.0);
+      expect(inv.tipAmount, 250.0);
+      expect(inv.grandTotal, 2500.0);
+      expect(inv.platformFee, 225.0); // Commission only on service + approved extra, never tip
+      expect(inv.providerShare, 2275.0);
+      expect(inv.buildShareText(), contains('Total Paid: PKR 2500'));
+
+      final pdfText = latin1.decode(PdfInvoiceGenerator.buildBookingPdfBytes(inv));
+      expect(pdfText, contains('TOTAL PAID                : PKR 2500'));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: BookingInvoiceSheet(invoice: inv),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Total Paid'), findsOneWidget);
+      expect(find.text('PKR 2500'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    test('QA-BUG-03: Working Hours validator enforces HH:MM AM/PM - HH:MM AM/PM order', () {
+      expect(AppValidators.isValidWorkingHoursRange(''), isTrue);
+      expect(AppValidators.isValidWorkingHoursRange(null), isTrue);
+      expect(AppValidators.isValidWorkingHoursRange('09:00 AM - 06:00 PM'), isTrue);
+      expect(AppValidators.isValidWorkingHoursRange('9 to 6'), isFalse);
+      expect(AppValidators.isValidWorkingHoursRange('06:00 PM - 09:00 AM'), isFalse);
+      expect(AppValidators.isValidWorkingHoursRange('09:00 AM - 09:00 AM'), isFalse);
+      expect(AppValidators.formatWorkingHoursTime(9, 0), '09:00 AM');
+      expect(AppValidators.formatWorkingHoursTime(18, 5), '06:05 PM');
+    });
+
+    test('QA-BUG-06: New payment & toolbar menu keys translate cleanly into Urdu', () {
+      expect(AppStrings.tr('Paid', languageCode: 'ur'), 'ادائیگی مکمل');
+      expect(AppStrings.tr('Unpaid', languageCode: 'ur'), 'غیر ادا شدہ');
+      expect(AppStrings.tr('More', languageCode: 'ur'), 'مزید');
+      expect(AppStrings.tr('Report Issue', languageCode: 'ur'), 'مسئلہ رپورٹ کریں');
+      expect(AppStrings.tr('Working Hours (Optional)', languageCode: 'ur'), 'کام کے اوقات (اختیاری)');
+    });
+  });
 }

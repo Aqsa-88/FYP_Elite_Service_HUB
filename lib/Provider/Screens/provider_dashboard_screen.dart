@@ -126,31 +126,76 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                         surfaceTintColor: Colors.transparent,
                         elevation: 0,
                         actions: [
-                          const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 2),
-                            child: CompactLanguageChip(),
-                          ),
                           IconButton(
-                            tooltip: isDark ? "Switch to Light Mode" : "Switch to Dark Mode",
-                            onPressed: () => ThemeController.toggleTheme(),
-                            icon: Icon(
-                              isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-                              color: fgColor,
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: "Help & FAQ Center",
-                            onPressed: () => AppHelpCenter.show(context, isProvider: true),
-                            icon: Icon(Icons.help_outline_rounded, color: fgColor),
-                          ),
-                          IconButton(
-                            tooltip: "Disputes & Complaints",
-                            onPressed: () => _showComplaintsSheet(context, user.uid),
-                            icon: Icon(Icons.report_problem_outlined, color: fgColor),
-                          ),
-                          IconButton(
+                            tooltip: AppStrings.tr('Notifications'),
                             onPressed: () => _goTo('/notification'),
                             icon: Icon(Icons.notifications_none, color: fgColor),
+                          ),
+                          PopupMenuButton<String>(
+                            tooltip: AppStrings.tr('More'),
+                            icon: Icon(Icons.more_vert_rounded, color: fgColor),
+                            onSelected: (value) {
+                              if (value == 'lang') {
+                                LocaleController.toggleLanguage();
+                              } else if (value == 'theme') {
+                                ThemeController.toggleTheme();
+                              } else if (value == 'disputes') {
+                                _showComplaintsSheet(context, user.uid);
+                              } else if (value == 'help') {
+                                AppHelpCenter.show(context, isProvider: true);
+                              }
+                            },
+                            itemBuilder: (_) => [
+                              PopupMenuItem<String>(
+                                value: 'lang',
+                                child: ListTile(
+                                  dense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  leading: const Icon(Icons.translate_rounded, size: 20),
+                                  title: Text(
+                                    context.isUrdu ? 'English' : 'اردو (RTL)',
+                                  ),
+                                ),
+                              ),
+                              PopupMenuItem<String>(
+                                value: 'theme',
+                                child: ListTile(
+                                  dense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  leading: Icon(
+                                    isDark
+                                        ? Icons.light_mode_outlined
+                                        : Icons.dark_mode_outlined,
+                                    size: 20,
+                                  ),
+                                  title: Text(
+                                    AppStrings.tr(
+                                      isDark
+                                          ? 'Switch to Light Mode'
+                                          : 'Switch to Dark Mode',
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              PopupMenuItem<String>(
+                                value: 'disputes',
+                                child: ListTile(
+                                  dense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  leading: const Icon(Icons.report_problem_outlined, size: 20),
+                                  title: Text(AppStrings.tr('Disputes')),
+                                ),
+                              ),
+                              PopupMenuItem<String>(
+                                value: 'help',
+                                child: ListTile(
+                                  dense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  leading: const Icon(Icons.help_outline_rounded, size: 20),
+                                  title: Text(AppStrings.tr('Help & FAQ Center')),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),

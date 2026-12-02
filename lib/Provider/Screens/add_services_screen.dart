@@ -11,6 +11,7 @@ import '../../services/firestore_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/image_utils.dart';
 import '../../utils/validators.dart';
+import '../../utils/app_strings.dart';
 
 class AddServicesScreen extends StatefulWidget {
   final ServiceModel? existingService;
@@ -227,6 +228,36 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
         );
       }
     }
+  }
+
+  Future<void> _selectWorkingHours(BuildContext context) async {
+    final start = await showTimePicker(
+      context: context,
+      helpText: AppStrings.tr('Select Start Time'),
+      initialTime: const TimeOfDay(hour: 9, minute: 0),
+    );
+    if (start == null || !context.mounted) return;
+
+    final end = await showTimePicker(
+      context: context,
+      helpText: AppStrings.tr('Select End Time'),
+      initialTime: TimeOfDay(hour: (start.hour + 9) % 24, minute: start.minute),
+    );
+    if (end == null || !context.mounted) return;
+
+    final formatted =
+        '${AppValidators.formatWorkingHoursTime(start.hour, start.minute)} - '
+        '${AppValidators.formatWorkingHoursTime(end.hour, end.minute)}';
+    if (!AppValidators.isValidWorkingHoursRange(formatted)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppStrings.tr('End time must be after start time.')),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+    setState(() => _timeRangeController.text = formatted);
   }
 
   Future<void> _selectDate(BuildContext context) async {
@@ -453,14 +484,32 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
               _buildHoverInput(focusNode: _dateFocus, child: _buildDateField()), // Date picker hover
               const SizedBox(height: 15),
 
-              _buildLabel("Working Hours (Optional)"),
+              _buildLabel(AppStrings.tr("Working Hours (Optional)")),
               _buildHoverInput(
                 focusNode: _timeRangeFocus,
                 child: _buildTextField(
                   controller: _timeRangeController,
                   hintText: "e.g. 09:00 AM - 06:00 PM",
                   focusNode: _timeRangeFocus,
-                  validator: (_) => null,
+                  suffixIcon: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_timeRangeController.text.isNotEmpty)
+                        IconButton(
+                          tooltip: AppStrings.tr('Clear'),
+                          icon: const Icon(Icons.clear, size: 18),
+                          onPressed: () => setState(() => _timeRangeController.clear()),
+                        ),
+                      IconButton(
+                        tooltip: AppStrings.tr('Pick Working Hours'),
+                        icon: const Icon(Icons.access_time_rounded),
+                        onPressed: () => _selectWorkingHours(context),
+                      ),
+                    ],
+                  ),
+                  validator: (v) => AppValidators.isValidWorkingHoursRange(v)
+                      ? null
+                      : AppStrings.tr('Use format 09:00 AM - 06:00 PM'),
                 ),
               ),
               const SizedBox(height: 20),
@@ -507,13 +556,13 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
 
   Widget _buildLabel(String text) => Padding(padding: const EdgeInsets.only(bottom: 8.0, left: 4), child: Text(text, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textColor(context))));
 
-  Widget _buildTextField({required TextEditingController controller, required String hintText, required FocusNode focusNode, int maxLines = 1, TextInputType keyboardType = TextInputType.text, String? Function(String?)? validator}) {
+  Widget _buildTextField({required TextEditingController controller, required String hintText, required FocusNode focusNode, int maxLines = 1, TextInputType keyboardType = TextInputType.text, String? Function(String?)? validator, Widget? suffixIcon}) {
     return TextFormField(
       controller: controller,
       maxLines: maxLines,
       keyboardType: keyboardType,
       focusNode: focusNode,
-      decoration: InputDecoration(hintText: hintText, border: InputBorder.none, contentPadding: const EdgeInsets.all(16)),
+      decoration: InputDecoration(hintText: hintText, border: InputBorder.none, contentPadding: const EdgeInsets.all(16), suffixIcon: suffixIcon),
       validator: validator ?? (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
     );
   }

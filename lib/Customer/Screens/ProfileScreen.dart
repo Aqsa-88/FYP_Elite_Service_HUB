@@ -284,7 +284,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final fgColor = AppTheme.textColor(context);
-    final isDark = AppTheme.isDark(context);
     return Scaffold(
       backgroundColor: AppTheme.scaffoldColor(context),
       appBar: AppBar(
@@ -293,16 +292,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         backgroundColor: AppTheme.surfaceColor(context),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        actions: [
-          IconButton(
-            tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
-            icon: Icon(
-              isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-              color: fgColor,
-            ),
-            onPressed: () => ThemeController.toggleTheme(),
-          ),
-        ],
       ),
       body: SafeArea(
         child: _isLoading 

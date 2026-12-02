@@ -232,7 +232,9 @@ service cloud.firestore {
         (
           (resource.data.userId == request.auth.uid && (
             request.resource.data.bookingStatus == resource.data.bookingStatus ||
-            (resource.data.bookingStatus == 'Pending' && request.resource.data.bookingStatus == 'Active') ||
+            (resource.data.bookingStatus in ['Pending', 'Confirmed'] &&
+             resource.data.get('paymentStatus', '') != 'Paid' &&
+             request.resource.data.bookingStatus == 'Active') ||
             (resource.data.bookingStatus in ['Pending', 'Confirmed', 'Active'] && request.resource.data.bookingStatus == 'Cancelled')
           )) ||
           (resource.data.providerId == request.auth.uid && (

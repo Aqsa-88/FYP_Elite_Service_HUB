@@ -221,6 +221,22 @@ const Map<String, String> urduByKeyOrEnglish = {
   'Referral Claimed': 'ریفرل حاصل ہو چکا',
   'Send Tip': 'ٹپ بھیجیں',
   'New': 'نیا',
+  'Paid': 'ادائیگی مکمل',
+  'Unpaid': 'غیر ادا شدہ',
+  'More': 'مزید',
+  'Report Issue': 'مسئلہ رپورٹ کریں',
+  'Delete': 'حذف کریں',
+  'Help & FAQ Center': 'مدد اور سوالات',
+  'Switch to Light Mode': 'لائٹ موڈ فعال کریں',
+  'Switch to Dark Mode': 'ڈارک موڈ فعال کریں',
+  'Add Service': 'سروس شامل کریں',
+  'Edit Service': 'سروس میں ترمیم کریں',
+  'Working Hours (Optional)': 'کام کے اوقات (اختیاری)',
+  'Pick Working Hours': 'کام کے اوقات منتخب کریں',
+  'Select Start Time': 'آغاز کا وقت منتخب کریں',
+  'Select End Time': 'اختتام کا وقت منتخب کریں',
+  'Use format 09:00 AM - 06:00 PM': 'درست فارمیٹ 09:00 AM - 06:00 PM استعمال کریں',
+  'End time must be after start time.': 'اختتام کا وقت آغاز کے وقت کے بعد ہونا چاہیے۔',
 };
 
 /// Translates known exact phrases and common formatted patterns (`PKR X`, `Up to PKR X`) into Urdu.

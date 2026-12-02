@@ -43,7 +43,7 @@ class PdfInvoiceGenerator {
       if (data.tipAmount > 0)
         (text: 'Provider Tip (0% Fee)     : + PKR ${data.tipAmount.toStringAsFixed(0)}', bold: false, size: 10),
       (text: '------------------------------------------------------------', bold: false, size: 10),
-      (text: 'TOTAL PAID                : PKR ${data.netTotal.toStringAsFixed(0)}', bold: true, size: 12),
+      (text: 'TOTAL PAID                : PKR ${data.grandTotal.toStringAsFixed(0)}', bold: true, size: 12),
       if (!data.isBoost) ...[
         (text: 'Platform Commission (10%) : PKR ${data.platformFee.toStringAsFixed(0)}', bold: false, size: 10),
         (text: 'Provider Net Share (90%)  : PKR ${data.providerShare.toStringAsFixed(0)}', bold: false, size: 10),

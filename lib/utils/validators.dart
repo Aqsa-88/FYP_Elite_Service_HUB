@@ -223,6 +223,26 @@ class AppValidators {
     return (grossAmount * rate).roundToDouble();
   }
 
+  /// Formats an hour (0-23) and minute (0-59) into `hh:mm AM/PM` for working hours.
+  static String formatWorkingHoursTime(int hour, int minute) {
+    final period = hour >= 12 ? 'PM' : 'AM';
+    final hour12 = hour % 12 == 0 ? 12 : hour % 12;
+    return '${hour12.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')} $period';
+  }
+
+  /// Validates optional provider working hours; allows blank or `HH:MM AM/PM - HH:MM AM/PM` with end after start.
+  static bool isValidWorkingHoursRange(String? timeRange) {
+    final raw = (timeRange ?? '').trim();
+    if (raw.isEmpty) return true;
+    final parts = raw.split('-');
+    if (parts.length != 2) return false;
+    final refDate = DateTime(2026, 1, 1);
+    final start = parseSlotDateTime(refDate, parts[0].trim());
+    final end = parseSlotDateTime(refDate, parts[1].trim());
+    if (start == null || end == null) return false;
+    return end.isAfter(start);
+  }
+
   /// Validates a slot time against optional provider `timeRange` like `09:00 AM - 06:00 PM`.
   static bool isWithinWorkingHours(String? timeRange, DateTime slotDateTime) {
     final raw = (timeRange ?? '').trim();

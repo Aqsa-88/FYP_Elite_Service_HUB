@@ -32,6 +32,9 @@ class BookingInvoiceData {
   final bool isBoost;
   final DateTime? warrantyExpiresAt;
 
+  /// Total customer payment including any post-booking provider bonus tip.
+  double get grandTotal => netTotal + tipAmount;
+
   const BookingInvoiceData({
     required this.referenceId,
     required this.serviceTitle,
@@ -141,8 +144,8 @@ class BookingInvoiceData {
         'Wallet Credit: - PKR ${walletDiscount.toStringAsFixed(0)}',
       if (extraApprovedAmount > 0)
         'Approved Extra (${extraQuoteNote ?? 'Parts'}): + PKR ${extraApprovedAmount.toStringAsFixed(0)}',
-      'Total Paid: PKR ${netTotal.toStringAsFixed(0)}',
       if (tipAmount > 0) 'Provider Tip (100%): + PKR ${tipAmount.toStringAsFixed(0)}',
+      'Total Paid: PKR ${grandTotal.toStringAsFixed(0)}',
       if (!isBoost) 'Platform Fee (10%): PKR ${platformFee.toStringAsFixed(0)}',
       if (!isBoost) 'Provider Net (90%): PKR ${providerShare.toStringAsFixed(0)}',
       if (warrantyExpiresAt != null)
@@ -275,12 +278,12 @@ class BookingInvoiceSheet extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    'Total Amount',
-                    style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
+                  Text(
+                    invoice.tipAmount > 0 ? 'Total Paid' : 'Total Amount',
+                    style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
                   ),
                   Text(
-                    'PKR ${invoice.netTotal.toStringAsFixed(0)}',
+                    'PKR ${invoice.grandTotal.toStringAsFixed(0)}',
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,

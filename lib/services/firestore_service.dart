@@ -10,6 +10,7 @@ import 'package:elite_services_hub/models/message.dart';
 import 'package:elite_services_hub/models/complaint.dart';
 import 'package:elite_services_hub/constants/app_categories.dart';
 import 'package:elite_services_hub/utils/validators.dart';
+import 'package:elite_services_hub/services/infra_readiness_service.dart';
 import 'package:elite_services_hub/services/promo_wallet_service.dart';
 import 'package:flutter/foundation.dart';
 
@@ -64,7 +65,13 @@ class FirestoreService {
 
       final Map<String, dynamic> data = service.toJson();
       data['service_id'] = docRef.id;
-      data['category_id'] = AppCategories.normalize(service.categoryId);
+      final normalizedCat = AppCategories.normalize(service.categoryId);
+      data['category_id'] = normalizedCat;
+      data['searchKeywords'] = InfraReadinessService.buildSearchKeywords(
+        service.title,
+        normalizedCat,
+        service.location,
+      );
       data['image_base64'] = base64Image;
       data['image_url'] = null;
       data['provider_id'] = _auth.currentUser?.uid ?? service.providerId;
@@ -101,12 +108,18 @@ class FirestoreService {
   /// Update an existing service in Firestore (resubmits Rejected services as Pending)
   Future<void> updateService(ServiceModel service, Uint8List? imageBytes) async {
     try {
+      final normalizedCat = AppCategories.normalize(service.categoryId);
       final Map<String, dynamic> data = {
         'title': service.title,
         'description': service.description,
         'price': service.price,
         'location': service.location,
-        'category_id': AppCategories.normalize(service.categoryId),
+        'category_id': normalizedCat,
+        'searchKeywords': InfraReadinessService.buildSearchKeywords(
+          service.title,
+          normalizedCat,
+          service.location,
+        ),
         'account_number': service.accountNumber,
         'available_days': service.availableDays,
         'time_range': service.timeRange,
@@ -1305,7 +1318,11 @@ class FirestoreService {
     }
 
     final currentStatus = (bData['bookingStatus'] ?? 'Pending').toString();
-    if (currentStatus.toLowerCase() != 'pending') {
+    final currentStatusLower = currentStatus.trim().toLowerCase();
+    final paymentStatusLower = (bData['paymentStatus'] ?? '').toString().trim().toLowerCase();
+    final payableStatus = currentStatusLower == 'pending' ||
+        (currentStatusLower == 'confirmed' && paymentStatusLower != 'paid');
+    if (!payableStatus) {
       throw Exception("This booking is already $currentStatus and cannot be paid again.");
     }
 

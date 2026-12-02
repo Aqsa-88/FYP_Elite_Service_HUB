@@ -69,10 +69,6 @@ class _CustomerDashboard extends State<CustomerDashboard> {
           ),
         ),
         actions: [
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 2),
-            child: CompactLanguageChip(),
-          ),
           AnimatedBuilder(
             animation: CartService.instance,
             builder: (context, _) {
@@ -88,18 +84,54 @@ class _CustomerDashboard extends State<CustomerDashboard> {
               );
             },
           ),
-          IconButton(
-            tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
-            icon: Icon(
-              isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-              color: fgColor,
-            ),
-            onPressed: () => ThemeController.toggleTheme(),
-          ),
-          IconButton(
-            tooltip: 'Help & FAQ Center',
-            icon: Icon(Icons.help_outline_rounded, color: fgColor),
-            onPressed: () => AppHelpCenter.show(context, isProvider: false),
+          PopupMenuButton<String>(
+            tooltip: AppStrings.tr('More'),
+            icon: Icon(Icons.more_vert_rounded, color: fgColor),
+            onSelected: (value) {
+              if (value == 'lang') {
+                LocaleController.toggleLanguage();
+              } else if (value == 'theme') {
+                ThemeController.toggleTheme();
+              } else if (value == 'help') {
+                AppHelpCenter.show(context, isProvider: false);
+              }
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem<String>(
+                value: 'lang',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.translate_rounded, size: 20),
+                  title: Text(context.isUrdu ? 'English' : 'اردو (RTL)'),
+                ),
+              ),
+              PopupMenuItem<String>(
+                value: 'theme',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+                    size: 20,
+                  ),
+                  title: Text(
+                    AppStrings.tr(
+                      isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+                    ),
+                  ),
+                ),
+              ),
+              PopupMenuItem<String>(
+                value: 'help',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.help_outline_rounded, size: 20),
+                  title: Text(AppStrings.tr('Help & FAQ Center')),
+                ),
+              ),
+            ],
           ),
         ],
       ),

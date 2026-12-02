@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../services/firestore_service.dart';
 import '../../services/job_lifecycle_service.dart';
+import '../../utils/app_strings.dart';
 import '../../utils/validators.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/job_tracking_widgets.dart';
@@ -211,18 +212,18 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
             ),
             _buildDetailRow(
               "Payment Status",
-              _buildStatusBadge(
-                status.toLowerCase() == 'confirmed' ||
-                        status.toLowerCase() == 'active' ||
-                        status.toLowerCase() == 'completed'
-                    ? "Paid"
-                    : (status.toLowerCase() == 'cancelled' ? "Void" : "Pending"),
-                status.toLowerCase() == 'confirmed' ||
-                        status.toLowerCase() == 'active' ||
-                        status.toLowerCase() == 'completed'
+              () {
+                final isPaid = (booking['paymentStatus'] ?? '').toString().trim().toLowerCase() == 'paid' ||
+                    status.toLowerCase() == 'active' ||
+                    status.toLowerCase() == 'completed';
+                final payLabel = isPaid
+                    ? context.tx("Paid")
+                    : (status.toLowerCase() == 'cancelled' ? "Void" : context.tx("Unpaid"));
+                final payColor = isPaid
                     ? confirmedColor
-                    : (status.toLowerCase() == 'cancelled' ? cancelledColor : pendingColor),
-              ),
+                    : (status.toLowerCase() == 'cancelled' ? cancelledColor : pendingColor);
+                return _buildStatusBadge(payLabel, payColor);
+              }(),
             ),
             _buildDetailRow(
               "Date",

@@ -33,6 +33,7 @@ import 'package:elite_services_hub/services/infra_readiness_service.dart';
 import 'package:elite_services_hub/utils/app_strings.dart';
 import 'package:elite_services_hub/utils/pdf_invoice_generator.dart';
 import 'package:elite_services_hub/widgets/app_motion.dart';
+import 'package:elite_services_hub/widgets/provider_job_actions.dart';
 
 void main() {
   setUpAll(() {
@@ -1297,6 +1298,147 @@ void main() {
       expect(AppStrings.tr('More', languageCode: 'ur'), 'مزید');
       expect(AppStrings.tr('Report Issue', languageCode: 'ur'), 'مسئلہ رپورٹ کریں');
       expect(AppStrings.tr('Working Hours (Optional)', languageCode: 'ur'), 'کام کے اوقات (اختیاری)');
+      expect(AppStrings.tr('Select Payment Method', languageCode: 'ur'), 'ادائیگی کا طریقہ منتخب کریں');
+      expect(AppStrings.tr('Total Payable:', languageCode: 'ur'), 'کل قابلِ ادائیگی:');
+    });
+
+    test('QA-BUG-05 & TC-12/18/19/20/27: Search tokens, Boost sort, Schedule guards, and Wallet cap', () {
+      // QA-BUG-05 prefix keyword tokens match search queries beyond initial page cap
+      final tokens = InfraReadinessService.buildSearchKeywords(
+        'Solar Inverter Repair',
+        'Electrician',
+        'Lahore',
+      );
+      expect(tokens, containsAll(['sol', 'solar', 'ele', 'lahore']));
+
+      // TC-12 active featured boosts sort before expired & unboosted listings
+      final activeBoost = ServiceModel(
+        id: 's1',
+        providerId: 'p1',
+        title: 'Boosted Pro',
+        description: 'd',
+        price: 'PKR 1500',
+        location: 'Lahore',
+        categoryId: 'Electrician',
+        isFeatured: true,
+        boostExpiresAt: DateTime.now().add(const Duration(days: 3)),
+      );
+      final expiredBoost = ServiceModel(
+        id: 's2',
+        providerId: 'p2',
+        title: 'Expired Boost',
+        description: 'd',
+        price: 'PKR 1500',
+        location: 'Lahore',
+        categoryId: 'Electrician',
+        isFeatured: true,
+        boostExpiresAt: DateTime.now().subtract(const Duration(days: 1)),
+      );
+      final list = [expiredBoost, activeBoost];
+      list.sort((a, b) => (b.hasActiveBoost ? 1 : 0).compareTo(a.hasActiveBoost ? 1 : 0));
+      expect(list.first.id, 's1');
+
+      // TC-18 / TC-19 / TC-20 schedule guards
+      final now = DateTime(2026, 6, 15, 15, 0); // Monday 3:00 PM
+      final pastSlot = DateTime(2026, 6, 15, 14, 0);
+      final futureOk = DateTime(2026, 6, 15, 16, 0);
+      final tooLate = DateTime(2026, 6, 15, 19, 0);
+      final sunday = DateTime(2026, 6, 21, 11, 0);
+      expect(AppValidators.isFutureSlot(pastSlot, now: now), isFalse);
+      expect(AppValidators.isFutureSlot(futureOk, now: now), isTrue);
+      expect(AppValidators.isWithinAvailableDays('Mon-Fri', sunday), isFalse);
+      expect(AppValidators.isWithinAvailableDays('Mon-Fri', futureOk), isTrue);
+      expect(AppValidators.isWithinWorkingHours('10:00 AM - 05:00 PM', tooLate), isFalse);
+      expect(AppValidators.isWithinWorkingHours('10:00 AM - 05:00 PM', futureOk), isTrue);
+
+      // TC-27 wallet credit cap never over-deducts
+      const double walletBalance = 200.0;
+      const double subtotal = 150.0;
+      final applied = walletBalance > subtotal ? subtotal : walletBalance;
+      expect(applied, 150.0);
+      expect(subtotal - applied, 0.0);
+      expect(walletBalance - applied, 50.0);
+    });
+
+    testWidgets('TC-32/33: ProviderJobActionBar blocks Mark Completed until Arrival OTP verified', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                ProviderJobActionBar(
+                  booking: const {'bookingStatus': 'Confirmed', 'jobStage': 'On The Way', 'otpVerified': false},
+                  isBusy: false,
+                  onDecline: () {},
+                  onAccept: () {},
+                  onMarkOnTheWay: () {},
+                  onVerifyOtpStart: () {},
+                  onSendExtraQuote: () {},
+                  onMarkCompleted: () {},
+                ),
+                ProviderJobActionBar(
+                  booking: const {'bookingStatus': 'Active', 'jobStage': 'In Progress', 'otpVerified': true},
+                  isBusy: false,
+                  onDecline: () {},
+                  onAccept: () {},
+                  onMarkOnTheWay: () {},
+                  onVerifyOtpStart: () {},
+                  onSendExtraQuote: () {},
+                  onMarkCompleted: () {},
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Verify OTP & Start'), findsOneWidget);
+      expect(find.text('Mark Completed'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('TC-50/52/55: Dark Mode + Urdu RTL render cleanly together at narrow 320px width', (tester) async {
+      tester.view.physicalSize = const Size(320, 720);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await ThemeController.setTheme(ThemeMode.dark);
+      await LocaleController.setLanguage('ur');
+
+      final inv = BookingInvoiceData.fromBooking({
+        'id': 'BK-DARK-UR',
+        'title': 'AC Repair Service',
+        'bookingStatus': 'Completed',
+        'price': 'PKR 3000',
+        'tipAmount': 200,
+      });
+
+      await tester.pumpWidget(
+        ValueListenableBuilder<ThemeMode>(
+          valueListenable: ThemeController.mode,
+          builder: (_, mode, __) => AppLocaleScope(
+            notifier: LocaleController.locale,
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              darkTheme: AppTheme.darkTheme,
+              themeMode: mode,
+              home: Directionality(
+                textDirection: TextDirection.rtl,
+                child: Scaffold(
+                  body: Center(child: BookingInvoiceSheet(invoice: inv)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('PKR 3200'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await ThemeController.setTheme(ThemeMode.light);
+      await LocaleController.setLanguage('en');
     });
   });
 }

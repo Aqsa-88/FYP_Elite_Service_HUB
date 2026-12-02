@@ -294,6 +294,37 @@ class FirestoreService {
     });
   }
 
+  /// Server-scalable prefix-token search across `Services.searchKeywords` (`arrayContains`)
+  Stream<List<ServiceModel>> searchServicesByKeyword(String query, {int limit = 30}) {
+    final cleaned = query.trim().toLowerCase().split(RegExp(r'[^a-z0-9]+')).firstWhere(
+          (w) => w.length >= 2,
+          orElse: () => '',
+        );
+    if (cleaned.isEmpty) {
+      return getAllServices(limit: limit);
+    }
+    final token = cleaned.length > 12 ? cleaned.substring(0, 12) : cleaned;
+    return _firestore
+        .collection(servicesCollection)
+        .where('is_active', isEqualTo: true)
+        .where('searchKeywords', arrayContains: token)
+        .limit(limit)
+        .snapshots()
+        .map((snapshot) {
+      return snapshot.docs
+          .map((doc) {
+            final data = doc.data();
+            data['id'] = doc.id;
+            return ServiceModel.fromJson(data);
+          })
+          .where((s) {
+            final st = (s.approvedStatus ?? '').trim().toLowerCase();
+            return st == 'approved' || st == 'active';
+          })
+          .toList();
+    });
+  }
+
   /// Delete a service, cancel open bookings for it, and free reserved time slots
   Future<void> deleteService(String serviceId) async {
     final currentUid = _auth.currentUser?.uid;

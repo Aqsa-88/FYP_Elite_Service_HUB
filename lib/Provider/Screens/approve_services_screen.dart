@@ -6,6 +6,7 @@ import 'package:elite_services_hub/widgets/app_motion.dart';
 import 'package:elite_services_hub/services/firestore_service.dart';
 import 'package:elite_services_hub/models/service_model.dart';
 import 'package:elite_services_hub/theme/app_theme.dart';
+import 'package:elite_services_hub/utils/app_strings.dart';
 import 'package:elite_services_hub/utils/validators.dart';
 
 class ApproveServicesScreen extends StatefulWidget {
@@ -35,7 +36,7 @@ class _ApproveServicesScreenState extends State<ApproveServicesScreen> {
 
     return Scaffold(
       backgroundColor: AppTheme.scaffoldColor(context),
-      appBar: AppTheme.buildAppBar(context, title: "Service Approvals"),
+      appBar: AppTheme.buildAppBar(context, title: context.tx("Service Approvals")),
       body: Column(
         children: [
           Padding(
@@ -59,7 +60,7 @@ class _ApproveServicesScreenState extends State<ApproveServicesScreen> {
                   return const Center(child: CircularProgressIndicator());
                 }
                 if (!snapshot.hasData || snapshot.data!.isEmpty) {
-                  return const Center(child: Text("No services found."));
+                  return Center(child: Text(context.tx("No services found.")));
                 }
 
                 final services = _searchQuery.isEmpty
@@ -70,7 +71,7 @@ class _ApproveServicesScreenState extends State<ApproveServicesScreen> {
                             s.categoryId.toLowerCase().contains(_searchQuery))
                         .toList();
                 if (services.isEmpty) {
-                  return const Center(child: Text("No matching services found."));
+                  return Center(child: Text(context.tx("No matching services found.")));
                 }
 
                 return ListView.builder(
@@ -124,7 +125,7 @@ class _ApproveServicesScreenState extends State<ApproveServicesScreen> {
                     }
                   },
                   icon: const Icon(Icons.chat_bubble_outline, size: 18),
-                  label: const Text("Chat with Admin", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                  label: Text(context.tx("Chat with Admin"), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: primaryColor,
                     foregroundColor: Colors.white,
@@ -147,11 +148,11 @@ class _ApproveServicesScreenState extends State<ApproveServicesScreen> {
         controller: _searchController,
         onChanged: (v) => setState(() => _searchQuery = v.trim().toLowerCase()),
         style: TextStyle(color: AppTheme.textColor(context)),
-        decoration: const InputDecoration(
-          hintText: "Search Services",
+        decoration: InputDecoration(
+          hintText: context.tx("Search Services"),
           border: InputBorder.none,
-          prefixIcon: Icon(Icons.search, color: Colors.grey),
-          contentPadding: EdgeInsets.symmetric(vertical: 15),
+          prefixIcon: const Icon(Icons.search, color: Colors.grey),
+          contentPadding: const EdgeInsets.symmetric(vertical: 15),
         ),
       ),
     );
@@ -193,13 +194,13 @@ class _AnimatedServiceCardState extends State<_AnimatedServiceCard> {
     
     if (status == 'Approved' || status == 'Active') {
       statusColor = widget.primaryColor;
-      statusText = "Active";
+      statusText = context.tx("Active");
     } else if (status == 'Rejected') {
       statusColor = widget.rejectedColor;
-      statusText = "Rejected";
+      statusText = context.tx("Rejected");
     } else {
       statusColor = widget.pendingColor;
-      statusText = "Pending Approval";
+      statusText = context.tx("Pending Approval");
     }
 
     return MouseRegion(

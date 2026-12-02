@@ -6,6 +6,7 @@ import 'package:elite_services_hub/widgets/app_motion.dart';
 import 'package:elite_services_hub/models/service_model.dart';
 import 'package:elite_services_hub/services/firestore_service.dart';
 import 'package:elite_services_hub/theme/app_theme.dart';
+import 'package:elite_services_hub/utils/app_strings.dart';
 import 'package:elite_services_hub/utils/image_utils.dart';
 import 'package:elite_services_hub/utils/validators.dart';
 
@@ -39,7 +40,7 @@ class _MyListingScreenState extends State<MyListingScreen> {
 
     return Scaffold(
       backgroundColor: AppTheme.scaffoldColor(context),
-      appBar: AppTheme.buildAppBar(context, title: "My Listings"),
+      appBar: AppTheme.buildAppBar(context, title: context.tx("My Listings")),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
@@ -82,20 +83,20 @@ class _MyListingScreenState extends State<MyListingScreen> {
                             children: [
                               Icon(Icons.storefront_outlined, size: 54, color: Colors.grey[400]),
                               const SizedBox(height: 12),
-                              const Text(
-                                "No listings found.",
-                                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                              Text(
+                                context.tx("No listings found."),
+                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                               ),
                               const SizedBox(height: 6),
                               Text(
-                                "Create your first service listing to reach customers.",
+                                context.tx("Create your first service listing to reach customers."),
                                 textAlign: TextAlign.center,
                                 style: TextStyle(fontSize: 12.5, color: Colors.grey[600]),
                               ),
                               const SizedBox(height: 16),
                               AnimatedButton(
                                 onPressed: () => Navigator.pushNamed(context, '/add_services'),
-                                text: "Add First Service",
+                                text: context.tx("Add First Service"),
                                 color: tealColor,
                                 width: 190,
                                 height: 42,
@@ -286,7 +287,7 @@ class _AnimatedListingCardState extends State<_AnimatedListingCard> {
                         onPressed: () {
                           Navigator.pushNamed(context, '/add_services', arguments: widget.listing);
                         },
-                        text: "Edit",
+                        text: context.tx("Edit"),
                         color: AppColors.warning,
                         width: 92,
                         height: 38,
@@ -296,7 +297,7 @@ class _AnimatedListingCardState extends State<_AnimatedListingCard> {
                         onPressed: () {
                           _showDeleteDialog(context);
                         },
-                        text: "Delete",
+                        text: context.tx("Delete"),
                         color: AppColors.danger,
                         width: 92,
                         height: 38,
@@ -320,7 +321,7 @@ class _AnimatedListingCardState extends State<_AnimatedListingCard> {
                           });
                         },
                         icon: const Icon(Icons.support_agent_rounded, size: 15),
-                        label: const Text("Message Admin", style: TextStyle(fontSize: 12)),
+                        label: Text(context.tx("Message Admin"), style: const TextStyle(fontSize: 12)),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: widget.tealColor,
                           side: BorderSide(color: widget.tealColor),
@@ -345,10 +346,12 @@ class _AnimatedListingCardState extends State<_AnimatedListingCard> {
                                 ? () => Navigator.pushNamed(ctx, '/activation_ads', arguments: widget.listing)
                                 : null,
                             text: !isApproved
-                                ? "Awaiting Approval to Boost"
+                                ? context.tx("Awaiting Approval to Boost")
                                 : (widget.listing.hasActiveBoost
-                                    ? "Boosted • Renew Ad"
-                                    : (widget.listing.isFeatured ? "Boost Expired • Renew" : "Boost / Activate Ad")),
+                                    ? context.tx("Boosted • Renew Ad")
+                                    : (widget.listing.isFeatured
+                                        ? context.tx("Boost Expired • Renew")
+                                        : context.tx("Boost / Activate Ad"))),
                             color: widget.tealColor,
                             width: double.infinity,
                             height: 40,

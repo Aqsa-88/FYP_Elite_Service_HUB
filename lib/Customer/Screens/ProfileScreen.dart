@@ -419,19 +419,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     children: [
                       AnimatedButton(
                         onPressed: _saveProfile,
-                        text: "Save Profile",
+                        text: context.tx("Save Profile"),
                         color: primaryColor,
                       ),
-                      const SizedBox(height: 10),
-                      TextButton.icon(
-                        onPressed: _showChangePasswordDialog,
-                        icon: Icon(Icons.lock_reset, color: primaryColor),
-                        label: Text(
-                          "Change Password",
-                          style: GoogleFonts.poppins(color: primaryColor, fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                      if (FirebaseAuth.instance.currentUser?.emailVerified != true)
+                      if (FirebaseAuth.instance.currentUser?.emailVerified != true) ...[
+                        const SizedBox(height: 8),
                         TextButton.icon(
                           onPressed: () async {
                             try {
@@ -451,18 +443,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           },
                           icon: const Icon(Icons.mark_email_unread_outlined, color: Colors.orange),
                           label: Text(
-                            "Verify Email",
+                            context.tx("Verify Email"),
                             style: GoogleFonts.poppins(color: Colors.orange.shade800, fontWeight: FontWeight.w600),
                           ),
                         ),
-                      TextButton.icon(
-                        onPressed: _showDeleteAccountDialog,
-                        icon: const Icon(Icons.delete_forever_outlined, color: Colors.red),
-                        label: Text(
-                          "Delete Account",
-                          style: GoogleFonts.poppins(color: Colors.red, fontWeight: FontWeight.w600),
-                        ),
-                      ),
+                      ],
                       // --- App Version & Production Release Banner (GAP 29) ---
                       _buildAppVersionBanner(),
                     ],
@@ -521,6 +506,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _logout();
         } else if (value == 'change_password') {
           _showChangePasswordDialog();
+        } else if (value == 'delete_account') {
+          _showDeleteAccountDialog();
         }
       },
       itemBuilder: (BuildContext context) => [
@@ -552,7 +539,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
             children: [
               Icon(Icons.lock_reset, color: accent, size: 20),
               const SizedBox(width: 8),
-              Text('Change Password', style: GoogleFonts.poppins(color: accent)),
+              Text(context.tx('Change Password'), style: GoogleFonts.poppins(color: accent)),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          value: 'delete_account',
+          child: Row(
+            children: [
+              const Icon(Icons.delete_forever_outlined, color: Colors.red, size: 20),
+              const SizedBox(width: 8),
+              Text(context.tx('Delete Account'), style: GoogleFonts.poppins(color: Colors.red)),
             ],
           ),
         ),
@@ -562,7 +559,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             children: [
               const Icon(Icons.exit_to_app, color: Colors.red, size: 20),
               const SizedBox(width: 8),
-              Text('Logout', style: GoogleFonts.poppins(color: Colors.red)),
+              Text(context.tx('Logout'), style: GoogleFonts.poppins(color: Colors.red)),
             ],
           ),
         ),

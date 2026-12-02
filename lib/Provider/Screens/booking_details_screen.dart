@@ -115,7 +115,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
               children: [
                 Expanded(
                   child: Text(
-                    "Booking Summary",
+                    context.tx("Booking Summary"),
                     style: TextStyle(
                       fontSize: 15.5,
                       fontWeight: FontWeight.bold,
@@ -174,7 +174,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                               });
                             },
                             icon: Icon(Icons.chat_bubble_outline, size: 15, color: primaryColor),
-                            label: Text("Chat with Customer", style: TextStyle(color: primaryColor, fontSize: 12.5)),
+                            label: Text(context.tx("Chat with Customer"), style: TextStyle(color: primaryColor, fontSize: 12.5)),
                           ),
                         ),
                       ],
@@ -185,7 +185,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
             ),
 
             _buildDetailRow(
-              "Service",
+              context.tx("Service"),
               Text(
                 booking['title']?.toString() ?? 'N/A',
                 maxLines: 2,
@@ -194,7 +194,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
               ),
             ),
             _buildDetailRow(
-              "Price",
+              context.tx("Price"),
               Text(
                 AppValidators.formatPkr((booking['price'] ?? '').toString()),
                 maxLines: 1,
@@ -207,11 +207,11 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
               ),
             ),
             _buildDetailRow(
-              "Booking Status",
-              _buildStatusBadge(status, statusColor),
+              context.tx("Booking Status"),
+              _buildStatusBadge(context.tx(status), statusColor),
             ),
             _buildDetailRow(
-              "Payment Status",
+              context.tx("Payment Status"),
               () {
                 final isPaid = (booking['paymentStatus'] ?? '').toString().trim().toLowerCase() == 'paid' ||
                     status.toLowerCase() == 'active' ||
@@ -226,12 +226,12 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
               }(),
             ),
             _buildDetailRow(
-              "Date",
+              context.tx("Date"),
               Text(dateStr, style: const TextStyle(fontSize: 13)),
             ),
             if (booking['scheduledDate'] != null)
               _buildDetailRow(
-                "Scheduled",
+                context.tx("Scheduled"),
                 Text(
                   "${booking['scheduledDate']} ${booking['scheduledTime'] ?? ''}",
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: primaryColor),
@@ -247,7 +247,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                 child: TextButton.icon(
                   onPressed: () => BookingInvoiceSheet.showFromBooking(context, booking),
                   icon: Icon(Icons.receipt_long_outlined, size: 15, color: primaryColor),
-                  label: Text('Digital Invoice', style: TextStyle(color: primaryColor, fontSize: 12.5)),
+                  label: Text(context.tx('Digital Invoice'), style: TextStyle(color: primaryColor, fontSize: 12.5)),
                 ),
               ),
             Align(
@@ -357,7 +357,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.canvasColor(context),
-      appBar: AppTheme.buildAppBar(context, title: "Booking Details"),
+      appBar: AppTheme.buildAppBar(context, title: context.tx("Booking Details")),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16.0),

@@ -389,7 +389,7 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.scaffoldColor(context),
-      appBar: AppTheme.buildAppBar(context, title: _isEditMode ? "Edit Service" : "Add Service"),
+      appBar: AppTheme.buildAppBar(context, title: context.tx(_isEditMode ? "Edit Service" : "Add Service")),
       body: Form(
         key: _formKey,
         child: SingleChildScrollView(
@@ -423,14 +423,14 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
               ),
               const SizedBox(height: 15),
 
-              _buildLabel("Service Title"),
+              _buildLabel(context.tx("Service Title")),
               _buildHoverInput(
                 focusNode: _titleFocus,
-                child: _buildTextField(controller: _titleController, hintText: "Enter Service Title", focusNode: _titleFocus),
+                child: _buildTextField(controller: _titleController, hintText: context.tx("Enter Service Title"), focusNode: _titleFocus),
               ),
               const SizedBox(height: 15),
 
-              _buildLabel("Price & Type"),
+              _buildLabel(context.tx("Price & Type")),
               Row(
                 children: [
                   Expanded(
@@ -454,7 +454,7 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
               ),
               const SizedBox(height: 15),
 
-              _buildLabel("Account Number / IBAN"),
+              _buildLabel(context.tx("Account Number / IBAN")),
               _buildHoverInput(
                 focusNode: _accountFocus,
                 child: _buildTextField(
@@ -469,18 +469,18 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
               ),
               const SizedBox(height: 15),
 
-              _buildLabel("Location"),
-              _buildHoverInput(focusNode: _locationFocus, child: _buildTextField(controller: _locationController, hintText: "Enter Location", focusNode: _locationFocus)),
+              _buildLabel(context.tx("Location")),
+              _buildHoverInput(focusNode: _locationFocus, child: _buildTextField(controller: _locationController, hintText: context.tx("Enter Location"), focusNode: _locationFocus)),
               const SizedBox(height: 15),
 
-              _buildLabel("Description"),
-              _buildHoverInput(focusNode: _descriptionFocus, child: _buildTextField(controller: _descriptionController, hintText: "Enter Description", maxLines: 3, focusNode: _descriptionFocus)),
+              _buildLabel(context.tx("Description")),
+              _buildHoverInput(focusNode: _descriptionFocus, child: _buildTextField(controller: _descriptionController, hintText: context.tx("Enter Description"), maxLines: 3, focusNode: _descriptionFocus)),
               const SizedBox(height: 20),
 
               _buildAddPictureSection(),
               const SizedBox(height: 20),
 
-              _buildLabel("Available From Date"),
+              _buildLabel(context.tx("Available From Date")),
               _buildHoverInput(focusNode: _dateFocus, child: _buildDateField()), // Date picker hover
               const SizedBox(height: 15),
 
@@ -538,7 +538,7 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
                   ? const Center(child: CircularProgressIndicator())
                   : AnimatedButton(
                       onPressed: _submitToFirebase,
-                      text: _isEditMode ? "Update Service" : "Upload Service",
+                      text: context.tx(_isEditMode ? "Update Service" : "Upload Service"),
                       color: tealColor,
                     ),
               const SizedBox(height: 40),

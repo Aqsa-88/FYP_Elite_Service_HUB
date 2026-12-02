@@ -80,14 +80,20 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
         ),
         actions: [
           if (widget.guestMode)
-            TextButton(
-              onPressed: () => Navigator.pushNamed(context, '/login'),
-              child: Text(
-                'Sign In',
-                style: GoogleFonts.poppins(
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.primary,
-                  fontSize: 13,
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: OutlinedButton(
+                onPressed: () => Navigator.pushNamed(context, '/login'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  side: BorderSide(color: AppColors.primary.withValues(alpha: 0.45)),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  visualDensity: VisualDensity.compact,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                ),
+                child: Text(
+                  context.tx('Sign In'),
+                  style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 11.5),
                 ),
               ),
             ),
@@ -218,30 +224,40 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                         if (snapshot.connectionState == ConnectionState.waiting) {
                           return const AppSkeletonList(count: 5, cardHeight: 112);
                         }
-                        final services = snapshot.data ?? [];
-                        final locations = <String>{
-                          'All',
-                          ...services
-                              .map((s) => s.location.trim())
-                              .where((loc) => loc.isNotEmpty),
-                        }.toList();
-                        final activeLoc = locations.contains(_selectedLocation) ? _selectedLocation : 'All';
+                        final catalogServices = snapshot.data ?? [];
+                        return StreamBuilder<List<ServiceModel>>(
+                          stream: _searchQuery.trim().length >= 3
+                              ? _firestoreService.searchServicesByKeyword(_searchQuery)
+                              : Stream<List<ServiceModel>>.value(const []),
+                          builder: (context, searchSnap) {
+                            final byId = <String, ServiceModel>{
+                              for (final s in catalogServices) s.id: s,
+                              for (final s in (searchSnap.data ?? const <ServiceModel>[])) s.id: s,
+                            };
+                            final services = byId.values.toList();
+                            final locations = <String>{
+                              'All',
+                              ...services
+                                  .map((s) => s.location.trim())
+                                  .where((loc) => loc.isNotEmpty),
+                            }.toList();
+                            final activeLoc = locations.contains(_selectedLocation) ? _selectedLocation : 'All';
 
-                        // Category + Saved + Location + Search Filtering Logic
-                        final selectedLabel = _selectedCategory;
-                        final filteredServices = services.where((service) {
-                          bool matchesCategory = true;
-                          if (selectedLabel == 'Saved') {
-                            matchesCategory = favoriteIds.contains(service.id);
-                          } else if (selectedLabel != 'All') {
-                            matchesCategory = AppCategories.matches(service.categoryId, selectedLabel);
-                          }
-                          final matchesLoc = activeLoc == 'All' ||
-                              service.location.trim().toLowerCase() == activeLoc.toLowerCase();
-                          final matchesSearch = _searchQuery.isEmpty ||
-                              service.title.toLowerCase().contains(_searchQuery) ||
-                              service.categoryId.toLowerCase().contains(_searchQuery) ||
-                              service.location.toLowerCase().contains(_searchQuery);
+                            // Category + Saved + Location + Search Filtering Logic
+                            final selectedLabel = _selectedCategory;
+                            final filteredServices = services.where((service) {
+                              bool matchesCategory = true;
+                              if (selectedLabel == 'Saved') {
+                                matchesCategory = favoriteIds.contains(service.id);
+                              } else if (selectedLabel != 'All') {
+                                matchesCategory = AppCategories.matches(service.categoryId, selectedLabel);
+                              }
+                              final matchesLoc = activeLoc == 'All' ||
+                                  service.location.trim().toLowerCase() == activeLoc.toLowerCase();
+                              final matchesSearch = _searchQuery.isEmpty ||
+                                  service.title.toLowerCase().contains(_searchQuery) ||
+                                  service.categoryId.toLowerCase().contains(_searchQuery) ||
+                                  service.location.toLowerCase().contains(_searchQuery);
                           final matchesPrice = _maxPrice >= 50000 || _extractPrice(service.price) <= _maxPrice;
                           final matchesRating = _minRating <= 0.0 || service.rating >= _minRating;
                           bool matchesDist = true;
@@ -304,24 +320,26 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                                           style: TextButton.styleFrom(
                                             foregroundColor: const Color(0xFF00675B),
                                           ),
-                                          icon: const Icon(Icons.expand_more_rounded),
-                                          label: Text('Load More Services', style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
-                                          onPressed: () => setState(() => _serviceLimit += 20),
-                                        ),
-                                      ),
-                                    );
-                                  }
-                                  final svc = filteredServices[index];
-                                  return AppFadeSlideIn(
-                                    index: index,
-                                    child: AppScaleTap(
-                                      child: _buildServiceCard(svc, favoriteIds.contains(svc.id)),
-                                    ),
-                                  );
-                                },
+                                  icon: const Icon(Icons.expand_more_rounded),
+                                  label: Text(context.tx('Load More Services'), style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
+                                  onPressed: () => setState(() => _serviceLimit += 20),
+                                ),
                               ),
+                            );
+                          }
+                          final svc = filteredServices[index];
+                          return AppFadeSlideIn(
+                            index: index,
+                            child: AppScaleTap(
+                              child: _buildServiceCard(svc, favoriteIds.contains(svc.id)),
                             ),
-                          ],
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                );
+                          },
                         );
                       },
                     );

@@ -5,6 +5,7 @@ import 'package:elite_services_hub/widgets/animated_button.dart';
 import '../../models/service_model.dart';
 import '../../services/firestore_service.dart';
 import '../../services/promo_wallet_service.dart';
+import '../../utils/app_strings.dart';
 import '../../utils/validators.dart';
 import '../../widgets/payment_success_dialog.dart';
 import '../../widgets/promo_wallet_widgets.dart';
@@ -309,7 +310,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
                 const SizedBox(height: 20),
                 Text(
-                  'Select Payment Method',
+                  context.tx('Select Payment Method'),
                   style: GoogleFonts.poppins(fontSize: 14.5, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 12),
@@ -336,12 +337,12 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 AnimatedButton(
                   onPressed: _isProcessing ? null : () => _handlePayment(context, bookingId, title, price, providerId),
                   text: _isProcessing
-                      ? 'Processing...'
+                      ? context.tx('Processing...')
                       : (_selectedMethod == 'Cash on Service'
-                          ? 'Confirm Cash on Service'
+                          ? context.tx('Confirm Cash on Service')
                           : ((_discountAmount > 0 || _frequencyDiscount > 0 || walletApplied > 0)
-                              ? 'Verify & Pay PKR ${netPay.toStringAsFixed(0)}'
-                              : 'Verify & Pay ${AppValidators.formatPkr(price)}')),
+                              ? '${context.tx('Verify & Pay')} PKR ${netPay.toStringAsFixed(0)}'
+                              : '${context.tx('Verify & Pay')} ${AppValidators.formatPkr(price)}')),
                   color: const Color(0xFF00675B),
                 ),
                 const SizedBox(height: 30),
@@ -378,8 +379,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
           Row(
             children: [
               Text(
-                'Service:',
-                style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.textMuted),
+                context.tx('Service:'),
+                style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w500, color: AppTheme.mutedTextColor(context)),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -388,7 +389,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   textAlign: TextAlign.end,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.poppins(fontSize: 13.5, fontWeight: FontWeight.w700),
+                  style: GoogleFonts.poppins(fontSize: 13.5, fontWeight: FontWeight.w700, color: AppTheme.textColor(context)),
                 ),
               ),
             ],
@@ -397,8 +398,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
           Row(
             children: [
               Text(
-                'Base Price:',
-                style: GoogleFonts.poppins(fontSize: 12.5, color: AppColors.textMuted),
+                context.tx('Base Price:'),
+                style: GoogleFonts.poppins(fontSize: 12.5, color: AppTheme.mutedTextColor(context)),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -407,7 +408,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   textAlign: TextAlign.end,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                  style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppTheme.textColor(context)),
                 ),
               ),
             ],
@@ -437,17 +438,17 @@ class _PaymentScreenState extends State<PaymentScreen> {
           Row(
             children: [
               Text(
-                'Platform Fee (10%):',
-                style: GoogleFonts.poppins(fontSize: 12.5, color: AppColors.textMuted),
+                context.tx('Platform Fee (10%):'),
+                style: GoogleFonts.poppins(fontSize: 12.5, color: AppTheme.mutedTextColor(context)),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'PKR ${split.adminFee.toStringAsFixed(0)} (Included)',
+                  'PKR ${split.adminFee.toStringAsFixed(0)} (${context.tx('Included')})',
                   textAlign: TextAlign.end,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.primaryDark),
+                  style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppTheme.accentColor(context)),
                 ),
               ),
             ],
@@ -456,8 +457,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
           Row(
             children: [
               Text(
-                'Provider Share (90%):',
-                style: GoogleFonts.poppins(fontSize: 12.5, color: AppColors.textMuted),
+                context.tx('Provider Share (90%):'),
+                style: GoogleFonts.poppins(fontSize: 12.5, color: AppTheme.mutedTextColor(context)),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -466,7 +467,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   textAlign: TextAlign.end,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                  style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppTheme.textColor(context)),
                 ),
               ),
             ],
@@ -475,8 +476,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
           Row(
             children: [
               Text(
-                'Total Payable:',
-                style: GoogleFonts.poppins(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                context.tx('Total Payable:'),
+                style: GoogleFonts.poppins(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppTheme.textColor(context)),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -485,7 +486,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   textAlign: TextAlign.end,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.poppins(fontWeight: FontWeight.w700, color: AppColors.primary, fontSize: 16),
+                  style: GoogleFonts.poppins(fontWeight: FontWeight.w700, color: AppTheme.accentColor(context), fontSize: 16),
                 ),
               ),
             ],
@@ -579,7 +580,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                       }
                     });
                   },
-                  child: Text('Apply', style: GoogleFonts.poppins(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                  child: Text(context.tx('Apply'), style: GoogleFonts.poppins(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
                 ),
               ],
             ),

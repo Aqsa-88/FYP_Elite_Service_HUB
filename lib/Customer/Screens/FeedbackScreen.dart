@@ -105,8 +105,14 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
 
         if (bookingDoc.exists) {
           final data = bookingDoc.data()!;
+          final bStatus = (data['bookingStatus'] ?? '').toString().trim().toLowerCase();
+          if (bStatus != 'completed') {
+            throw Exception('Reviews can only be submitted after the booking is marked Completed.');
+          }
           providerId = data['providerId'] ?? '';
           serviceId = data['serviceId'] ?? '';
+        } else {
+          throw Exception('Booking record not found.');
         }
       }
 

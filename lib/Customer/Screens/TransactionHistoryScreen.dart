@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:elite_services_hub/theme/app_theme.dart';
+import 'package:elite_services_hub/utils/app_strings.dart';
 import 'package:elite_services_hub/utils/validators.dart';
 import 'package:elite_services_hub/widgets/animated_button.dart';
 import 'package:elite_services_hub/widgets/app_motion.dart';
@@ -80,11 +81,11 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
                     stream: _firestoreService.getTransactions(),
                     builder: (context, snapshot) {
                       if (snapshot.connectionState == ConnectionState.waiting) {
-                        return const Center(child: CircularProgressIndicator());
+                        return const AppSkeletonList(count: 4, cardHeight: 112);
                       }
                       
                       if (snapshot.hasError) {
-                        return Center(child: Text("Error: ${snapshot.error}"));
+                        return Center(child: Text("Error: ${snapshot.error}", style: const TextStyle(color: AppColors.danger)));
                       }
 
                       final allTransactions = snapshot.data ?? [];
@@ -97,7 +98,7 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
                               .toList();
 
                       if (transactions.isEmpty) {
-                        return const Center(child: Text("No transactions yet."));
+                        return Center(child: Text(context.tx("No transactions yet.")));
                       }
 
                       return ListView.builder(
@@ -124,14 +125,22 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
 
   Widget _buildTransactionCard(TransactionModel transaction) {
     final dateStr = DateFormat('dd-MM-yyyy').format(transaction.timestamp);
-    final statusColor = transaction.status == 'Completed'
+    final lowerSt = transaction.status.trim().toLowerCase();
+    final statusColor = lowerSt == 'completed'
         ? AppColors.success
-        : transaction.status == 'Pending'
+        : lowerSt == 'pending'
             ? AppColors.warning
-            : AppColors.danger;
+            : lowerSt == 'refunded'
+                ? const Color(0xFF7C3AED)
+                : AppColors.danger;
     final gross = transaction.grossAmount ?? AppValidators.extractNumericPrice(transaction.amount);
     final split = AppValidators.calculateCommissionSplit(gross);
     final adminFee = transaction.platformFee ?? split.adminFee;
+    final isBoost = transaction.title.toLowerCase().startsWith('ad boost');
+    final canReview = lowerSt == 'completed' &&
+        !isBoost &&
+        !transaction.isTip &&
+        (transaction.bookingId ?? '').trim().isNotEmpty;
 
     return AppHoverCard(
       margin: const EdgeInsets.only(bottom: 14.0),
@@ -146,7 +155,11 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
                   transaction.title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 14.5, color: AppColors.textPrimary),
+                  style: GoogleFonts.poppins(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14.5,
+                    color: AppTheme.textColor(context),
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -157,7 +170,7 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  transaction.status,
+                  context.tx(transaction.status),
                   style: GoogleFonts.poppins(fontWeight: FontWeight.w600, fontSize: 11, color: statusColor),
                 ),
               ),
@@ -165,18 +178,18 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
           ),
           const SizedBox(height: 8.0),
           Text(
-            'Amount: ${AppValidators.formatPkr(transaction.amount)}',
+            '${context.tx('Amount')}: ${AppValidators.formatPkr(transaction.amount)}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.primary),
+            style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.accentColor(context)),
           ),
-          if (adminFee > 0 && !transaction.title.toLowerCase().startsWith('ad boost'))
+          if (adminFee > 0 && !isBoost && !transaction.isTip)
             Text(
               'Includes 10% Platform Fee (PKR ${adminFee.toStringAsFixed(0)} → Admin Account)',
-              style: GoogleFonts.poppins(fontSize: 11.5, color: AppColors.textMuted),
+              style: GoogleFonts.poppins(fontSize: 11.5, color: AppTheme.mutedTextColor(context)),
             ),
           const SizedBox(height: 2.0),
-          Text('Date: $dateStr', style: GoogleFonts.poppins(fontSize: 12, color: AppColors.textMuted)),
+          Text('${context.tx('Date')}: $dateStr', style: GoogleFonts.poppins(fontSize: 12, color: AppTheme.mutedTextColor(context))),
           const SizedBox(height: 12.0),
           Align(
             alignment: Alignment.centerRight,
@@ -187,32 +200,33 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
               children: [
                 OutlinedButton.icon(
                   onPressed: () => BookingInvoiceSheet.showFromTransaction(context, transaction),
-                  icon: const Icon(Icons.receipt_long, size: 15, color: AppColors.primary),
-                  label: Text('Receipt', style: GoogleFonts.poppins(color: AppColors.primary, fontSize: 12, fontWeight: FontWeight.w600)),
+                  icon: Icon(Icons.receipt_long, size: 15, color: AppTheme.accentColor(context)),
+                  label: Text(context.tx('Receipt'), style: GoogleFonts.poppins(color: AppTheme.accentColor(context), fontSize: 12, fontWeight: FontWeight.w600)),
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: AppColors.primary),
+                    side: BorderSide(color: AppTheme.accentColor(context)),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
                     minimumSize: const Size(88, 36),
                   ),
                 ),
-                AnimatedButton(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => FeedbackScreen(
-                          transactionTitle: transaction.title,
-                          bookingId: transaction.bookingId,
+                if (canReview)
+                  AnimatedButton(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => FeedbackScreen(
+                            transactionTitle: transaction.title,
+                            bookingId: transaction.bookingId,
+                          ),
                         ),
-                      ),
-                    );
-                  },
-                  text: 'Feedback',
-                  color: AppColors.primary,
-                  width: 102,
-                  height: 36,
-                  fontSize: 12,
-                ),
+                      );
+                    },
+                    text: context.tx('Feedback'),
+                    color: AppColors.primary,
+                    width: 102,
+                    height: 36,
+                    fontSize: 12,
+                  ),
               ],
             ),
           ),

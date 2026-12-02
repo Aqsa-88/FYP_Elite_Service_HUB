@@ -12,6 +12,7 @@ import '../../utils/app_strings.dart';
 import '../../utils/image_utils.dart';
 import '../../utils/validators.dart';
 import '../../widgets/animated_button.dart';
+import '../../widgets/app_dialogs.dart';
 import '../../widgets/provider_trust_widgets.dart';
 import '../../theme/app_theme.dart';
 
@@ -114,7 +115,14 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                 isSaved ? Icons.bookmark : Icons.bookmark_border,
                 color: Colors.white,
               ),
-              onPressed: () => _firestoreService.toggleFavorite(widget.service.id),
+              onPressed: () {
+                if (FirebaseAuth.instance.currentUser == null) {
+                  _showOrangeToast('Please sign in to save services.');
+                  Navigator.pushNamed(context, '/login');
+                  return;
+                }
+                _firestoreService.toggleFavorite(widget.service.id);
+              },
             );
           },
         ),
@@ -747,54 +755,8 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
         await currentUser.reload();
       } catch (_) {}
       final refreshed = FirebaseAuth.instance.currentUser;
-      if (refreshed != null && !refreshed.emailVerified) {
-        final proceed = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-            title: Row(
-              children: [
-                const Icon(Icons.mark_email_unread_rounded, color: Colors.orange, size: 24),
-                const SizedBox(width: 8),
-                Text('Email Not Verified', style: GoogleFonts.poppins(fontSize: 16, fontWeight: FontWeight.bold)),
-              ],
-            ),
-            content: Text(
-              'Your email (${refreshed.email ?? "your account"}) is not verified. Verifying your email secures your bookings and ensures you receive order confirmations.\n\nWould you like to resend the verification link or proceed?',
-              style: GoogleFonts.poppins(fontSize: 13),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () async {
-                  try {
-                    await refreshed.sendEmailVerification();
-                    if (ctx.mounted) {
-                      ScaffoldMessenger.of(ctx).showSnackBar(
-                        const SnackBar(content: Text('Verification link sent to your email!')),
-                      );
-                    }
-                  } catch (e) {
-                    if (ctx.mounted) {
-                      ScaffoldMessenger.of(ctx).showSnackBar(
-                        SnackBar(content: Text('Notice: $e')),
-                      );
-                    }
-                  }
-                  if (ctx.mounted) Navigator.pop(ctx, false);
-                },
-                child: Text('Resend Email', style: GoogleFonts.poppins(fontWeight: FontWeight.w600, color: const Color(0xFF00675B))),
-              ),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF00675B),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                ),
-                onPressed: () => Navigator.pop(ctx, true),
-                child: Text('Proceed', style: GoogleFonts.poppins(color: Colors.white)),
-              ),
-            ],
-          ),
-        );
+      if (refreshed != null && !refreshed.emailVerified && mounted) {
+        final proceed = await AppDialogs.confirmUnverifiedEmail(context, refreshed);
         if (proceed != true) return;
       }
     }

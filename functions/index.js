@@ -62,10 +62,10 @@ exports.onNotificationCreated = onDocumentCreated('notifications/{notifId}', asy
 
 /**
  * 3. Trusted 500K-Scale Search Keyword Tokenizer (#48)
- * Precomputes lowercase prefix `searchKeywords` on `services` writes so `array-contains`
+ * Precomputes lowercase prefix `searchKeywords` on `Services` writes so `array-contains`
  * queries scale globally without full-collection scans.
  */
-exports.onServiceWriteIndex = onDocumentWritten('services/{serviceId}', async (event) => {
+exports.onServiceWriteIndex = onDocumentWritten('Services/{serviceId}', async (event) => {
   const after = event.data?.after?.data();
   if (!after) return;
 
@@ -99,15 +99,20 @@ exports.onTransactionCreated = onDocumentCreated('transactions/{txId}', async (e
 
   const commissionFee = Number((gross * 0.1).toFixed(2));
   const providerNet = Number((gross - commissionFee).toFixed(2));
+  const isExtra = String(tx.transactionRef || '').startsWith('EXTRA-');
+  const entryId = tx.bookingId ? (isExtra ? `${tx.bookingId}_extra` : tx.bookingId) : event.params.txId;
 
-  await db.collection('admin_commissions').doc(event.params.txId).set(
+  await db.collection('admin_commissions').doc(entryId).set(
     {
       transactionId: event.params.txId,
       bookingId: tx.bookingId || null,
+      customerId: tx.userId || null,
       providerId: tx.providerId || null,
       grossAmount: gross,
-      commissionAmount: commissionFee,
-      providerNet,
+      commissionRate: 0.1,
+      platformFee: commissionFee,
+      providerEarning: providerNet,
+      status: 'Credited',
       verifiedByServer: true,
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
     },
@@ -149,7 +154,8 @@ exports.paymentWebhook = onRequest(async (req, res) => {
   }
 
   await db.collection('bookings').doc(String(bookingId)).update({
-    status: 'Active',
+    bookingStatus: 'Active',
+    paymentStatus: 'Paid',
     gatewayVerified: true,
     gatewayName: String(gateway || 'VerifiedGateway'),
     transactionRef: String(transactionRef || ''),

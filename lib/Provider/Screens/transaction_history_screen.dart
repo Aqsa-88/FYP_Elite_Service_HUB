@@ -47,8 +47,17 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
                 child: StreamBuilder<List<TransactionModel>>(
                   stream: FirestoreService().getTransactions(),
                   builder: (context, snapshot) {
+                     if (snapshot.hasError) {
+                        return Center(
+                          child: Text(
+                            "Unable to load transactions: ${snapshot.error}",
+                            style: const TextStyle(color: AppColors.danger),
+                            textAlign: TextAlign.center,
+                          ),
+                        );
+                     }
                      if (snapshot.connectionState == ConnectionState.waiting) {
-                        return const Center(child: CircularProgressIndicator());
+                        return const AppSkeletonList(count: 4, cardHeight: 112);
                      }
                      if (!snapshot.hasData || snapshot.data!.isEmpty) {
                         return const Center(child: Text("No transactions found."));
@@ -147,9 +156,10 @@ class _TransactionCardItemState extends State<TransactionCardItem> {
   bool _isHovered = false;
 
   Color _getStatusColor(String status) {
-    switch (status.toLowerCase()) {
+    switch (status.trim().toLowerCase()) {
       case 'completed': return Colors.green;
       case 'pending': return widget.secondaryColor;
+      case 'refunded': return const Color(0xFF7C3AED);
       case 'failed': return Colors.red;
       default: return Colors.blue; 
     }

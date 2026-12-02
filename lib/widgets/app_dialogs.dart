@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_theme.dart';
 
@@ -100,6 +101,54 @@ class AppDialogs {
             ),
           ],
         ),
+      ),
+    );
+    return res == true;
+  }
+
+  /// Warns an unverified user before booking and offers a 1-tap verification email resend.
+  static Future<bool> confirmUnverifiedEmail(BuildContext context, User user) async {
+    final res = await showAnimated<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Row(
+          children: [
+            const Icon(Icons.mark_email_unread_rounded, color: Colors.orange, size: 24),
+            const SizedBox(width: 8),
+            Text('Email Not Verified', style: GoogleFonts.poppins(fontSize: 16, fontWeight: FontWeight.bold)),
+          ],
+        ),
+        content: Text(
+          'Your email (${user.email ?? "your account"}) is not verified. Verifying your email secures your bookings and ensures you receive order confirmations.\n\nWould you like to resend the verification link or proceed?',
+          style: GoogleFonts.poppins(fontSize: 13),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              try {
+                await user.sendEmailVerification();
+                if (ctx.mounted) {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    const SnackBar(content: Text('Verification link sent to your email!')),
+                  );
+                }
+              } catch (e) {
+                if (ctx.mounted) {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    SnackBar(content: Text('Notice: $e')),
+                  );
+                }
+              }
+              if (ctx.mounted) Navigator.pop(ctx, false);
+            },
+            child: Text('Resend Email', style: GoogleFonts.poppins(fontWeight: FontWeight.w600, color: AppColors.primary)),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text('Proceed', style: GoogleFonts.poppins(color: Colors.white)),
+          ),
+        ],
       ),
     );
     return res == true;

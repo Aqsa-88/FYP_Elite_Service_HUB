@@ -291,6 +291,7 @@ const Map<String, String> urduByKeyOrEnglish = {
   'Reject': 'مسترد کریں',
   'Claim Rework': 'مفت مرمت کا دعویٰ کریں',
   'Multi-Service Combo Bundle unlocked!': 'ملٹی سروس کومبو بنڈل ڈسکاؤنٹ فعال ہو گیا!',
+  'Receipt': 'رسید',
 };
 
 /// Translates known exact phrases and common formatted patterns (`PKR X`, `Up to PKR X`) into Urdu.

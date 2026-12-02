@@ -4,6 +4,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../../services/firestore_service.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/app_strings.dart';
+import '../../widgets/app_motion.dart';
 import 'custom_nav_bar.dart';
 
 class NotificationScreen extends StatefulWidget {
@@ -27,22 +29,12 @@ class _NotificationScreenState extends State<NotificationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final fgColor = AppTheme.textColor(context);
     return Scaffold(
       backgroundColor: AppTheme.scaffoldColor(context),
-      appBar: AppBar(
-        backgroundColor: AppTheme.surfaceColor(context),
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        automaticallyImplyLeading: false,
-        title: Text(
-          "Notifications",
-          style: GoogleFonts.poppins(
-            fontWeight: FontWeight.w700,
-            fontSize: 20,
-            color: fgColor,
-          ),
-        ),
+      appBar: AppTheme.buildAppBar(
+        context,
+        title: "Notifications",
+        showBack: false,
         actions: [
           TextButton.icon(
             onPressed: () async {
@@ -53,13 +45,13 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 );
               }
             },
-            icon: const Icon(Icons.done_all, size: 18, color: Color(0xFF00675B)),
+            icon: Icon(Icons.done_all, size: 18, color: AppTheme.accentColor(context)),
             label: Text(
-              'Mark all read',
+              context.tx('Mark all read'),
               style: GoogleFonts.poppins(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: const Color(0xFF00675B),
+                color: AppTheme.accentColor(context),
               ),
             ),
           ),
@@ -85,7 +77,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                       );
                     }
                     if (snapshot.connectionState == ConnectionState.waiting) {
-                      return const Center(child: CircularProgressIndicator(color: Color(0xFF00675B)));
+                      return const AppSkeletonList(count: 5, cardHeight: 82);
                     }
                     final allDocs = snapshot.data ?? [];
                     final docs = _searchQuery.isEmpty

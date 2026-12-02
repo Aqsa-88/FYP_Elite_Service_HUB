@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
+import '../services/firestore_service.dart';
 import '../services/job_lifecycle_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/app_strings.dart';
+import '../utils/validators.dart';
+import 'app_dialogs.dart';
 
 /// Compact 5-step horizontal progress indicator for live job stages (GAP 1).
 class JobStageTimeline extends StatelessWidget {
@@ -40,7 +45,7 @@ class JobStageTimeline extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Live Progress',
+                context.tx('Live Progress'),
                 style: GoogleFonts.poppins(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
@@ -48,7 +53,7 @@ class JobStageTimeline extends StatelessWidget {
                 ),
               ),
               Text(
-                stage,
+                context.tx(stage),
                 style: GoogleFonts.poppins(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
@@ -103,7 +108,7 @@ class JobStageTimeline extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      _labels[i],
+                      context.tx(_labels[i]),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.poppins(
@@ -159,7 +164,7 @@ class CustomerOtpBadge extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Share Arrival OTP to Start Work:',
+              context.tx('Share Arrival OTP to Start Work:'),
               style: GoogleFonts.poppins(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
@@ -276,7 +281,7 @@ class ExtraQuoteBanner extends StatelessWidget {
                     minimumSize: const Size(0, 32),
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                   ),
-                  child: Text('Reject', style: GoogleFonts.poppins(fontSize: 11.5, fontWeight: FontWeight.w600)),
+                  child: Text(context.tx('Reject'), style: GoogleFonts.poppins(fontSize: 11.5, fontWeight: FontWeight.w600)),
                 ),
                 const SizedBox(width: 8),
                 ElevatedButton(
@@ -286,7 +291,7 @@ class ExtraQuoteBanner extends StatelessWidget {
                     minimumSize: const Size(0, 32),
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                   ),
-                  child: Text('Approve Quote', style: GoogleFonts.poppins(fontSize: 11.5, color: Colors.white, fontWeight: FontWeight.w600)),
+                  child: Text(context.tx('Approve Quote'), style: GoogleFonts.poppins(fontSize: 11.5, color: Colors.white, fontWeight: FontWeight.w600)),
                 ),
               ],
             ),
@@ -347,7 +352,7 @@ class WarrantyBadgeCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 8),
               ),
               child: Text(
-                'Claim Rework',
+                context.tx('Claim Rework'),
                 style: GoogleFonts.poppins(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
@@ -356,6 +361,226 @@ class WarrantyBadgeCard extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// Schedule-aware booking reschedule modal enforcing provider availableDays & working hours.
+class RescheduleBookingDialog {
+  static Future<void> show({
+    required BuildContext context,
+    required Map<String, dynamic> booking,
+    required FirestoreService firestoreService,
+  }) async {
+    if (!AppValidators.canRescheduleBooking(
+      booking['bookingStatus']?.toString(),
+      booking['jobStage']?.toString(),
+    )) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(context.tx('Cannot reschedule once work has started or booking closed.')),
+            backgroundColor: Colors.orange,
+          ),
+        );
+      }
+      return;
+    }
+
+    String? availableDays;
+    String? timeRange;
+    final svcId = booking['serviceId']?.toString() ?? '';
+    if (svcId.isNotEmpty) {
+      try {
+        final rules = await firestoreService.getServiceScheduleRules(svcId);
+        availableDays = rules.availableDays;
+        timeRange = rules.timeRange;
+      } catch (_) {}
+    }
+    if (!context.mounted) return;
+
+    DateTime? pickedDate;
+    String? pickedSlot;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    var firstAvailable = today;
+    for (var i = 0; i < 14; i++) {
+      final candidate = today.add(Duration(days: i));
+      if (AppValidators.isWithinAvailableDays(availableDays, candidate)) {
+        firstAvailable = candidate;
+        break;
+      }
+    }
+
+    await AppDialogs.showAnimated(
+      context: context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          return AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            title: Row(
+              children: [
+                const Icon(Icons.edit_calendar_rounded, color: AppColors.primary, size: 24),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    context.tx('Reschedule Booking'),
+                    style: GoogleFonts.poppins(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Select a new date and time for "${booking['title'] ?? 'Service'}":',
+                    style: GoogleFonts.poppins(fontSize: 13, color: AppTheme.mutedTextColor(context)),
+                  ),
+                  if ((availableDays ?? '').isNotEmpty || (timeRange ?? '').isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        '${availableDays ?? 'All Days'}${(timeRange ?? '').isNotEmpty ? ' • $timeRange' : ''}',
+                        style: GoogleFonts.poppins(fontSize: 11.5, color: AppColors.primary, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  const SizedBox(height: 14),
+                  InkWell(
+                    onTap: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: pickedDate ?? firstAvailable,
+                        firstDate: today,
+                        lastDate: today.add(const Duration(days: 90)),
+                        selectableDayPredicate: (d) => AppValidators.isWithinAvailableDays(availableDays, d),
+                      );
+                      if (picked != null) {
+                        setDialogState(() {
+                          pickedDate = picked;
+                          pickedSlot = null;
+                        });
+                      }
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: AppTheme.canvasColor(context),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppTheme.borderColor(context)),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            pickedDate == null ? context.tx('Choose Date') : DateFormat('dd MMM yyyy').format(pickedDate!),
+                            style: GoogleFonts.poppins(
+                              fontSize: 13.5,
+                              fontWeight: pickedDate == null ? FontWeight.normal : FontWeight.w600,
+                              color: pickedDate == null ? AppTheme.mutedTextColor(context) : AppTheme.textColor(context),
+                            ),
+                          ),
+                          const Icon(Icons.calendar_month, color: AppColors.primary, size: 20),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(context.tx('Select Slot:'), style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: AppValidators.standardHourlySlots.map((slot) {
+                      final selected = pickedSlot == slot;
+                      bool allowed = true;
+                      if (pickedDate != null) {
+                        final dt = AppValidators.parseSlotDateTime(pickedDate!, slot);
+                        allowed = dt != null &&
+                            AppValidators.isFutureSlot(dt) &&
+                            AppValidators.isWithinWorkingHours(timeRange, dt);
+                      }
+                      return ChoiceChip(
+                        label: Text(
+                          slot,
+                          style: GoogleFonts.poppins(
+                            fontSize: 11,
+                            color: selected
+                                ? Colors.white
+                                : (allowed ? AppTheme.textColor(context) : Colors.grey.shade400),
+                          ),
+                        ),
+                        selected: selected,
+                        selectedColor: AppColors.primary,
+                        backgroundColor: AppTheme.chipBgColor(context),
+                        onSelected: !allowed
+                            ? null
+                            : (val) {
+                                if (val) setDialogState(() => pickedSlot = slot);
+                              },
+                      );
+                    }).toList(),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogCtx),
+                child: Text(context.tx('Cancel'), style: GoogleFonts.poppins(color: Colors.grey)),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+                onPressed: (pickedDate == null || pickedSlot == null)
+                    ? null
+                    : () async {
+                        final slotDateTime = AppValidators.parseSlotDateTime(pickedDate!, pickedSlot!);
+                        if (slotDateTime == null ||
+                            !AppValidators.isFutureSlot(slotDateTime) ||
+                            !AppValidators.isWithinAvailableDays(availableDays, pickedDate!) ||
+                            !AppValidators.isWithinWorkingHours(timeRange, slotDateTime)) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Selected date or time is outside provider working schedule.'),
+                              backgroundColor: Colors.orange,
+                            ),
+                          );
+                          return;
+                        }
+                        final newDateStr = DateFormat('dd MMM yyyy').format(pickedDate!);
+                        try {
+                          await firestoreService.rescheduleBooking(
+                            bookingId: booking['id']?.toString() ?? '',
+                            newDate: newDateStr,
+                            newTimeSlot: pickedSlot!,
+                            serviceTitle: booking['title']?.toString() ?? 'Service',
+                            providerId: booking['providerId']?.toString(),
+                          );
+                          if (dialogCtx.mounted) Navigator.pop(dialogCtx);
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Booking rescheduled to $newDateStr at $pickedSlot.'),
+                                backgroundColor: AppColors.primary,
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Failed to reschedule: $e'), backgroundColor: Colors.red),
+                            );
+                          }
+                        }
+                      },
+                child: Text(context.tx('Confirm Reschedule'), style: GoogleFonts.poppins(color: Colors.white, fontSize: 13)),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

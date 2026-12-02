@@ -1440,5 +1440,120 @@ void main() {
       await ThemeController.setTheme(ThemeMode.light);
       await LocaleController.setLanguage('en');
     });
+
+    test('TC-56/57/59/60/61: Refund eligibility, COD isolation, Reschedule guard, Extra split & Cart validation', () {
+      // TC-56: Unpaid Confirmed booking must NEVER trigger Refund Requested
+      expect(
+        AppValidators.isPaidBookingForRefund(
+          paymentStatus: null,
+          paymentMethod: null,
+          bookingStatus: 'Confirmed',
+        ),
+        isFalse,
+      );
+      expect(
+        AppValidators.isPaidBookingForRefund(
+          paymentStatus: 'Unpaid',
+          paymentMethod: '',
+          bookingStatus: 'Confirmed',
+        ),
+        isFalse,
+      );
+
+      // TC-57: Cash on Service uncollected commitment must NOT trigger online refund
+      expect(
+        AppValidators.isPaidBookingForRefund(
+          paymentStatus: 'Pending Cash',
+          paymentMethod: 'Cash on Service',
+          bookingStatus: 'Active',
+        ),
+        isFalse,
+      );
+      expect(
+        AppValidators.isPaidBookingForRefund(
+          paymentStatus: 'Paid',
+          paymentMethod: 'JazzCash',
+          bookingStatus: 'Active',
+        ),
+        isTrue,
+      );
+
+      // TC-59: Reschedule blocked once work started or booking closed
+      expect(AppValidators.canRescheduleBooking('Active', 'Confirmed'), isTrue);
+      expect(AppValidators.canRescheduleBooking('Active', 'In Progress'), isFalse);
+      expect(AppValidators.canRescheduleBooking('Completed', 'Completed'), isFalse);
+      expect(AppValidators.canRescheduleBooking('Cancelled', 'Cancelled'), isFalse);
+      expect(AppValidators.canRescheduleBooking('Refunded', 'Cancelled'), isFalse);
+
+      // TC-60: Base + Approved Extra Parts match Provider 90% withdrawable earnings
+      final baseInv = BookingInvoiceData.fromBooking({
+        'id': 'BK-EXTRA-1',
+        'title': 'AC Repair',
+        'bookingStatus': 'Completed',
+        'price': 'PKR 2000',
+        'extraQuoteStatus': 'Approved',
+        'extraQuoteAmount': 1000,
+      });
+      expect(baseInv.providerShare, 2700.0);
+      final ledgerEarned = AppValidators.calculateProviderEarnings([
+        (
+          title: 'AC Repair (JazzCash)',
+          amount: '2000',
+          userId: 'cust1',
+          providerId: 'prov1',
+          status: 'Completed',
+          providerEarning: 1800.0,
+        ),
+        (
+          title: 'AC Repair (Approved Extra: Coil)',
+          amount: '1000',
+          userId: 'cust1',
+          providerId: 'prov1',
+          status: 'Completed',
+          providerEarning: 900.0,
+        ),
+      ], 'prov1');
+      expect(ledgerEarned, baseInv.providerShare);
+
+      // TC-61: Strict Cart Checkout payment reference validator
+      expect(AppValidators.validateCartPaymentAccount('JazzCash', 'abcdef'), isNotNull);
+      expect(AppValidators.validateCartPaymentAccount('JazzCash', '03001234567'), isNull);
+      expect(AppValidators.validateCartPaymentAccount('Credit/Debit Card', '123456'), isNotNull);
+      expect(AppValidators.validateCartPaymentAccount('Bank Transfer', '12345'), isNotNull);
+      expect(AppValidators.validateCartPaymentAccount('Bank Transfer', 'PK12MEZN0001008000123456'), isNull);
+    });
+
+    testWidgets('TC-64: JobStageTimeline and CustomerOtpBadge translate into Urdu RTL mode', (tester) async {
+      await LocaleController.setLanguage('ur');
+      const booking = {
+        'bookingStatus': 'Confirmed',
+        'jobStage': 'On The Way',
+        'startOtp': '4821',
+        'otpVerified': false,
+      };
+      await tester.pumpWidget(
+        AppLocaleScope(
+          notifier: LocaleController.locale,
+          child: const MaterialApp(
+            home: Directionality(
+              textDirection: TextDirection.rtl,
+              child: Scaffold(
+                body: Column(
+                  children: [
+                    JobStageTimeline(booking: booking),
+                    CustomerOtpBadge(booking: booking),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('موجودہ پیش رفت'), findsOneWidget);
+      expect(find.text('کام شروع کرنے کے لیے او ٹی پی شیئر کریں:'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await LocaleController.setLanguage('en');
+    });
   });
 }

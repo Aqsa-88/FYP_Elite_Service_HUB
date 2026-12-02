@@ -279,6 +279,18 @@ const Map<String, String> urduByKeyOrEnglish = {
   'Confirm Cash on Service': 'سروس پر نقد ادائیگی کی تصدیق کریں',
   'Verify & Pay': 'تصدیق اور ادائیگی کریں',
   'Verify Email': 'ای میل کی تصدیق کریں',
+  'Live Progress': 'موجودہ پیش رفت',
+  'Requested': 'درخواست شدہ',
+  'Booked': 'بک شدہ',
+  'On The Way': 'راستے میں',
+  'En Route': 'راستے میں',
+  'In Progress': 'جاری ہے',
+  'Working': 'جاری',
+  'Share Arrival OTP to Start Work:': 'کام شروع کرنے کے لیے او ٹی پی شیئر کریں:',
+  'Approve Quote': 'قیمت منظور کریں',
+  'Reject': 'مسترد کریں',
+  'Claim Rework': 'مفت مرمت کا دعویٰ کریں',
+  'Multi-Service Combo Bundle unlocked!': 'ملٹی سروس کومبو بنڈل ڈسکاؤنٹ فعال ہو گیا!',
 };
 
 /// Translates known exact phrases and common formatted patterns (`PKR X`, `Up to PKR X`) into Urdu.

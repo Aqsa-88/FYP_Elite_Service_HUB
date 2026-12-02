@@ -296,6 +296,20 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                                         "No services in '$selectedLabel'",
                                         style: GoogleFonts.poppins(color: Colors.grey),
                                       ),
+                                      if (catalogServices.length >= _serviceLimit) ...[
+                                        const SizedBox(height: 12),
+                                        TextButton.icon(
+                                          style: TextButton.styleFrom(
+                                            foregroundColor: const Color(0xFF00675B),
+                                          ),
+                                          icon: const Icon(Icons.expand_more_rounded),
+                                          label: Text(
+                                            context.tx('Load More Services'),
+                                            style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+                                          ),
+                                          onPressed: () => setState(() => _serviceLimit += 20),
+                                        ),
+                                      ],
                                     ],
                                   ),
                                 ),
@@ -304,13 +318,14 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                           );
                         }
 
+                        final hasMorePages = catalogServices.length >= _serviceLimit;
                         return Column(
                           children: [
                             _buildLocationFilterBar(locations, activeLoc),
                             Expanded(
                               child: ListView.builder(
                                 padding: const EdgeInsets.all(16),
-                                itemCount: filteredServices.length + (filteredServices.length >= _serviceLimit ? 1 : 0),
+                                itemCount: filteredServices.length + (hasMorePages ? 1 : 0),
                                 itemBuilder: (context, index) {
                                   if (index == filteredServices.length) {
                                     return Padding(

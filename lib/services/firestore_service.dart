@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:intl/intl.dart';
 import 'package:elite_services_hub/models/transaction_model.dart';
 import 'package:elite_services_hub/models/feedback.dart';
 import 'package:elite_services_hub/models/service_model.dart';
@@ -292,6 +293,18 @@ class FirestoreService {
           })
           .toList();
     });
+  }
+
+  /// Reads optional schedule restrictions (`available_days` & `time_range`) for a service listing.
+  Future<({String? availableDays, String? timeRange})> getServiceScheduleRules(String serviceId) async {
+    if (serviceId.trim().isEmpty) return (availableDays: null, timeRange: null);
+    final snap = await _firestore.collection(servicesCollection).doc(serviceId).get();
+    if (!snap.exists || snap.data() == null) return (availableDays: null, timeRange: null);
+    final d = snap.data()!;
+    return (
+      availableDays: d['available_days']?.toString(),
+      timeRange: d['time_range']?.toString(),
+    );
   }
 
   /// Server-scalable prefix-token search across `Services.searchKeywords` (`arrayContains`)
@@ -1201,11 +1214,12 @@ class FirestoreService {
       final docRef = _firestore.collection('bookings').doc(bookingId);
       final snap = await docRef.get();
       final data = snap.data();
-      final prevStatus = (data?['bookingStatus'] ?? '').toString().trim().toLowerCase();
-      final wasPaid = (data?['paymentStatus'] ?? '').toString().trim().toLowerCase() == 'paid' ||
-          prevStatus == 'active' ||
-          prevStatus == 'confirmed';
-      final isCancellingPaid = newStatus.toLowerCase() == 'cancelled' && wasPaid;
+      final isCancellingPaid = newStatus.toLowerCase() == 'cancelled' &&
+          AppValidators.isPaidBookingForRefund(
+            paymentStatus: data?['paymentStatus']?.toString(),
+            paymentMethod: data?['paymentMethod']?.toString(),
+            bookingStatus: data?['bookingStatus']?.toString(),
+          );
 
       await docRef.update({
         'bookingStatus': newStatus,
@@ -1261,6 +1275,13 @@ class FirestoreService {
     if (!snap.exists) throw Exception("Booking not found.");
     final data = snap.data()!;
 
+    if (!AppValidators.canRescheduleBooking(
+      data['bookingStatus']?.toString(),
+      data['jobStage']?.toString(),
+    )) {
+      throw Exception("Cannot reschedule a booking that is already in progress, completed, or cancelled.");
+    }
+
     final serviceId = data['serviceId']?.toString() ?? '';
     final targetProvider = providerId ?? data['providerId']?.toString() ?? '';
     final oldDate = data['scheduledDate']?.toString() ?? '';
@@ -1269,7 +1290,32 @@ class FirestoreService {
         ? _buildSlotDocId(serviceId, oldDate, oldTime)
         : '';
 
+    DateTime? parsedDate;
+    try {
+      parsedDate = DateFormat('dd MMM yyyy').parseStrict(newDate);
+    } catch (_) {}
+
+    String? newSlotCreated;
     if (serviceId.isNotEmpty) {
+      final svcSnap = await _firestore.collection(servicesCollection).doc(serviceId).get();
+      if (svcSnap.exists && svcSnap.data() != null) {
+        final svc = svcSnap.data()!;
+        final availableDays = svc['available_days']?.toString();
+        final timeRange = svc['time_range']?.toString();
+        if (parsedDate != null) {
+          if (!AppValidators.isWithinAvailableDays(availableDays, parsedDate)) {
+            throw Exception("Provider does not operate on the selected day ($availableDays).");
+          }
+          final slotDt = AppValidators.parseSlotDateTime(parsedDate, newTimeSlot);
+          if (slotDt == null || !AppValidators.isFutureSlot(slotDt)) {
+            throw Exception("Please select a future time slot.");
+          }
+          if (!AppValidators.isWithinWorkingHours(timeRange, slotDt)) {
+            throw Exception("Selected slot falls outside provider working hours ($timeRange).");
+          }
+        }
+      }
+
       final newSlotKey = _buildSlotDocId(serviceId, newDate, newTimeSlot);
       if (newSlotKey != oldSlotKey) {
         final existingSlot = await _firestore.collection(bookedSlotsCollection).doc(newSlotKey).get();
@@ -1285,15 +1331,25 @@ class FirestoreService {
           'bookingId': bookingId,
           'bookedAt': FieldValue.serverTimestamp(),
         });
+        newSlotCreated = newSlotKey;
       }
     }
 
-    await bookingRef.update({
-      'scheduledDate': newDate,
-      'scheduledTime': newTimeSlot,
-      'isRescheduled': true,
-      'rescheduledAt': FieldValue.serverTimestamp(),
-    });
+    try {
+      await bookingRef.update({
+        'scheduledDate': newDate,
+        'scheduledTime': newTimeSlot,
+        'isRescheduled': true,
+        'rescheduledAt': FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      if (newSlotCreated != null) {
+        try {
+          await _firestore.collection(bookedSlotsCollection).doc(newSlotCreated).delete();
+        } catch (_) {}
+      }
+      rethrow;
+    }
 
     if (oldSlotKey.isNotEmpty &&
         _buildSlotDocId(serviceId, newDate, newTimeSlot) != oldSlotKey) {
@@ -1423,9 +1479,6 @@ class FirestoreService {
       final walletState = await promoService.getWalletState();
       if (walletState.walletBalance > 0) {
         walletUsed = walletState.walletBalance > afterPromo ? afterPromo : walletState.walletBalance;
-        await _firestore.collection('users').doc(user.uid).update({
-          'walletBalance': walletState.walletBalance - walletUsed,
-        });
       }
     }
 
@@ -1434,10 +1487,20 @@ class FirestoreService {
     final effectiveAmountStr = hasAnyDiscount ? effectiveGross.toStringAsFixed(0) : verifiedPrice;
     final split = AppValidators.calculateCommissionSplit(effectiveGross);
     final adminUid = await getAdminUid();
+    final isCashOnService = method.trim().toLowerCase() == 'cash on service';
+    final effectivePaymentStatus = isCashOnService ? 'Pending Cash' : 'Paid';
+    final txStatus = isCashOnService ? 'Pending' : 'Completed';
 
-    await bookingRef.update({
+    final batch = _firestore.batch();
+    if (walletUsed > 0) {
+      batch.update(_firestore.collection('users').doc(user.uid), {
+        'walletBalance': FieldValue.increment(-walletUsed),
+      });
+    }
+
+    batch.update(bookingRef, {
       'bookingStatus': 'Active',
-      'paymentStatus': 'Paid',
+      'paymentStatus': effectivePaymentStatus,
       'paymentMethod': method,
       if (freqDisc > 0) 'frequencyDiscount': freqDisc,
       if (promoRes.isValid) 'promoCode': promoRes.code,
@@ -1445,30 +1508,34 @@ class FirestoreService {
       if (walletUsed > 0) 'walletDiscount': walletUsed,
       if (transactionRef != null && transactionRef.trim().isNotEmpty) 'transactionRef': transactionRef.trim(),
       if (senderAccount != null && senderAccount.trim().isNotEmpty) 'senderAccount': senderAccount.trim(),
-      'paidAt': FieldValue.serverTimestamp(),
+      if (!isCashOnService) 'paidAt': FieldValue.serverTimestamp(),
     });
 
-    await saveTransaction(TransactionModel(
-      id: '',
-      title: '$verifiedTitle ($method)',
-      amount: effectiveAmountStr,
-      timestamp: DateTime.now(),
-      status: 'Completed',
-      userId: user.uid,
-      providerId: verifiedProviderId,
-      bookingId: bookingId,
-      grossAmount: split.gross,
-      platformFee: split.adminFee,
-      providerEarning: split.providerNet,
-      commissionRate: AppValidators.platformCommissionRate,
-      adminUid: adminUid,
-      transactionRef: transactionRef?.trim(),
-      paymentMethod: method,
-    ));
+    final txRef = _firestore.collection('transactions').doc();
+    batch.set(
+      txRef,
+      TransactionModel(
+        id: txRef.id,
+        title: '$verifiedTitle ($method)',
+        amount: effectiveAmountStr,
+        timestamp: DateTime.now(),
+        status: txStatus,
+        userId: user.uid,
+        providerId: verifiedProviderId,
+        bookingId: bookingId,
+        grossAmount: split.gross,
+        platformFee: split.adminFee,
+        providerEarning: split.providerNet,
+        commissionRate: AppValidators.platformCommissionRate,
+        adminUid: adminUid,
+        transactionRef: transactionRef?.trim(),
+        paymentMethod: method,
+      ).toJson(),
+    );
 
-    // Automatically record immutable 10% platform commission into Admin ledger
-    if (split.adminFee > 0) {
-      await _firestore.collection('admin_commissions').doc(bookingId).set({
+    // Record 10% platform commission immediately for verified online payments (COD settles on job completion)
+    if (split.adminFee > 0 && !isCashOnService) {
+      batch.set(_firestore.collection('admin_commissions').doc(bookingId), {
         'bookingId': bookingId,
         'serviceTitle': verifiedTitle,
         'customerId': user.uid,
@@ -1486,18 +1553,22 @@ class FirestoreService {
       });
     }
 
+    await batch.commit();
+
     if (verifiedProviderId.trim().isNotEmpty) {
       await sendNotification(
         verifiedProviderId,
-        'Payment Received!',
-        'Customer paid PKR ${split.gross.toStringAsFixed(0)} via $method${transactionRef != null ? ' (Ref: $transactionRef)' : ''} for "$verifiedTitle". '
-            'Your 90% share: PKR ${split.providerNet.toStringAsFixed(0)} (10% Admin fee: PKR ${split.adminFee.toStringAsFixed(0)}).',
+        isCashOnService ? 'Cash Booking Confirmed' : 'Payment Received!',
+        isCashOnService
+            ? 'Customer confirmed Cash on Service (PKR ${split.gross.toStringAsFixed(0)}) for "$verifiedTitle". Collect cash upon completion.'
+            : 'Customer paid PKR ${split.gross.toStringAsFixed(0)} via $method${transactionRef != null ? ' (Ref: $transactionRef)' : ''} for "$verifiedTitle". '
+                'Your 90% share: PKR ${split.providerNet.toStringAsFixed(0)} (10% Admin fee: PKR ${split.adminFee.toStringAsFixed(0)}).',
         'payment',
         {'bookingId': bookingId},
       );
     }
 
-    if (adminUid != null && split.adminFee > 0) {
+    if (adminUid != null && split.adminFee > 0 && !isCashOnService) {
       await sendNotification(
         adminUid,
         '10% Commission Credited',

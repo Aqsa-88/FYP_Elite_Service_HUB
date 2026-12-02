@@ -306,23 +306,37 @@ service cloud.firestore {
            request.resource.data.amount in ['500', '1000', '2500'])
         )
       );
-      allow update, delete: if isAdmin();
+      allow update: if isAdmin() || (
+        isProvider() &&
+        resource.data.providerId == request.auth.uid &&
+        resource.data.status == 'Pending' &&
+        resource.data.paymentMethod == 'Cash on Service' &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) &&
+        request.resource.data.status == 'Completed'
+      );
+      allow delete: if isAdmin();
     }
 
-    // Platform 10% Commissions Ledger: 1-to-1 with real Customer booking; immutable audit trail for Admin account
+    // Platform 10% Commissions Ledger: 1-to-1 with real Customer booking (+ optional '_extra' quote ledger); immutable audit trail for Admin account
     match /admin_commissions/{entryId} {
       allow read: if isAdmin();
       allow create: if isAdmin() || (
         isActiveUser() &&
-        entryId == request.resource.data.bookingId &&
-        request.resource.data.customerId == request.auth.uid &&
+        request.resource.data.bookingId is string &&
+        (entryId == request.resource.data.bookingId || entryId == (request.resource.data.bookingId + '_extra')) &&
         request.resource.data.commissionRate == 0.10 &&
         request.resource.data.platformFee is number &&
         request.resource.data.platformFee > 0 &&
         request.resource.data.status == 'Credited' &&
         !exists(/databases/$(database)/documents/admin_commissions/$(entryId)) &&
-        exists(/databases/$(database)/documents/bookings/$(entryId)) &&
-        get(/databases/$(database)/documents/bookings/$(entryId)).data.userId == request.auth.uid
+        exists(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)) &&
+        (
+          (request.resource.data.customerId == request.auth.uid &&
+           get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.userId == request.auth.uid) ||
+          (isProvider() &&
+           request.resource.data.providerId == request.auth.uid &&
+           get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.providerId == request.auth.uid)
+        )
       );
       allow update, delete: if isAdmin();
     }

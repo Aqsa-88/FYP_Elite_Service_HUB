@@ -5,6 +5,7 @@ import '../../services/cart_service.dart';
 import '../../services/promo_wallet_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/app_strings.dart';
+import '../../utils/validators.dart';
 import '../../widgets/promo_wallet_widgets.dart';
 
 /// Multi-service customer booking cart with automatic 5% combo discount, promo code, and wallet credit checkout.
@@ -92,10 +93,14 @@ class _CartScreenState extends State<CartScreen> {
   }
 
   Future<void> _checkout() async {
-    if (_accountCtrl.text.trim().length < 6) {
+    final validationError = AppValidators.validateCartPaymentAccount(
+      _selectedMethod,
+      _accountCtrl.text,
+    );
+    if (validationError != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Enter a valid sender account / wallet number.'),
+        SnackBar(
+          content: Text(validationError),
           backgroundColor: Colors.orange,
         ),
       );
@@ -191,7 +196,7 @@ class _CartScreenState extends State<CartScreen> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Multi-Service Combo Bundle unlocked! Extra 5% (-PKR ${_cart.multiBundleDiscount.toStringAsFixed(0)}) applied.',
+                            '${context.tx('Multi-Service Combo Bundle unlocked!')} (-PKR ${_cart.multiBundleDiscount.toStringAsFixed(0)})',
                             style: GoogleFonts.poppins(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.successTextColor(context)),
                           ),
                         ),

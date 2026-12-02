@@ -201,6 +201,17 @@ class AppValidators {
     return DateTime(date.year, date.month, date.day, hour, minute);
   }
 
+  /// Blocks rescheduling once a job is already In Progress, Completed, Cancelled, or Refunded.
+  static bool canRescheduleBooking(String? bookingStatus, String? jobStage) {
+    final st = (bookingStatus ?? 'Pending').trim().toLowerCase();
+    final stage = (jobStage ?? '').trim().toLowerCase();
+    if (st == 'cancelled' || st == 'completed' || st == 'refunded') return false;
+    if (stage == 'in progress' || stage == 'completed' || stage == 'cancelled') {
+      return false;
+    }
+    return true;
+  }
+
   /// Returns true only if the chosen booking date + time slot is strictly in the future.
   static bool isFutureSlot(DateTime scheduledDateTime, {DateTime? now}) {
     return scheduledDateTime.isAfter(now ?? DateTime.now());
@@ -265,6 +276,47 @@ class AppValidators {
 
   /// Platform-wide default commission rate deducted for Admin (10%).
   static const double platformCommissionRate = 0.10;
+
+  /// Validates payment method reference in multi-service Cart checkout (Mobile Wallet, Luhn Card, or 10-24 char IBAN/Account).
+  static String? validateCartPaymentAccount(String method, String input) {
+    final cleaned = input.trim();
+    if (method == 'JazzCash' || method == 'EasyPaisa') {
+      if (!isValidMobileWallet(cleaned)) {
+        return 'Enter a valid 11-digit $method number (03XXXXXXXXX).';
+      }
+      return null;
+    }
+    if (method == 'Credit/Debit Card') {
+      if (!isValidCardNumber(cleaned)) {
+        return 'Enter a valid 13-19 digit card number.';
+      }
+      return null;
+    }
+    if (!isValidAccountNumber(cleaned)) {
+      return 'Enter a valid 10-24 character Bank Account / IBAN.';
+    }
+    return null;
+  }
+
+  /// Determines whether cancelling a booking legitimately qualifies for a refund request.
+  /// Excludes unpaid `Confirmed` bookings and uncollected `Cash on Service` commitments.
+  static bool isPaidBookingForRefund({
+    required String? paymentStatus,
+    required String? paymentMethod,
+    required String? bookingStatus,
+  }) {
+    final pay = (paymentStatus ?? '').trim().toLowerCase();
+    final method = (paymentMethod ?? '').trim().toLowerCase();
+    final status = (bookingStatus ?? '').trim().toLowerCase();
+    if (pay == 'paid') {
+      if (method == 'cash on service' && status != 'completed') return false;
+      return true;
+    }
+    if (status == 'active' && method != 'cash on service' && pay != 'pending cash') {
+      return true;
+    }
+    return false;
+  }
 
   /// Splits gross booking payment into 10% Admin commission and 90% Provider net earning.
   static ({double gross, double adminFee, double providerNet}) calculateCommissionSplit(

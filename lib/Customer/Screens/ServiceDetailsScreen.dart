@@ -546,8 +546,8 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
   Widget _buildScheduleSection() {
     final dateText = _selectedDate != null
         ? DateFormat('dd MMM yyyy').format(_selectedDate!)
-        : 'Select Date';
-    final timeText = _selectedSlot ?? 'Select Time Slot';
+        : context.tx('Select Date');
+    final timeText = _selectedSlot ?? context.tx('Select Time Slot');
 
     return Card(
       elevation: 2,
@@ -561,7 +561,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Preferred Schedule',
+                  context.tx('Preferred Schedule'),
                   style: GoogleFonts.poppins(fontSize: 15, fontWeight: FontWeight.bold),
                 ),
                 // GAP 19: Estimated Duration
@@ -615,7 +615,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
             const SizedBox(height: 14),
             // GAP 21 & 22: Repeat Booking / Package Frequency
             Text(
-              'Booking Plan / Frequency',
+              context.tx('Booking Plan / Frequency'),
               style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textColor(context)),
             ),
             const SizedBox(height: 6),
@@ -623,19 +623,19 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
               spacing: 8,
               children: [
                 ChoiceChip(
-                  label: Text('One-Time', style: GoogleFonts.poppins(fontSize: 11.5, fontWeight: FontWeight.w600)),
+                  label: Text(context.tx('One-Time'), style: GoogleFonts.poppins(fontSize: 11.5, fontWeight: FontWeight.w600)),
                   selected: _selectedFrequency == 'One-Time',
                   selectedColor: AppColors.primary.withValues(alpha: 0.15),
                   onSelected: (_) => setState(() => _selectedFrequency = 'One-Time'),
                 ),
                 ChoiceChip(
-                  label: Text('Weekly (-10%)', style: GoogleFonts.poppins(fontSize: 11.5, fontWeight: FontWeight.w600)),
+                  label: Text(context.tx('Weekly (-10%)'), style: GoogleFonts.poppins(fontSize: 11.5, fontWeight: FontWeight.w600)),
                   selected: _selectedFrequency == 'Weekly',
                   selectedColor: const Color(0xFF10B981).withValues(alpha: 0.2),
                   onSelected: (_) => setState(() => _selectedFrequency = 'Weekly'),
                 ),
                 ChoiceChip(
-                  label: Text('Monthly (-15%)', style: GoogleFonts.poppins(fontSize: 11.5, fontWeight: FontWeight.w600)),
+                  label: Text(context.tx('Monthly (-15%)'), style: GoogleFonts.poppins(fontSize: 11.5, fontWeight: FontWeight.w600)),
                   selected: _selectedFrequency == 'Monthly',
                   selectedColor: const Color(0xFF10B981).withValues(alpha: 0.2),
                   onSelected: (_) => setState(() => _selectedFrequency = 'Monthly'),
@@ -661,7 +661,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Customer Reviews',
+          context.tx('Customer Reviews'),
           style: GoogleFonts.poppins(fontSize: 15, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 10),

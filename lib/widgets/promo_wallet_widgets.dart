@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/promo_wallet_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/app_strings.dart';
 
 /// Displays customer platform wallet balance and lets them redeem a friend's referral code once.
 class CustomerWalletClaimRow extends StatelessWidget {
@@ -111,7 +112,7 @@ class CustomerWalletClaimRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Platform Wallet Credit',
+                  context.tx('Platform Wallet Credit'),
                   style: GoogleFonts.poppins(fontSize: 11, color: AppTheme.mutedTextColor(context)),
                 ),
                 Text(
@@ -130,13 +131,13 @@ class CustomerWalletClaimRow extends StatelessWidget {
               onPressed: () => _openClaimDialog(context),
               icon: const Icon(Icons.redeem_rounded, size: 16, color: Color(0xFF16A34A)),
               label: Text(
-                'Claim Friend Code',
+                context.tx('Claim Friend Code'),
                 style: GoogleFonts.poppins(fontSize: 11.5, fontWeight: FontWeight.w600, color: const Color(0xFF16A34A)),
               ),
             )
           else
             Chip(
-              label: Text('Referral Claimed', style: GoogleFonts.poppins(fontSize: 10.5, fontWeight: FontWeight.w600)),
+              label: Text(context.tx('Referral Claimed'), style: GoogleFonts.poppins(fontSize: 10.5, fontWeight: FontWeight.w600)),
               visualDensity: VisualDensity.compact,
             ),
         ],

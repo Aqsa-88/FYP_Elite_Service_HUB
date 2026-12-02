@@ -1206,5 +1206,40 @@ void main() {
       expect(find.text('Browse Services First'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('Full app Urdu text + RTL live switch updates HomeScreen and AnimatedButton', (tester) async {
+      await LocaleController.setLanguage('en');
+      await tester.pumpWidget(
+        ValueListenableBuilder<Locale>(
+          valueListenable: LocaleController.locale,
+          builder: (context, locale, _) => MaterialApp(
+            theme: AppTheme.lightTheme,
+            locale: locale,
+            builder: (ctx, child) => AppLocaleScope(
+              notifier: LocaleController.locale,
+              child: Directionality(
+                textDirection: locale.languageCode == 'ur' ? TextDirection.rtl : TextDirection.ltr,
+                child: child!,
+              ),
+            ),
+            home: const HomeScreen(),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text("Let's Start"), findsOneWidget);
+
+      await LocaleController.setLanguage('ur');
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.text('ایلیٹ سروسز ہب میں خوش آمدید'), findsOneWidget);
+      expect(find.text('شروع کریں'), findsOneWidget);
+      expect(find.text('پہلے سروسز دیکھیں'), findsOneWidget);
+      expect(AppStrings.tr('Active Bookings', languageCode: 'ur'), 'فعال بکنگز');
+
+      await LocaleController.setLanguage('en');
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+    });
   });
 }

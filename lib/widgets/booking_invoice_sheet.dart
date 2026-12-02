@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:elite_services_hub/models/transaction_model.dart';
 import 'package:elite_services_hub/theme/app_theme.dart';
+import 'package:elite_services_hub/utils/app_strings.dart';
 import 'package:elite_services_hub/utils/file_export_helper.dart';
 import 'package:elite_services_hub/utils/pdf_invoice_generator.dart';
 import 'package:elite_services_hub/utils/validators.dart';
@@ -206,10 +207,10 @@ class BookingInvoiceSheet extends StatelessWidget {
                     child: const Icon(Icons.receipt_long_rounded, color: Color(0xFF00675B), size: 20),
                   ),
                   const SizedBox(width: 10),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Digital Invoice',
-                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                      context.tx('Digital Invoice'),
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
                     ),
                   ),
                   Container(
@@ -219,7 +220,7 @@ class BookingInvoiceSheet extends StatelessWidget {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      invoice.status,
+                      context.tx(invoice.status),
                       style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: badgeColor),
                     ),
                   ),
@@ -351,7 +352,7 @@ class BookingInvoiceSheet extends StatelessWidget {
                         }
                       },
                       icon: const Icon(Icons.copy_rounded, size: 15),
-                      label: const Text('Copy'),
+                      label: Text(context.tx('Copy')),
                     ),
                     OutlinedButton.icon(
                       onPressed: () async {
@@ -368,7 +369,7 @@ class BookingInvoiceSheet extends StatelessWidget {
                         }
                       },
                       icon: const Icon(Icons.picture_as_pdf_rounded, size: 15),
-                      label: const Text('Save PDF'),
+                      label: Text(context.tx('Save PDF')),
                     ),
                     ElevatedButton(
                       onPressed: () => Navigator.pop(context),
@@ -376,7 +377,7 @@ class BookingInvoiceSheet extends StatelessWidget {
                         backgroundColor: const Color(0xFF00675B),
                         foregroundColor: Colors.white,
                       ),
-                      child: const Text('Close'),
+                      child: Text(context.tx('Close')),
                     ),
                   ],
                 ),

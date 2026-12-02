@@ -10,6 +10,7 @@ import 'package:elite_services_hub/models/service_model.dart';
 import 'package:elite_services_hub/services/firestore_service.dart';
 import 'package:elite_services_hub/models/transaction_model.dart';
 import 'package:elite_services_hub/models/complaint.dart';
+import 'package:elite_services_hub/utils/app_strings.dart';
 import 'package:elite_services_hub/utils/image_utils.dart';
 import 'package:elite_services_hub/utils/validators.dart';
 import 'custom_nav_bar.dart';
@@ -114,7 +115,7 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                       appBar: AppBar(
                         automaticallyImplyLeading: false,
                         title: Text(
-                          "Welcome",
+                          context.tx("Welcome"),
                           style: TextStyle(
                             color: fgColor,
                             fontWeight: FontWeight.bold,
@@ -125,6 +126,10 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                         surfaceTintColor: Colors.transparent,
                         elevation: 0,
                         actions: [
+                          const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 2),
+                            child: CompactLanguageChip(),
+                          ),
                           IconButton(
                             tooltip: isDark ? "Switch to Light Mode" : "Switch to Dark Mode",
                             onPressed: () => ThemeController.toggleTheme(),
@@ -185,9 +190,9 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                                 _buildDisputeTile(complaints.length, () => _showComplaintsSheet(context, user.uid)),
 
                         const SizedBox(height: 18),
-                        const Text(
-                          "Summary Cards",
-                          style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold),
+                        Text(
+                          context.tx("Summary Cards"),
+                          style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold),
                         ),
                         const SizedBox(height: 12),
 
@@ -311,14 +316,14 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
-            title,
+            context.tx(title),
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
           GestureDetector(
             onTap: () => _goTo(route),
-            child: const Text(
-              "See All",
-              style: TextStyle(color: Colors.grey, fontWeight: FontWeight.w500),
+            child: Text(
+              context.tx("See All"),
+              style: const TextStyle(color: Colors.grey, fontWeight: FontWeight.w500),
             ),
           ),
         ],

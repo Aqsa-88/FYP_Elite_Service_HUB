@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../utils/app_strings.dart';
 
 /// Persists and broadcasts the user's selected ThemeMode.
 /// Defaults to Light Theme so OS Dark Mode never overrides light-first screens unexpectedly.
@@ -156,7 +157,7 @@ class AppTheme {
               onPressed: () => Navigator.maybePop(context),
             )
           : null,
-      title: Text(title, style: headingStyle(size: 18, color: fg)),
+      title: Text(AppStrings.tx(context, title), style: headingStyle(size: 18, color: fg)),
       actions: actions,
     );
   }

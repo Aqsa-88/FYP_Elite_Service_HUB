@@ -289,7 +289,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       backgroundColor: AppTheme.scaffoldColor(context),
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        title: Text("Profile", style: GoogleFonts.poppins(fontWeight: FontWeight.bold, fontSize: 18, color: fgColor)),
+        title: Text(context.tx("Profile"), style: GoogleFonts.poppins(fontWeight: FontWeight.bold, fontSize: 18, color: fgColor)),
         backgroundColor: AppTheme.surfaceColor(context),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
@@ -401,11 +401,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         size: 20,
                       ),
                       title: Text(
-                        'Dark Theme',
+                        context.tx('Dark Theme'),
                         style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppTheme.textColor(context)),
                       ),
                       subtitle: Text(
-                        darkOn ? 'Dark slate mode active' : 'Clean Light mode active (Default)',
+                        context.tx(darkOn ? 'Dark slate mode active' : 'Clean Light mode active (Default)'),
                         style: GoogleFonts.poppins(fontSize: 11, color: AppTheme.mutedTextColor(context)),
                       ),
                       value: darkOn,

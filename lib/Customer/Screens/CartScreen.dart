@@ -142,14 +142,14 @@ class _CartScreenState extends State<CartScreen> {
         backgroundColor: AppTheme.surfaceColor(context),
         elevation: 0,
         title: Text(
-          '${AppStrings.tr('cart')} (${_cart.count})',
+          '${context.tx('cart')} (${_cart.count})',
           style: GoogleFonts.poppins(fontWeight: FontWeight.w700, color: fg, fontSize: 18),
         ),
         actions: [
           if (!_cart.isEmpty)
             TextButton(
               onPressed: _busy ? null : _cart.clear,
-              child: const Text('Clear', style: TextStyle(color: Colors.red)),
+              child: Text(context.tx('Clear'), style: const TextStyle(color: Colors.red)),
             ),
         ],
       ),
@@ -161,14 +161,14 @@ class _CartScreenState extends State<CartScreen> {
                   Icon(Icons.shopping_cart_outlined, size: 64, color: AppTheme.mutedTextColor(context)),
                   const SizedBox(height: 12),
                   Text(
-                    AppStrings.tr('empty_cart'),
+                    context.tx('empty_cart'),
                     style: GoogleFonts.poppins(fontSize: 15, fontWeight: FontWeight.w600, color: fg),
                   ),
                   const SizedBox(height: 12),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF00675B), foregroundColor: Colors.white),
                     onPressed: () => Navigator.pushReplacementNamed(context, '/ListingScreen'),
-                    child: const Text('Browse Services'),
+                    child: Text(context.tx('Browse Services')),
                   ),
                 ],
               ),

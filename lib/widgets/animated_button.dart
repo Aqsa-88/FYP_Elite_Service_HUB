@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../utils/app_strings.dart';
 
 class AnimatedButton extends StatefulWidget {
   final VoidCallback? onPressed;
@@ -120,7 +121,7 @@ class _AnimatedButtonState extends State<AnimatedButton>
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    widget.text,
+                    AppStrings.tx(context, widget.text),
                     maxLines: 1,
                     softWrap: false,
                     overflow: TextOverflow.ellipsis,

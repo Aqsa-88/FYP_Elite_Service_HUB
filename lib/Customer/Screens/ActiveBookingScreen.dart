@@ -8,6 +8,7 @@ import '../../widgets/app_dialogs.dart';
 import '../../widgets/app_motion.dart';
 import '../../services/firestore_service.dart';
 import '../../services/job_lifecycle_service.dart';
+import '../../utils/app_strings.dart';
 import '../../widgets/complaint_dialog.dart';
 import '../../widgets/job_tracking_widgets.dart';
 import '../../widgets/booking_invoice_sheet.dart';
@@ -351,7 +352,7 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                     Icon(Icons.calendar_today_outlined, size: 58, color: Colors.grey[300]),
                     const SizedBox(height: 14),
                     Text(
-                      "No bookings found",
+                      context.tx("No bookings found"),
                       style: GoogleFonts.poppins(color: AppTheme.textColor(context), fontWeight: FontWeight.w600, fontSize: 15),
                     ),
                     const SizedBox(height: 6),

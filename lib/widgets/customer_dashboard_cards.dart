@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import '../utils/app_strings.dart';
 import 'app_motion.dart';
 
 /// Reusable workflow step card used on [CustomerDashboard].
@@ -41,7 +42,7 @@ class StepItem extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  title,
+                  context.tx(title),
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 16,
@@ -49,7 +50,7 @@ class StepItem extends StatelessWidget {
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  description,
+                  context.tx(description),
                   style: TextStyle(color: AppTheme.mutedTextColor(context)),
                 ),
               ],
@@ -102,7 +103,7 @@ class CategoryGridItem extends StatelessWidget {
                   ),
                   color: Colors.black.withValues(alpha: 0.55),
                   child: Text(
-                    title,
+                    context.tx(title),
                     style: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.bold,
@@ -162,7 +163,7 @@ class TransactionHistoryCard extends StatelessWidget {
           Row(
             children: [
               Text(
-                'Amount',
+                context.tx('Amount'),
                 style: TextStyle(color: AppTheme.mutedTextColor(context), fontSize: 12.5),
               ),
               const SizedBox(width: 12),
@@ -184,13 +185,13 @@ class TransactionHistoryCard extends StatelessWidget {
           Row(
             children: [
               Text(
-                'Status',
+                context.tx('Status'),
                 style: TextStyle(color: AppTheme.mutedTextColor(context), fontSize: 12.5),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  status,
+                  context.tx(status),
                   textAlign: TextAlign.end,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -288,8 +289,8 @@ class ActiveBookingCard extends StatelessWidget {
                         color: AppColors.primary,
                         borderRadius: BorderRadius.circular(22),
                       ),
-                      child: const Text(
-                        'View Details',
+                      child: Text(
+                        context.tx('View Details'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(

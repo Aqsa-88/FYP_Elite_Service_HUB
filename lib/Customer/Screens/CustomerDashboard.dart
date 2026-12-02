@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart'; // Added for Timestamp
 import '../../models/service_model.dart';
 import '../../models/transaction_model.dart'; // Added for TransactionModel
@@ -61,7 +61,7 @@ class _CustomerDashboard extends State<CustomerDashboard> {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         title: Text(
-          AppStrings.tr('welcome'),
+          context.tx('Welcome'),
           style: TextStyle(
             fontWeight: FontWeight.bold,
             fontSize: 22,
@@ -69,6 +69,10 @@ class _CustomerDashboard extends State<CustomerDashboard> {
           ),
         ),
         actions: [
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 2),
+            child: CompactLanguageChip(),
+          ),
           AnimatedBuilder(
             animation: CartService.instance,
             builder: (context, _) {
@@ -229,7 +233,7 @@ class _CustomerDashboard extends State<CustomerDashboard> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16.0),
               child: Text(
-                'Book Verified Services\nIn 3 Simple Steps',
+                context.tx('Book Verified Services\nIn 3 Simple Steps'),
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -355,7 +359,7 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                             ),
                             const SizedBox(height: 10),
                             Text(
-                              pillar.title,
+                              context.tx(pillar.title),
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 13.5,
@@ -364,7 +368,7 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                             ),
                             const SizedBox(height: 5),
                             Text(
-                              pillar.desc,
+                              context.tx(pillar.desc),
                               style: TextStyle(
                                 fontSize: 11.5,
                                 color: AppTheme.mutedTextColor(context),
@@ -404,26 +408,26 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                       ),
                     ],
                   ),
-                  child: const Row(
+                  child: Row(
                     children: [
-                      AppPulseDot(color: Color(0xFF5EEAD4), size: 10),
-                      SizedBox(width: 10),
+                      const AppPulseDot(color: Color(0xFF5EEAD4), size: 10),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Elite Protection Active â€¢ 24/7 Support',
-                              style: TextStyle(
+                              context.tx('Elite Protection Active • 24/7 Support'),
+                              style: const TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 13,
                               ),
                             ),
-                            SizedBox(height: 2),
+                            const SizedBox(height: 2),
                             Text(
-                              '90/10 Transparent Escrow â€¢ PDF Invoices â€¢ Live Distance Match',
-                              style: TextStyle(color: Colors.white70, fontSize: 11),
+                              context.tx('90/10 Transparent Escrow • PDF Invoices • Live Distance Match'),
+                              style: const TextStyle(color: Colors.white70, fontSize: 11),
                             ),
                           ],
                         ),
@@ -442,16 +446,16 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    AppStrings.tr('featured_services'),
+                    context.tx('Featured Services'),
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
                   ),
                   GestureDetector(
                     onTap: () => Navigator.pushNamed(context, '/ListingScreen'),
-                    child: const Text(
-                      'See All',
-                      style: TextStyle(color: Color(0xFF00675B), fontWeight: FontWeight.bold),
+                    child: Text(
+                      context.tx('See All'),
+                      style: const TextStyle(color: Color(0xFF00675B), fontWeight: FontWeight.bold),
                     ),
                   ),
                 ],
@@ -602,7 +606,7 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Active Booking',
+                    context.tx('Active Booking'),
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -611,9 +615,9 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                     onTap: () {
                       Navigator.pushNamed(context, '/ActiveBooking');
                     },
-                    child: const Text(
-                      'See All',
-                      style: TextStyle(color: Color(0xFF00675B), fontWeight: FontWeight.bold),
+                    child: Text(
+                      context.tx('See All'),
+                      style: const TextStyle(color: Color(0xFF00675B), fontWeight: FontWeight.bold),
                     ),
                   ),
                 ],
@@ -631,17 +635,11 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                     );
                   }
                   if (snapshot.connectionState == ConnectionState.waiting) {
-                    return ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      itemCount: 3,
-                      separatorBuilder: (_, __) => const SizedBox(width: 12),
-                      itemBuilder: (_, __) => const AppShimmerBox(width: 160, height: 190, borderRadius: 15),
-                    );
+                    return const AppShimmerBox(height: 102, borderRadius: 15);
                   }
                   final bookings = snapshot.data ?? [];
                   if (bookings.isEmpty) {
-                    return const Center(child: Text("No active bookings."));
+                    return Center(child: Text(context.tx("No active bookings.")));
                   }
 
                   // Show only the FIRST (latest) booking
@@ -670,7 +668,7 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Transaction History',
+                    context.tx('Transaction History'),
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -679,9 +677,9 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                     onTap: () {
                       Navigator.pushNamed(context, '/TransationScreen');
                     },
-                    child: const Text(
-                      'See All',
-                      style: TextStyle(color: Color(0xFF00675B), fontWeight: FontWeight.bold),
+                    child: Text(
+                      context.tx('See All'),
+                      style: const TextStyle(color: Color(0xFF00675B), fontWeight: FontWeight.bold),
                     ),
                   ),
                 ],
@@ -700,17 +698,11 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                     );
                   }
                   if (snapshot.connectionState == ConnectionState.waiting) {
-                    return ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      itemCount: 3,
-                      separatorBuilder: (_, __) => const SizedBox(width: 12),
-                      itemBuilder: (_, __) => const AppShimmerBox(width: 160, height: 190, borderRadius: 15),
-                    );
+                    return const AppShimmerBox(height: 92, borderRadius: 15);
                   }
                   final transactions = snapshot.data ?? [];
                   if (transactions.isEmpty) {
-                    return const Center(child: Text("No transactions yet."));
+                    return Center(child: Text(context.tx("No transactions yet.")));
                   }
 
                   // Show only the FIRST (latest) transaction

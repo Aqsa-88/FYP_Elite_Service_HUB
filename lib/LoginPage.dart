@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'services/auth_service.dart'; // Import the new service
 import 'package:elite_services_hub/theme/app_theme.dart';
+import 'package:elite_services_hub/utils/app_strings.dart';
 import 'package:elite_services_hub/widgets/animated_button.dart';
 import 'package:elite_services_hub/widgets/app_dialogs.dart';
 
@@ -225,17 +226,22 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                       const SizedBox(height: 16),
 
-                      // Login Title
+                      // Login Title + Language Switcher
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 24.0),
-                        child: Text(
-                          'Login',
-                          style: GoogleFonts.poppins(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 22,
-                            color: fgColor,
-                          ),
-                          textAlign: TextAlign.left,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              context.tx('Login'),
+                              style: GoogleFonts.poppins(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 22,
+                                color: fgColor,
+                              ),
+                            ),
+                            const CompactLanguageChip(),
+                          ],
                         ),
                       ),
                       const SizedBox(height: 14),
@@ -259,7 +265,7 @@ class _LoginPageState extends State<LoginPage> {
                             decoration: InputDecoration(
                               filled: true,
                               fillColor: AppTheme.mintSurfaceColor(context),
-                              hintText: 'Email address',
+                              hintText: context.tx('Email address'),
                               hintStyle: GoogleFonts.poppins(color: AppTheme.mutedTextColor(context), fontSize: 13.5),
                               prefixIcon: Padding(
                                 padding: const EdgeInsets.all(12),
@@ -307,7 +313,7 @@ class _LoginPageState extends State<LoginPage> {
                             decoration: InputDecoration(
                               filled: true,
                               fillColor: AppTheme.mintSurfaceColor(context),
-                              hintText: 'Password',
+                              hintText: context.tx('Password'),
                               hintStyle: GoogleFonts.poppins(color: AppTheme.mutedTextColor(context), fontSize: 13.5),
                               prefixIcon: Padding(
                                 padding: const EdgeInsets.all(12),
@@ -368,7 +374,7 @@ class _LoginPageState extends State<LoginPage> {
                           );
                         },
                         child: Text(
-                          'Forgot password?',
+                          context.tx('Forgot password?'),
                           style: GoogleFonts.poppins(
                             fontWeight: FontWeight.w600,
                             fontSize: 14,
@@ -403,7 +409,7 @@ class _LoginPageState extends State<LoginPage> {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
-                        'Do not have an account? ',
+                        context.tx('Do not have an account? '),
                         style: GoogleFonts.poppins(fontSize: 14, color: AppTheme.mutedTextColor(context)),
                       ),
                       GestureDetector(
@@ -411,7 +417,7 @@ class _LoginPageState extends State<LoginPage> {
                           Navigator.pushNamed(context, '/signup');
                         },
                         child: Text(
-                          'Signup',
+                          context.tx('Signup'),
                           style: GoogleFonts.poppins(
                             fontWeight: FontWeight.bold,
                             fontSize: 14,

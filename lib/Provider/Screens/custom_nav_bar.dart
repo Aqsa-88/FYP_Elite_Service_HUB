@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../services/firestore_service.dart';
+import '../../utils/app_strings.dart';
 import '../../utils/image_utils.dart';
 
 class CustomNavBar extends StatelessWidget {
@@ -63,7 +64,7 @@ class CustomNavBar extends StatelessWidget {
                 items: <BottomNavigationBarItem>[
                   BottomNavigationBarItem(
                     icon: Icon(selectedIndex == 0 ? Icons.home : Icons.home_outlined),
-                    label: 'Home',
+                    label: context.tx('Home'),
                   ),
                   BottomNavigationBarItem(
                     icon: StreamBuilder<int>(
@@ -76,7 +77,7 @@ class CustomNavBar extends StatelessWidget {
                         );
                       },
                     ),
-                    label: 'Inbox',
+                    label: context.tx('Inbox'),
                   ),
                   BottomNavigationBarItem(
                     icon: StreamBuilder<QuerySnapshot>(
@@ -94,7 +95,7 @@ class CustomNavBar extends StatelessWidget {
                         );
                       },
                     ),
-                    label: 'Alerts',
+                    label: context.tx('Alerts'),
                   ),
                   BottomNavigationBarItem(
                     icon: Icon(selectedIndex == 3 ? Icons.favorite : Icons.favorite_border),

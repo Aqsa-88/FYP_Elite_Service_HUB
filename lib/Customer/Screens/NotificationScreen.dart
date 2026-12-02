@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../../services/firestore_service.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/app_strings.dart';
 import '../../widgets/app_motion.dart';
 import 'user_custom_nav_bar.dart';
 
@@ -48,7 +49,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
             },
             icon: const Icon(Icons.done_all, size: 18, color: AppColors.primary),
             label: Text(
-              'Mark all read',
+              context.tx('Mark all read'),
               style: GoogleFonts.poppins(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
@@ -89,7 +90,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                       Icon(Icons.notifications_none, size: 64, color: Colors.grey.shade300),
                       const SizedBox(height: 12),
                       Text(
-                        "No notifications yet",
+                        context.tx("No notifications yet"),
                         style: GoogleFonts.poppins(color: Colors.grey),
                       ),
                     ],

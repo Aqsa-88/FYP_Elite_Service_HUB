@@ -130,11 +130,14 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               title: "Elite Services Hub",
               debugShowCheckedModeBanner: false,
               locale: appLocale,
-              builder: (ctx, child) => Directionality(
-                textDirection: appLocale.languageCode == 'ur'
-                    ? TextDirection.rtl
-                    : TextDirection.ltr,
-                child: child ?? const SizedBox.shrink(),
+              builder: (ctx, child) => AppLocaleScope(
+                notifier: LocaleController.locale,
+                child: Directionality(
+                  textDirection: appLocale.languageCode == 'ur'
+                      ? TextDirection.rtl
+                      : TextDirection.ltr,
+                  child: child ?? const SizedBox.shrink(),
+                ),
               ),
               theme: AppTheme.lightTheme,
               darkTheme: AppTheme.darkTheme,

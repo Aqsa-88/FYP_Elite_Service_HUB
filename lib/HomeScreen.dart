@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:elite_services_hub/theme/app_theme.dart';
+import 'package:elite_services_hub/utils/app_strings.dart';
 import 'package:elite_services_hub/widgets/animated_button.dart';
 import 'package:elite_services_hub/widgets/app_motion.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
@@ -20,16 +21,20 @@ class HomeScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
               child: Column(
                 children: [
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: IconButton(
-                      tooltip: isDark ? 'Switch to Light Theme' : 'Switch to Dark Theme',
-                      icon: Icon(
-                        isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-                        color: AppTheme.textColor(context),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      const CompactLanguageChip(),
+                      const SizedBox(width: 6),
+                      IconButton(
+                        tooltip: isDark ? 'Switch to Light Theme' : 'Switch to Dark Theme',
+                        icon: Icon(
+                          isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                          color: AppTheme.textColor(context),
+                        ),
+                        onPressed: () => ThemeController.toggleTheme(),
                       ),
-                      onPressed: () => ThemeController.toggleTheme(),
-                    ),
+                    ],
                   ),
                   StaggeredGrid.count(
                     crossAxisCount: 2,
@@ -64,7 +69,7 @@ class HomeScreen extends StatelessWidget {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12.0),
                       child: Text(
-                        'Welcome to Elite Services Hub',
+                        context.tx('Welcome to Elite Services Hub'),
                         textAlign: TextAlign.center,
                         style: AppTheme.headingStyle(size: 22),
                       ),
@@ -74,7 +79,7 @@ class HomeScreen extends StatelessWidget {
                   AppFadeSlideIn(
                     index: 2,
                     child: Text(
-                      'Book trusted professionals or offer your services effortlessly.',
+                      context.tx('Book trusted professionals or offer your services effortlessly.'),
                       textAlign: TextAlign.center,
                       style: AppTheme.bodyStyle(size: 13.5, color: AppTheme.mutedTextColor(context)),
                     ),
@@ -104,9 +109,9 @@ class HomeScreen extends StatelessWidget {
                               ),
                               onPressed: () => Navigator.pushNamed(context, '/browse'),
                               icon: const Icon(Icons.explore_outlined, size: 18),
-                              label: const Text(
-                                'Browse Services First',
-                                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+                              label: Text(
+                                context.tx('Browse Services First'),
+                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
                               ),
                             ),
                           ),

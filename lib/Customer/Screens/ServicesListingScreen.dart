@@ -71,7 +71,7 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          'Services Listing',
+          context.tx('Services Listing'),
           style: GoogleFonts.poppins(
             fontWeight: FontWeight.bold,
             color: fgColor,
@@ -176,18 +176,18 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Sort by:',
+                      context.tx('Sort by:'),
                       style: GoogleFonts.poppins(fontSize: 12.5, color: AppTheme.mutedTextColor(context), fontWeight: FontWeight.w500),
                     ),
                     DropdownButton<String>(
                       value: _sortBy,
                       underline: const SizedBox.shrink(),
                       style: GoogleFonts.poppins(fontSize: 12.5, color: AppTheme.accentColor(context), fontWeight: FontWeight.w600),
-                      items: const [
-                        DropdownMenuItem(value: 'Default', child: Text('Default')),
-                        DropdownMenuItem(value: 'PriceLow', child: Text('Price: Low to High')),
-                        DropdownMenuItem(value: 'PriceHigh', child: Text('Price: High to Low')),
-                        DropdownMenuItem(value: 'Rating', child: Text('Top Rated')),
+                      items: [
+                        DropdownMenuItem(value: 'Default', child: Text(context.tx('Default'))),
+                        DropdownMenuItem(value: 'PriceLow', child: Text(context.tx('Price: Low to High'))),
+                        DropdownMenuItem(value: 'PriceHigh', child: Text(context.tx('Price: High to Low'))),
+                        DropdownMenuItem(value: 'Rating', child: Text(context.tx('Top Rated'))),
                       ],
                       onChanged: (val) {
                         if (val != null) setState(() => _sortBy = val);
@@ -762,11 +762,11 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                               color: const Color(0xFF00675B),
                               borderRadius: BorderRadius.circular(20),
                             ),
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                'View Details',
-                                maxLines: 1,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  context.tx('View Details'),
+                                  maxLines: 1,
                                 style: GoogleFonts.poppins(
                                   color: Colors.white,
                                   fontSize: 10.5,

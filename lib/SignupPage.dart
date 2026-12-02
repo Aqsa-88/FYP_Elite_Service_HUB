@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:elite_services_hub/widgets/animated_button.dart';
+import 'package:elite_services_hub/utils/app_strings.dart';
 import 'package:elite_services_hub/utils/validators.dart';
 import 'package:elite_services_hub/theme/app_theme.dart';
 
@@ -152,13 +153,19 @@ class _SignupPageState extends State<SignupPage> {
                   const SizedBox(height: 14.0),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 24.0),
-                    child: Text(
-                      'Signup',
-                      style: GoogleFonts.poppins(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 22,
-                        color: AppTheme.textColor(context),
-                      ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          context.tx('Signup'),
+                          style: GoogleFonts.poppins(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 22,
+                            color: AppTheme.textColor(context),
+                          ),
+                        ),
+                        const CompactLanguageChip(),
+                      ],
                     ),
                   ),
               Padding(
@@ -170,7 +177,7 @@ class _SignupPageState extends State<SignupPage> {
                     // USER NAME FIELD
                     _buildTextField(
                       controller: _nameController,
-                      hintText: 'User Name',
+                      hintText: context.tx('User Name'),
                       iconPath: 'assets/images/User.png',
                     ),
                     const SizedBox(height: 16.0),
@@ -178,7 +185,7 @@ class _SignupPageState extends State<SignupPage> {
                     // EMAIL FIELD
                     _buildTextField(
                       controller: _emailController,
-                      hintText: 'Email address',
+                      hintText: context.tx('Email address'),
                       iconPath: 'assets/images/Mail.png',
                       keyboardType: TextInputType.emailAddress,
                       autofillHints: [AutofillHints.email],
@@ -188,7 +195,7 @@ class _SignupPageState extends State<SignupPage> {
                     // PASSWORD FIELD
                     _buildTextField(
                       controller: _passwordController,
-                      hintText: 'Password (min 8 chars, letters & numbers)',
+                      hintText: context.tx('Password (min 8 chars, letters & numbers)'),
                       iconPath: 'assets/images/Lock.png',
                       obscureText: _obscurePassword,
                       suffixIcon: IconButton(
@@ -204,7 +211,7 @@ class _SignupPageState extends State<SignupPage> {
                     // CONFIRM PASSWORD FIELD
                     _buildTextField(
                       controller: _confirmPasswordController,
-                      hintText: 'Confirm Password',
+                      hintText: context.tx('Confirm Password'),
                       iconPath: 'assets/images/Lock.png',
                       obscureText: _obscureConfirmPassword,
                       suffixIcon: IconButton(
@@ -242,7 +249,7 @@ class _SignupPageState extends State<SignupPage> {
                         ),
                         Expanded(
                           child: Text(
-                            'I agree with the privacy policy',
+                            context.tx('I agree with the privacy policy'),
                             style: GoogleFonts.poppins(
                               fontSize: 14,
                               color: AppTheme.textColor(context),
@@ -272,7 +279,7 @@ class _SignupPageState extends State<SignupPage> {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
-                          'Already have an account? ',
+                          context.tx('Already have an account? '),
                           style: GoogleFonts.poppins(fontSize: 14, color: AppTheme.mutedTextColor(context)),
                         ),
                         GestureDetector(
@@ -280,7 +287,7 @@ class _SignupPageState extends State<SignupPage> {
                             Navigator.pop(context);
                           },
                           child: Text(
-                            'Sign In',
+                            context.tx('Sign In'),
                             style: GoogleFonts.poppins(
                               fontSize: 14,
                               fontWeight: FontWeight.bold,

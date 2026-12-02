@@ -117,11 +117,38 @@ class BookingBatchService {
           : wallet.walletBalance;
     }
 
-    final bundleId = 'CART-${DateTime.now().millisecondsSinceEpoch}';
-    var created = 0;
+    // 1. Pre-flight check: enforce promo eligibility, non-self booking, and slot availability across ALL cart items
+    if (promoRes.isValid) {
+      final priorBookings = await _firestore
+          .collection('bookings')
+          .where('userId', isEqualTo: user.uid)
+          .limit(50)
+          .get();
+      final redeemCheck = AppValidators.canRedeemPromoCode(
+        rawCode: promoRes.code,
+        userBookings: priorBookings.docs.map(
+          (d) => (
+            promoCode: d.data()['promoCode']?.toString(),
+            status: (d.data()['bookingStatus'] ?? 'Pending').toString(),
+          ),
+        ),
+      );
+      if (!redeemCheck.allowed) {
+        throw Exception(redeemCheck.reason ?? 'Promo code cannot be applied.');
+      }
+      if (promoRes.firstOrderOnly &&
+          priorBookings.docs.any((d) {
+            final st = (d.data()['bookingStatus'] ?? '').toString().trim().toLowerCase();
+            return st == 'active' || st == 'confirmed' || st == 'completed';
+          })) {
+        throw Exception('${promoRes.code} is only valid on your first paid booking.');
+      }
+    }
 
-    for (var i = 0; i < cart.items.length; i++) {
-      final item = cart.items[i];
+    for (final item in cart.items) {
+      if (item.providerId == user.uid) {
+        throw Exception('You cannot book your own service ("${item.title}").');
+      }
       final taken = await _firestoreService.isTimeSlotTaken(
         item.serviceId,
         item.scheduledDate,
@@ -132,7 +159,14 @@ class BookingBatchService {
           'Slot ${item.scheduledDate} ${item.scheduledTime} for "${item.title}" is no longer available.',
         );
       }
+    }
 
+    final adminUid = await _firestoreService.getAdminUid();
+    final bundleId = 'CART-${DateTime.now().millisecondsSinceEpoch}';
+    var created = 0;
+
+    for (var i = 0; i < cart.items.length; i++) {
+      final item = cart.items[i];
       final bookingId = await _firestoreService.createBooking(
         providerId: item.providerId,
         serviceId: item.serviceId,
@@ -150,6 +184,7 @@ class BookingBatchService {
       final bundleShare = cart.items.length > 1
           ? (itemNetBeforeExtras * 0.05).roundToDouble()
           : 0.0;
+      final totalItemFreqAndBundle = item.frequencyDiscount + bundleShare;
       final promoShare = i == 0 ? promoRes.discountAmount : 0.0;
       final itemAfterPromo = (itemNetBeforeExtras - bundleShare - promoShare).clamp(0.0, double.infinity);
       final walletShare = walletRemaining > itemAfterPromo ? itemAfterPromo : walletRemaining;
@@ -158,26 +193,28 @@ class BookingBatchService {
 
       final txRef = '$bundleId-${i + 1}';
       await _firestore.collection('bookings').doc(bookingId).update({
-        'status': 'Active',
+        'bookingStatus': 'Active',
+        'paymentStatus': 'Paid',
         'paymentMethod': paymentMethod,
         'transactionRef': txRef,
-        'bundleId': bundleId,
-        'bundleDiscount': bundleShare,
-        'discountAmount': promoShare,
-        'walletDiscount': walletShare,
-        'finalAmount': finalPaid.toStringAsFixed(0),
+        'senderAccount': senderAccount.trim(),
+        if (totalItemFreqAndBundle > 0) 'frequencyDiscount': totalItemFreqAndBundle,
+        if (promoShare > 0) 'discountAmount': promoShare,
+        if (walletShare > 0) 'walletDiscount': walletShare,
         if (promoRes.isValid && i == 0) 'promoCode': promoRes.code,
         'paidAt': FieldValue.serverTimestamp(),
       });
 
       final split = AppValidators.calculateCommissionSplit(finalPaid);
+      final cleanAmt = finalPaid.toStringAsFixed(0);
       await _firestore.collection('transactions').add({
-        'title': '${item.title} (Cart Bundle)',
-        'amount': finalPaid.toStringAsFixed(0),
+        'title': '${item.title} ($paymentMethod Bundle)',
+        'amount': cleanAmt,
         'grossAmount': split.gross,
         'platformFee': split.adminFee,
         'providerEarning': split.providerNet,
         'commissionRate': AppValidators.platformCommissionRate,
+        'adminUid': adminUid,
         'status': 'Completed',
         'userId': user.uid,
         'providerId': item.providerId,
@@ -186,6 +223,23 @@ class BookingBatchService {
         'transactionRef': txRef,
         'timestamp': FieldValue.serverTimestamp(),
       });
+
+      if (split.adminFee > 0) {
+        await _firestore.collection('admin_commissions').doc(bookingId).set({
+          'bookingId': bookingId,
+          'customerId': user.uid,
+          'providerId': item.providerId,
+          'adminUid': adminUid,
+          'serviceTitle': item.title,
+          'grossAmount': split.gross,
+          'platformFee': split.adminFee,
+          'providerEarning': split.providerNet,
+          'commissionRate': AppValidators.platformCommissionRate,
+          'transactionRef': txRef,
+          'status': 'Credited',
+          'timestamp': FieldValue.serverTimestamp(),
+        });
+      }
 
       if (walletShare > 0) {
         await _firestore.collection('users').doc(user.uid).update({

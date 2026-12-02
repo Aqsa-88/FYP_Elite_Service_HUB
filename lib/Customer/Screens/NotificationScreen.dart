@@ -77,7 +77,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 );
               }
               if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(child: CircularProgressIndicator(color: Color(0xFF00675B)));
+                return const AppSkeletonList(count: 5, cardHeight: 82);
               }
               final docs = snapshot.data ?? [];
 

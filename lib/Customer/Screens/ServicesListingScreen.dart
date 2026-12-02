@@ -10,6 +10,7 @@ import '../../services/category_service.dart';
 import '../../services/firestore_service.dart';
 import '../../services/infra_readiness_service.dart';
 import '../../utils/app_strings.dart';
+import '../../widgets/app_motion.dart';
 import 'user_custom_nav_bar.dart';
 
 class ServicesListingScreen extends StatefulWidget {
@@ -193,7 +194,7 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                           );
                         }
                         if (snapshot.connectionState == ConnectionState.waiting) {
-                          return const Center(child: CircularProgressIndicator());
+                          return const AppSkeletonList(count: 5, cardHeight: 112);
                         }
                         final services = snapshot.data ?? [];
                         final locations = <String>{
@@ -289,7 +290,12 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                                     );
                                   }
                                   final svc = filteredServices[index];
-                                  return _buildServiceCard(svc, favoriteIds.contains(svc.id));
+                                  return AppFadeSlideIn(
+                                    index: index,
+                                    child: AppScaleTap(
+                                      child: _buildServiceCard(svc, favoriteIds.contains(svc.id)),
+                                    ),
+                                  );
                                 },
                               ),
                             ),

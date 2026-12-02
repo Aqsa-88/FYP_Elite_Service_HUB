@@ -803,44 +803,8 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
       }
     }
 
-    if (_selectedDate == null || _selectedSlot == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Please select your preferred date and time slot first."),
-          backgroundColor: Colors.orange,
-        ),
-      );
-      return;
-    }
-
-    final slotDateTime = AppValidators.parseSlotDateTime(_selectedDate!, _selectedSlot!);
-    if (slotDateTime == null || !AppValidators.isFutureSlot(slotDateTime)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Selected time slot has already passed. Please choose a future slot."),
-          backgroundColor: Colors.orange,
-        ),
-      );
-      return;
-    }
-    if (!AppValidators.isWithinAvailableDays(widget.service.availableDays, slotDateTime)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Provider only works on: ${widget.service.availableDays}.'),
-          backgroundColor: Colors.orange,
-        ),
-      );
-      return;
-    }
-    if (!AppValidators.isWithinWorkingHours(widget.service.timeRange, slotDateTime)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Select a slot within provider hours (${widget.service.timeRange}).'),
-          backgroundColor: Colors.orange,
-        ),
-      );
-      return;
-    }
+    final slotDateTime = _validateSlotSelection();
+    if (slotDateTime == null) return;
 
     setState(() => _isBooking = true);
     try {
@@ -910,15 +874,51 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
     }
   }
 
-  Future<void> _handleAddToCart() async {
+  DateTime? _validateSlotSelection() {
+    final currentUid = FirebaseAuth.instance.currentUser?.uid;
+    if (currentUid != null && currentUid == widget.service.providerId) {
+      _showOrangeToast('Providers cannot book their own service listing.');
+      return null;
+    }
     if (_selectedDate == null || _selectedSlot == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Select date & time slot before adding to cart.'), backgroundColor: Colors.orange),
-      );
-      return;
+      _showOrangeToast('Please select your preferred date and time slot first.');
+      return null;
     }
     final slotDt = AppValidators.parseSlotDateTime(_selectedDate!, _selectedSlot!);
-    if (slotDt == null || !AppValidators.isFutureSlot(slotDt)) return;
+    if (slotDt == null || !AppValidators.isFutureSlot(slotDt)) {
+      _showOrangeToast('Selected time slot has already passed. Choose a future slot.');
+      return null;
+    }
+    if (!AppValidators.isWithinAvailableDays(widget.service.availableDays, slotDt)) {
+      _showOrangeToast('Provider only works on: ${widget.service.availableDays}.');
+      return null;
+    }
+    if (!AppValidators.isWithinWorkingHours(widget.service.timeRange, slotDt)) {
+      _showOrangeToast('Select a slot within provider hours (${widget.service.timeRange}).');
+      return null;
+    }
+    return slotDt;
+  }
+
+  void _showOrangeToast(String msg) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(msg), backgroundColor: Colors.orange),
+    );
+  }
+
+  Future<void> _handleAddToCart() async {
+    final slotDt = _validateSlotSelection();
+    if (slotDt == null) return;
+    final dateStr = DateFormat('dd MMM yyyy').format(_selectedDate!);
+    final taken = await _firestoreService.isTimeSlotTaken(
+      widget.service.id,
+      dateStr,
+      _selectedSlot!,
+    );
+    if (taken) {
+      if (mounted) _showOrangeToast('This slot is already booked. Pick another time.');
+      return;
+    }
     await CartService.instance.addItem(
       CartItem(
         id: '${widget.service.id}_${slotDt.millisecondsSinceEpoch}',

@@ -32,6 +32,7 @@ import 'package:elite_services_hub/services/cart_service.dart';
 import 'package:elite_services_hub/services/infra_readiness_service.dart';
 import 'package:elite_services_hub/utils/app_strings.dart';
 import 'package:elite_services_hub/utils/pdf_invoice_generator.dart';
+import 'package:elite_services_hub/widgets/app_motion.dart';
 
 void main() {
   setUpAll(() {
@@ -1158,6 +1159,37 @@ void main() {
       expect(LocaleController.isUrdu, isTrue);
       expect(find.text('ایپ کی زبان'), findsOneWidget);
       await LocaleController.setLanguage('en');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('AppMotion animation components (Shimmer, CountUp, ScaleTap, PulseDot) render cleanly', (tester) async {
+      bool tapped = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: Column(
+              children: [
+                const AppShimmerBox(height: 48),
+                const AppCountUpText(target: 2500, prefix: 'PKR '),
+                const AppPulseDot(),
+                AppScaleTap(
+                  onTap: () => tapped = true,
+                  child: const Padding(
+                    padding: EdgeInsets.all(12),
+                    child: Text('Tap Card'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 600));
+
+      expect(find.text('PKR 2500'), findsOneWidget);
+      await tester.tap(find.text('Tap Card'));
+      expect(tapped, isTrue);
       expect(tester.takeException(), isNull);
     });
   });

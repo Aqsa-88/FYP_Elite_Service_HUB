@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart'; // Added for Timestamp
 import '../../models/service_model.dart';
 import '../../models/transaction_model.dart'; // Added for TransactionModel
+import '../../services/cart_service.dart';
 import '../../services/category_service.dart';
 import '../../services/firestore_service.dart';
+import '../../utils/app_strings.dart';
 import '../../utils/image_utils.dart';
 import '../../utils/validators.dart';
+import '../../widgets/app_motion.dart';
 import '../../widgets/email_verification_banner.dart';
 import '../../widgets/app_help_center.dart';
 import '../../theme/app_theme.dart';
@@ -63,6 +66,21 @@ class _CustomerDashboard extends State<CustomerDashboard> {
           ),
         ),
         actions: [
+          AnimatedBuilder(
+            animation: CartService.instance,
+            builder: (context, _) {
+              final count = CartService.instance.count;
+              return IconButton(
+                tooltip: AppStrings.tr('cart'),
+                icon: Badge.count(
+                  count: count,
+                  isLabelVisible: count > 0,
+                  child: Icon(Icons.shopping_cart_outlined, color: fgColor),
+                ),
+                onPressed: () => Navigator.pushNamed(context, '/cart'),
+              );
+            },
+          ),
           IconButton(
             tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
             icon: Icon(
@@ -134,9 +152,9 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                 controller: _controller,
                 count: banners.length,
                 effect: WormEffect(
-                  dotHeight: 10,
-                  dotWidth: 10,
-                  activeDotColor: Colors.blue,
+                  dotHeight: 9,
+                  dotWidth: 9,
+                  activeDotColor: AppColors.primary,
                   dotColor: Colors.grey.shade300,
                 ),
               ),
@@ -204,11 +222,11 @@ class _CustomerDashboard extends State<CustomerDashboard> {
 
             const SizedBox(height: 30),
 
-            // 3. "Book Your Next Trip in 3 Easy Steps" Section
+            // 3. "Book Verified Services in 3 Simple Steps" Section
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16.0),
               child: Text(
-                'Book Your Next Trip\nIn 3 Easy Steps',
+                'Book Verified Services\nIn 3 Simple Steps',
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -258,171 +276,161 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                 ),
                 itemCount: 4,
                 itemBuilder: (context, index) {
-                  final titles = [
-                    'Best Flights',
-                    'Calculated Weather',
-                    'Local Events',
-                    'Customization',
+                  final pillars = [
+                    (
+                      icon: Icons.verified_user_rounded,
+                      title: 'KYC Verified Pros',
+                      desc: 'Background-checked experts with CNIC & skill review.',
+                      category: 'All',
+                    ),
+                    (
+                      icon: Icons.pin_outlined,
+                      title: '4-Digit Arrival OTP',
+                      desc: 'Work starts & completes only after your live OTP approval.',
+                      category: 'All',
+                    ),
+                    (
+                      icon: Icons.shield_outlined,
+                      title: '7-Day Warranty',
+                      desc: 'Free rework protection backed by platform escrow.',
+                      category: 'Saved',
+                    ),
+                    (
+                      icon: Icons.shopping_bag_outlined,
+                      title: 'Bundle & Save 5%',
+                      desc: 'Combine 2+ home services in Cart for instant savings.',
+                      category: 'Cart',
+                    ),
                   ];
+                  final pillar = pillars[index];
 
-                  final descriptions = [
-                    'Find cheap and fast flight deals easily.',
-                    'Get real-time weather updates for planning.',
-                    'Discover exciting local events around you.',
-                    'Personalize your travel experience.',
-                  ];
-
-                  final iconAssets = [
-                    'assets/images/Group1.png',
-                    'assets/images/Group2.png',
-                    'assets/images/Group3.png',
-                    'assets/images/Group4.png',
-                  ];
-
-                  final targetCategories = [
-                    'Flight Booking',
-                    'Tour Packages',
-                    'Photography',
-                    'All',
-                  ];
-
-                  return GestureDetector(
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => ServicesListingScreen(
-                            initialCategory: targetCategories[index],
+                  return AppFadeSlideIn(
+                    index: index,
+                    child: AppScaleTap(
+                      onTap: () {
+                        if (pillar.category == 'Cart') {
+                          Navigator.pushNamed(context, '/cart');
+                          return;
+                        }
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => ServicesListingScreen(
+                              initialCategory: pillar.category,
+                            ),
                           ),
+                        );
+                      },
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: AppTheme.surfaceColor(context),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: AppTheme.borderColor(context),
+                            width: 1,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.03),
+                              blurRadius: 10,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
                         ),
-                      );
-                    },
-                    child: Container(
-                    decoration: BoxDecoration(
-                      color: AppTheme.surfaceColor(context),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: AppTheme.isDark(context)
-                            ? AppColors.darkBorder
-                            : Colors.black.withOpacity(0.2),
-                        width: 1,
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: AppTheme.mintSurfaceColor(context),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(pillar.icon, size: 28, color: AppColors.primary),
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              pillar.title,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13.5,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 5),
+                            Text(
+                              pillar.desc,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: AppTheme.mutedTextColor(context),
+                              ),
+                              textAlign: TextAlign.center,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.grey.withOpacity(0.1),
-                          spreadRadius: 1,
-                          blurRadius: 5,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
                     ),
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Image.asset(
-                          iconAssets[index],
-                          height: 60,
-                          width: 60,
-                          fit: BoxFit.contain,
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          titles[index],
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          descriptions[index],
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey,
-                          ),
-                          textAlign: TextAlign.center,
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
                   );
                 },
               ),
             ),
 
-            const SizedBox(height: 10),
+            const SizedBox(height: 16),
 
-            // 5. Airline/Travel Partner Logos
-            Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+            // 5. Unified Platform Escrow & Live SLA Bar (Mirrors Web Admin Brand Header)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              child: AppFadeSlideIn(
+                index: 4,
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [AppColors.primary, AppColors.primaryDark],
+                    ),
+                    borderRadius: BorderRadius.circular(18),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.primary.withValues(alpha: 0.22),
+                        blurRadius: 14,
+                        offset: const Offset(0, 5),
+                      ),
+                    ],
+                  ),
+                  child: const Row(
                     children: [
+                      AppPulseDot(color: Color(0xFF5EEAD4), size: 10),
+                      SizedBox(width: 10),
                       Expanded(
-                        child: Center(
-                          child: Image.asset(
-                            'assets/images/imageDown1.png',
-                            height: 60,
-                            width: 60,
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: Center(
-                          child: Image.asset(
-                            'assets/images/imageDown2.png',
-                            height: 60,
-                            width: 60,
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: Center(
-                          child: Image.asset(
-                            'assets/images/imageDown3.png',
-                            height: 60,
-                            width: 60,
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: Center(
-                          child: Image.asset(
-                            'assets/images/imageDown4.png',
-                            height: 60,
-                            width: 60,
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Elite Protection Active • 24/7 Support',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              '90/10 Transparent Escrow • PDF Invoices • Live Distance Match',
+                              style: TextStyle(color: Colors.white70, fontSize: 11),
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: List.generate(4, (index) {
-                    return Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 4),
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: index == 0
-                            ? Colors.blue
-                            : Colors.grey[300], // First one active
-                      ),
-                    );
-                  }),
-                ),
-              ],
+              ),
             ),
-            const SizedBox(height: 30),
+            const SizedBox(height: 26),
 
             // 5.5 Featured Services Section (Live from Firestore)
             Padding(
@@ -458,7 +466,13 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                     );
                   }
                   if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(child: CircularProgressIndicator());
+                    return ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: 3,
+                      separatorBuilder: (_, __) => const SizedBox(width: 12),
+                      itemBuilder: (_, __) => const AppShimmerBox(width: 160, height: 190, borderRadius: 15),
+                    );
                   }
                   final rawServices = snapshot.data ?? [];
                   final services = List<ServiceModel>.from(rawServices)
@@ -476,15 +490,17 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                     itemCount: services.length,
                     itemBuilder: (context, index) {
                       final service = services[index];
-                      return GestureDetector(
-                        onTap: () {
-                          Navigator.pushNamed(
-                            context,
-                            '/DetailScreen',
-                            arguments: service,
-                          );
-                        },
-                        child: Container(
+                      return AppFadeSlideIn(
+                        index: index,
+                        child: AppScaleTap(
+                          onTap: () {
+                            Navigator.pushNamed(
+                              context,
+                              '/DetailScreen',
+                              arguments: service,
+                            );
+                          },
+                          child: Container(
                           width: 160,
                           margin: const EdgeInsets.only(right: 15),
                           decoration: BoxDecoration(
@@ -567,6 +583,7 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                             ],
                           ),
                         ),
+                      ),
                       );
                     },
                   );
@@ -611,7 +628,13 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                     );
                   }
                   if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(child: CircularProgressIndicator());
+                    return ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: 3,
+                      separatorBuilder: (_, __) => const SizedBox(width: 12),
+                      itemBuilder: (_, __) => const AppShimmerBox(width: 160, height: 190, borderRadius: 15),
+                    );
                   }
                   final bookings = snapshot.data ?? [];
                   if (bookings.isEmpty) {
@@ -674,7 +697,13 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                     );
                   }
                   if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(child: CircularProgressIndicator());
+                    return ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: 3,
+                      separatorBuilder: (_, __) => const SizedBox(width: 12),
+                      itemBuilder: (_, __) => const AppShimmerBox(width: 160, height: 190, borderRadius: 15),
+                    );
                   }
                   final transactions = snapshot.data ?? [];
                   if (transactions.isEmpty) {

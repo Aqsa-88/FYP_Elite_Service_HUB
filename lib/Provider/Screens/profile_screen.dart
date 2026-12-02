@@ -12,6 +12,7 @@ import '../../widgets/profile_security_dialogs.dart';
 import '../../widgets/provider_trust_widgets.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/app_strings.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({Key? key}) : super(key: key);
@@ -311,6 +312,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         );
                       },
                     ),
+
+                    const LanguagePreferenceTile(),
 
                     ProviderTrustSetupCard(
                       kycStatus: _kycStatus,

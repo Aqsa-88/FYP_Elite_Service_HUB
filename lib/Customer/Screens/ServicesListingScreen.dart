@@ -5,8 +5,11 @@ import '../../constants/app_categories.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/image_utils.dart';
 import '../../utils/validators.dart';
+import '../../services/cart_service.dart';
 import '../../services/category_service.dart';
 import '../../services/firestore_service.dart';
+import '../../services/infra_readiness_service.dart';
+import '../../utils/app_strings.dart';
 import 'user_custom_nav_bar.dart';
 
 class ServicesListingScreen extends StatefulWidget {
@@ -21,6 +24,8 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
   String _selectedCategory = 'All';
   String _sortBy = 'Default'; // Default | PriceLow | PriceHigh | Rating
   String _selectedLocation = 'All';
+  String _referenceCity = 'Lahore';
+  double? _maxDistanceKm;
   double _maxPrice = 50000;
   double _minRating = 0.0;
   int _serviceLimit = 20;
@@ -68,12 +73,27 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
           ),
         ),
         actions: [
+          AnimatedBuilder(
+            animation: CartService.instance,
+            builder: (context, _) {
+              final count = CartService.instance.count;
+              return IconButton(
+                tooltip: AppStrings.tr('cart'),
+                icon: Badge.count(
+                  count: count,
+                  isLabelVisible: count > 0,
+                  child: Icon(Icons.shopping_cart_outlined, color: fgColor),
+                ),
+                onPressed: () => Navigator.pushNamed(context, '/cart'),
+              );
+            },
+          ),
           IconButton(
             tooltip: 'Filter Options',
             icon: Stack(
               children: [
                 Icon(Icons.tune_rounded, color: fgColor),
-                if (_maxPrice < 50000 || _minRating > 0 || _sortBy != 'Default')
+                if (_maxPrice < 50000 || _minRating > 0 || _sortBy != 'Default' || _maxDistanceKm != null)
                   Positioned(
                     right: 0,
                     top: 0,
@@ -201,7 +221,15 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                               service.location.toLowerCase().contains(_searchQuery);
                           final matchesPrice = _maxPrice >= 50000 || _extractPrice(service.price) <= _maxPrice;
                           final matchesRating = _minRating <= 0.0 || service.rating >= _minRating;
-                          return matchesCategory && matchesLoc && matchesSearch && matchesPrice && matchesRating;
+                          bool matchesDist = true;
+                          if (_maxDistanceKm != null) {
+                            final km = InfraReadinessService.serviceDistanceKm(
+                              service: service,
+                              referenceCity: _referenceCity,
+                            );
+                            matchesDist = km != null && km <= _maxDistanceKm!;
+                          }
+                          return matchesCategory && matchesLoc && matchesSearch && matchesPrice && matchesRating && matchesDist;
                         }).toList();
 
                         if (_sortBy == 'PriceLow') {
@@ -287,6 +315,8 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
     double tempMaxPrice = _maxPrice;
     double tempMinRating = _minRating;
     String tempSortBy = _sortBy;
+    String tempRefCity = _referenceCity;
+    double? tempMaxDist = _maxDistanceKm;
 
     showModalBottomSheet(
       context: context,
@@ -320,6 +350,7 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                           tempMaxPrice = 50000;
                           tempMinRating = 0.0;
                           tempSortBy = 'Default';
+                          tempMaxDist = null;
                         });
                       },
                       child: Text('Reset', style: GoogleFonts.poppins(color: Colors.red, fontWeight: FontWeight.w600)),
@@ -388,6 +419,43 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                     );
                   }).toList(),
                 ),
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Near City Hub (${AppStrings.tr('near_me')}):', style: GoogleFonts.poppins(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                    DropdownButton<String>(
+                      value: tempRefCity,
+                      underline: const SizedBox.shrink(),
+                      items: const ['Lahore', 'Islamabad', 'Rawalpindi', 'Karachi', 'Faisalabad', 'Multan']
+                          .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) setSheetState(() => tempRefCity = v);
+                      },
+                    ),
+                  ],
+                ),
+                Wrap(
+                  spacing: 8,
+                  children: <(double?, String)>[
+                    (null, 'Any Distance'),
+                    (10.0, 'Within 10 km'),
+                    (25.0, 'Within 25 km'),
+                    (50.0, 'Within 50 km'),
+                  ].map((d) {
+                    final isSel = tempMaxDist == d.$1;
+                    return ChoiceChip(
+                      label: Text(d.$2, style: GoogleFonts.poppins(fontSize: 11.5, color: isSel ? Colors.white : AppTheme.textColor(context))),
+                      selected: isSel,
+                      selectedColor: const Color(0xFF00675B),
+                      backgroundColor: AppTheme.chipBgColor(context),
+                      onSelected: (val) {
+                        if (val) setSheetState(() => tempMaxDist = d.$1);
+                      },
+                    );
+                  }).toList(),
+                ),
                 const SizedBox(height: 22),
                 SizedBox(
                   width: double.infinity,
@@ -402,6 +470,8 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                         _maxPrice = tempMaxPrice;
                         _minRating = tempMinRating;
                         _sortBy = tempSortBy;
+                        _referenceCity = tempRefCity;
+                        _maxDistanceKm = tempMaxDist;
                       });
                       Navigator.pop(ctx);
                     },

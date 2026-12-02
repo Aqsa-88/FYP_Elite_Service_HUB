@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:elite_services_hub/models/transaction_model.dart';
 import 'package:elite_services_hub/theme/app_theme.dart';
+import 'package:elite_services_hub/utils/file_export_helper.dart';
+import 'package:elite_services_hub/utils/pdf_invoice_generator.dart';
 import 'package:elite_services_hub/utils/validators.dart';
 
 /// Pure invoice calculation and share-text data model used by [BookingInvoiceSheet].
@@ -76,8 +78,8 @@ class BookingInvoiceData {
 
     return BookingInvoiceData(
       referenceId: (b['id'] ?? 'BKG').toString(),
-      serviceTitle: (b['title'] ?? 'Service Booking').toString(),
-      status: (b['bookingStatus'] ?? 'Pending').toString(),
+      serviceTitle: (b['title'] ?? b['serviceTitle'] ?? 'Service Booking').toString(),
+      status: (b['bookingStatus'] ?? b['status'] ?? 'Pending').toString(),
       dateLabel: dateStr,
       scheduledLabel: scheduled,
       paymentMethod: b['paymentMethod']?.toString(),
@@ -329,34 +331,55 @@ class BookingInvoiceSheet extends StatelessWidget {
                 ),
               ],
               const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: () async {
-                      await Clipboard.setData(ClipboardData(text: invoice.buildShareText()));
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Receipt copied to clipboard!'),
-                            backgroundColor: Color(0xFF00675B),
-                          ),
-                        );
-                      }
-                    },
-                    icon: const Icon(Icons.copy_rounded, size: 15),
-                    label: const Text('Copy'),
-                  ),
-                  const SizedBox(width: 8),
-                  ElevatedButton(
-                    onPressed: () => Navigator.pop(context),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF00675B),
-                      foregroundColor: Colors.white,
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        await Clipboard.setData(ClipboardData(text: invoice.buildShareText()));
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Receipt copied to clipboard!'),
+                              backgroundColor: Color(0xFF00675B),
+                            ),
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.copy_rounded, size: 15),
+                      label: const Text('Copy'),
                     ),
-                    child: const Text('Close'),
-                  ),
-                ],
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final bytes = PdfInvoiceGenerator.buildBookingPdfBytes(invoice);
+                        final safeId = invoice.referenceId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '');
+                        final result = await savePdfBytes(bytes, 'invoice_${safeId.isEmpty ? 'receipt' : safeId}.pdf');
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('PDF Invoice saved: $result'),
+                              backgroundColor: const Color(0xFF00675B),
+                            ),
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.picture_as_pdf_rounded, size: 15),
+                      label: const Text('Save PDF'),
+                    ),
+                    ElevatedButton(
+                      onPressed: () => Navigator.pop(context),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF00675B),
+                        foregroundColor: Colors.white,
+                      ),
+                      child: const Text('Close'),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

@@ -28,6 +28,10 @@ import 'package:elite_services_hub/widgets/provider_trust_widgets.dart';
 import 'package:elite_services_hub/widgets/booking_invoice_sheet.dart';
 import 'package:elite_services_hub/services/promo_wallet_service.dart';
 import 'package:elite_services_hub/widgets/promo_wallet_widgets.dart';
+import 'package:elite_services_hub/services/cart_service.dart';
+import 'package:elite_services_hub/services/infra_readiness_service.dart';
+import 'package:elite_services_hub/utils/app_strings.dart';
+import 'package:elite_services_hub/utils/pdf_invoice_generator.dart';
 
 void main() {
   setUpAll(() {
@@ -991,6 +995,169 @@ void main() {
       expect(find.text('Claim Friend Code'), findsOneWidget);
       await tester.tap(find.byType(SwitchListTile));
       expect(toggled, isFalse);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Final Feature Gaps & Production Infra Readiness', () {
+    test('LocaleController switches between English and Urdu cleanly', () async {
+      await LocaleController.setLanguage('en');
+      expect(LocaleController.isUrdu, isFalse);
+      expect(AppStrings.tr('cart'), 'Service Cart');
+
+      await LocaleController.toggleLanguage();
+      expect(LocaleController.isUrdu, isTrue);
+      expect(AppStrings.tr('cart'), 'سروس کارٹ');
+
+      await LocaleController.setLanguage('en');
+    });
+
+    test('AppValidators.isWithinAvailableDays & generateRecurringDates work accurately', () {
+      // Monday Dec 7 2026 & Sunday Dec 13 2026
+      final mon = DateTime(2026, 12, 7);
+      final sun = DateTime(2026, 12, 13);
+      expect(AppValidators.isWithinAvailableDays('Mon-Fri', mon), isTrue);
+      expect(AppValidators.isWithinAvailableDays('Mon-Fri', sun), isFalse);
+      expect(AppValidators.isWithinAvailableDays('All Days', sun), isTrue);
+
+      final weeklyDates = AppValidators.generateRecurringDates(firstDate: mon, frequency: 'Weekly');
+      expect(weeklyDates.length, 4);
+      expect(weeklyDates[1].difference(weeklyDates[0]).inDays, 7);
+
+      final monthlyDates = AppValidators.generateRecurringDates(firstDate: DateTime(2026, 1, 31), frequency: 'Monthly');
+      expect(monthlyDates.length, 3);
+      expect(monthlyDates[1], DateTime(2026, 2, 28));
+    });
+
+    test('CartService computes frequency discount & 5% multi-service bundle bonus', () async {
+      final cart = CartService.instance;
+      await cart.clear();
+      await cart.addItem(
+        const CartItem(
+          id: 'c1',
+          serviceId: 's1',
+          providerId: 'p1',
+          title: 'AC Tune Up',
+          categoryId: 'HVAC',
+          location: 'Lahore',
+          description: 'Filter wash',
+          unitPrice: '2000',
+          scheduledDate: '10 Dec 2026',
+          scheduledTime: '10:00 AM',
+          frequency: 'One-Time',
+        ),
+      );
+      expect(cart.count, 1);
+      expect(cart.multiBundleDiscount, 0.0);
+
+      await cart.addItem(
+        const CartItem(
+          id: 'c2',
+          serviceId: 's2',
+          providerId: 'p2',
+          title: 'Sofa Clean',
+          categoryId: 'Cleaning',
+          location: 'Lahore',
+          description: 'Steam clean',
+          unitPrice: '2000',
+          scheduledDate: '10 Dec 2026',
+          scheduledTime: '02:00 PM',
+          frequency: 'Weekly', // -10% = 200 off
+        ),
+      );
+      expect(cart.count, 2);
+      expect(cart.totalGross, 4000.0);
+      expect(cart.totalFrequencyDiscount, 200.0);
+      expect(cart.multiBundleDiscount, 190.0); // 5% of 3800
+      expect(cart.payableSubtotal, 3610.0);
+      await cart.clear();
+    });
+
+    test('PdfInvoiceGenerator creates valid PDF 1.4 binary receipt', () {
+      final bytes = PdfInvoiceGenerator.buildBookingPdfBytes(
+        BookingInvoiceData.fromBooking({
+          'id': 'inv99',
+          'serviceTitle': 'Electrical Wiring Check',
+          'status': 'Completed',
+          'price': '3000',
+          'finalAmount': '2700',
+          'discountAmount': 300,
+          'promoCode': 'ELITE10',
+        }),
+      );
+      final header = String.fromCharCodes(bytes.take(8));
+      final tail = String.fromCharCodes(bytes.sublist(bytes.length - 5));
+      expect(header, '%PDF-1.4');
+      expect(tail, '%%EOF');
+      expect(String.fromCharCodes(bytes), contains('Electrical Wiring Check'));
+    });
+
+    test('InfraReadinessService resolves distance filter, search tokens & force-update gate', () {
+      final svcLahore = ServiceModel(
+        id: 's1',
+        title: 'AC Deep Cleaning Service',
+        description: 'Full split service',
+        price: '2500',
+        location: 'Gulberg, Lahore',
+        categoryId: 'HVAC',
+        providerId: 'p1',
+      );
+      final km = InfraReadinessService.serviceDistanceKm(
+        service: svcLahore,
+        referenceCity: 'Lahore',
+      );
+      expect(km, 0.0);
+
+      final kmFromIsb = InfraReadinessService.serviceDistanceKm(
+        service: svcLahore,
+        referenceCity: 'Islamabad',
+      );
+      expect(kmFromIsb, isNotNull);
+      expect(kmFromIsb! > 200, isTrue);
+
+      final tokens = InfraReadinessService.buildSearchKeywords(
+        'Solar Inverter Setup',
+        'Electrical',
+        'Lahore',
+      );
+      expect(tokens, contains('sol'));
+      expect(tokens, contains('solar'));
+      expect(tokens, contains('lahore'));
+
+      final blockedGate = InfraReadinessService.evaluateVersionGate({
+        'minVersion': '1.2.0',
+        'latestVersion': '1.2.0',
+        'forceUpdate': true,
+        'maintenanceMode': false,
+      }, currentVersion: '1.0.0');
+      expect(blockedGate.blocked, isTrue);
+      expect(blockedGate.forceUpdate, isTrue);
+
+      final okGate = InfraReadinessService.evaluateVersionGate({
+        'minVersion': '1.0.0',
+        'forceUpdate': true,
+        'maintenanceMode': false,
+      }, currentVersion: '1.0.0');
+      expect(okGate.blocked, isFalse);
+    });
+
+    testWidgets('LanguagePreferenceTile toggles LTR and RTL cleanly', (tester) async {
+      await LocaleController.setLanguage('en');
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const Scaffold(body: LanguagePreferenceTile()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('App Language'), findsOneWidget);
+      await tester.tap(find.byType(ListTile));
+      await tester.pumpAndSettle();
+
+      expect(LocaleController.isUrdu, isTrue);
+      expect(find.text('ایپ کی زبان'), findsOneWidget);
+      await LocaleController.setLanguage('en');
       expect(tester.takeException(), isNull);
     });
   });

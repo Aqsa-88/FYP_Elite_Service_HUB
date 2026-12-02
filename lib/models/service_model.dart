@@ -24,6 +24,8 @@ class ServiceModel {
   final int boostDays;
   final int requestedBoostDays;
   final DateTime? boostExpiresAt;
+  final double? latitude;
+  final double? longitude;
 
   ServiceModel({
     required this.id,
@@ -49,6 +51,8 @@ class ServiceModel {
     this.boostDays = 0,
     this.requestedBoostDays = 0,
     this.boostExpiresAt,
+    this.latitude,
+    this.longitude,
   });
 
   factory ServiceModel.fromJson(Map<String, dynamic> json) {
@@ -83,6 +87,8 @@ class ServiceModel {
       boostDays: int.tryParse((json['boost_days'] ?? json['boostDays'] ?? '0').toString()) ?? 0,
       requestedBoostDays: int.tryParse((json['requested_boost_days'] ?? json['requestedBoostDays'] ?? '0').toString()) ?? 0,
       boostExpiresAt: parseDate(json['boost_expires_at'] ?? json['boostExpiresAt']),
+      latitude: double.tryParse((json['latitude'] ?? '').toString()),
+      longitude: double.tryParse((json['longitude'] ?? '').toString()),
     );
   }
 
@@ -116,5 +122,7 @@ class ServiceModel {
     'boost_days': boostDays,
     'requested_boost_days': requestedBoostDays,
     if (boostExpiresAt != null) 'boost_expires_at': boostExpiresAt!.toIso8601String(),
+    if (latitude != null) 'latitude': latitude,
+    if (longitude != null) 'longitude': longitude,
   };
 }

@@ -22,9 +22,13 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return hasUserProfile() &&
-        currentUserData().role.lower() == 'admin' &&
-        currentUserData().get('isSuspended', false) != true;
+      return isSignedIn() && (
+        request.auth.token.get('admin', false) == true || (
+          hasUserProfile() &&
+          currentUserData().role.lower() == 'admin' &&
+          currentUserData().get('isSuspended', false) != true
+        )
+      );
     }
 
     function isProvider() {
@@ -83,6 +87,17 @@ service cloud.firestore {
         validOptionalBase64(request.resource.data, 'kycDocBase64')
       );
       allow delete: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
+
+      // FCM device push tokens scoped strictly to the account owner
+      match /device_tokens/{tokenId} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+    }
+
+    // Remote app version gate, maintenance switch & gateway mode (read public pre-login, Admin write)
+    match /app_config/{configId} {
+      allow read: if true;
+      allow write: if isAdmin();
     }
 
     // Public display profiles (non-PII): safe lookup for chats, avatars, online presence & service cards
@@ -108,6 +123,17 @@ service cloud.firestore {
         validOptionalBase64(request.resource.data, 'profileImage')
       );
       allow delete: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
+
+      // FCM device push tokens scoped strictly to the account owner
+      match /device_tokens/{tokenId} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+    }
+
+    // Remote app version gate, maintenance switch & gateway mode (read public pre-login, Admin write)
+    match /app_config/{configId} {
+      allow read: if true;
+      allow write: if isAdmin();
     }
 
     // Admin-Managed Service Categories: only Admin can create/edit/delete

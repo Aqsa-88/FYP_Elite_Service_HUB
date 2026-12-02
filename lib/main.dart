@@ -34,6 +34,9 @@ import 'package:elite_services_hub/Customer/Screens/MessageListScreen.dart';
 import 'package:elite_services_hub/Customer/Screens/ServicesListingScreen.dart';
 import 'package:elite_services_hub/Customer/Screens/CustomerDashboard.dart';
 import 'package:elite_services_hub/Customer/Screens/OnboardingScreen.dart';
+import 'package:elite_services_hub/Customer/Screens/CartScreen.dart';
+import 'package:elite_services_hub/services/cart_service.dart';
+import 'package:elite_services_hub/utils/app_strings.dart';
 
 // ---- COMMON SCREENS ----
 import 'package:elite_services_hub/ChatScreen.dart';
@@ -70,6 +73,8 @@ void main() async {
   };
 
   await ThemeController.init();
+  await LocaleController.init();
+  await CartService.instance.init();
 
   runApp(const MyApp());
 }
@@ -118,13 +123,23 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: ThemeController.mode,
       builder: (context, themeMode, _) {
-        return MaterialApp(
-          title: "Elite Services Hub",
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.lightTheme,
-          darkTheme: AppTheme.darkTheme,
-          themeMode: themeMode,
-          initialRoute: '/',
+        return ValueListenableBuilder<Locale>(
+          valueListenable: LocaleController.locale,
+          builder: (context, appLocale, _) {
+            return MaterialApp(
+              title: "Elite Services Hub",
+              debugShowCheckedModeBanner: false,
+              locale: appLocale,
+              builder: (ctx, child) => Directionality(
+                textDirection: appLocale.languageCode == 'ur'
+                    ? TextDirection.rtl
+                    : TextDirection.ltr,
+                child: child ?? const SizedBox.shrink(),
+              ),
+              theme: AppTheme.lightTheme,
+              darkTheme: AppTheme.darkTheme,
+              themeMode: themeMode,
+              initialRoute: '/',
       routes: {
         '/': (context) => const SplashScreen(),
         '/onboarding': (context) => const OnboardingScreen(),
@@ -212,6 +227,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               allowedRoles: const {'customer'},
               child: PaymentScreen(),
             ),
+        '/cart': (context) => _RoleGuard(
+              allowedRoles: const {'customer'},
+              child: const CartScreen(),
+            ),
 
         // Dynamic Route for Details
         '/DetailScreen': (context) {
@@ -254,6 +273,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               allowedRoles: const {'customer'},
               child: const cust.ProfileScreen(),
             ),
+          },
+        );
           },
         );
       },

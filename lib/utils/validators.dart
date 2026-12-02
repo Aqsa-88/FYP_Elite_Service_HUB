@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 /// Pure validation and formatting helpers used across payment, booking, and auth forms.
 class AppValidators {
   /// Validates a card number using digits length (13-19) and Luhn checksum.
@@ -282,5 +284,130 @@ class AppValidators {
     }
     if (total < 0) total = 0;
     return double.parse(total.toStringAsFixed(2));
+  }
+
+  static const Map<String, int> _weekdayTokenMap = {
+    'mon': DateTime.monday,
+    'monday': DateTime.monday,
+    'tue': DateTime.tuesday,
+    'tues': DateTime.tuesday,
+    'tuesday': DateTime.tuesday,
+    'wed': DateTime.wednesday,
+    'wednesday': DateTime.wednesday,
+    'thu': DateTime.thursday,
+    'thur': DateTime.thursday,
+    'thurs': DateTime.thursday,
+    'thursday': DateTime.thursday,
+    'fri': DateTime.friday,
+    'friday': DateTime.friday,
+    'sat': DateTime.saturday,
+    'saturday': DateTime.saturday,
+    'sun': DateTime.sunday,
+    'sunday': DateTime.sunday,
+  };
+
+  /// Validates whether [slotDate] falls on one of the provider's configured [availableDays]
+  /// (e.g. `"Mon-Fri"`, `"Mon, Wed, Fri"`, or `"All Days"`).
+  static bool isWithinAvailableDays(String? availableDays, DateTime slotDate) {
+    final raw = (availableDays ?? '').trim().toLowerCase();
+    if (raw.isEmpty ||
+        raw.contains('all') ||
+        raw.contains('daily') ||
+        raw.contains('every') ||
+        raw.contains('24/7')) {
+      return true;
+    }
+
+    final allowed = <int>{};
+    for (final segment in raw.split(RegExp(r'[,/&]+'))) {
+      final part = segment.trim();
+      if (part.isEmpty) continue;
+      if (part.contains('-')) {
+        final bounds = part.split('-').map((e) => e.trim()).toList();
+        if (bounds.length >= 2) {
+          final start = _weekdayTokenMap[bounds.first];
+          final end = _weekdayTokenMap[bounds.last];
+          if (start != null && end != null) {
+            var cur = start;
+            for (var i = 0; i < 7; i++) {
+              allowed.add(cur);
+              if (cur == end) break;
+              cur = cur == 7 ? 1 : cur + 1;
+            }
+            continue;
+          }
+        }
+      }
+      for (final word in part.split(RegExp(r'\s+'))) {
+        final day = _weekdayTokenMap[word];
+        if (day != null) allowed.add(day);
+      }
+    }
+
+    if (allowed.isEmpty) return true;
+    return allowed.contains(slotDate.weekday);
+  }
+
+  /// Generates recurring booking dates (`Weekly` = 4 weekly visits, `Monthly` = 3 monthly visits, `One-Time` = 1).
+  static List<DateTime> generateRecurringDates({
+    required DateTime firstDate,
+    required String? frequency,
+  }) {
+    final normalized = (frequency ?? 'One-Time').trim().toLowerCase();
+    final base = DateTime(firstDate.year, firstDate.month, firstDate.day);
+    if (normalized == 'weekly') {
+      return List<DateTime>.generate(4, (i) => base.add(Duration(days: i * 7)));
+    }
+    if (normalized == 'monthly') {
+      return List<DateTime>.generate(3, (i) {
+        final targetMonth = base.month + i;
+        final year = base.year + (targetMonth - 1) ~/ 12;
+        final month = ((targetMonth - 1) % 12) + 1;
+        final maxDayInMonth = DateTime(year, month + 1, 0).day;
+        final day = base.day > maxDayInMonth ? maxDayInMonth : base.day;
+        return DateTime(year, month, day);
+      });
+    }
+    return [base];
+  }
+
+  /// Computes great-circle distance in kilometers between two GPS points using the Haversine formula.
+  static double haversineDistanceKm(
+    double lat1,
+    double lon1,
+    double lat2,
+    double lon2,
+  ) {
+    const earthRadiusKm = 6371.0;
+    double toRad(double deg) => deg * math.pi / 180.0;
+    final dLat = toRad(lat2 - lat1);
+    final dLon = toRad(lon2 - lon1);
+    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
+        math.cos(toRad(lat1)) *
+            math.cos(toRad(lat2)) *
+            math.sin(dLon / 2) *
+            math.sin(dLon / 2);
+    final c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+    return double.parse((earthRadiusKm * c).toStringAsFixed(2));
+  }
+
+  /// Compares semantic versions (`"1.0.0"` vs `"1.2.0"`), returning true if [current] < [minimum].
+  static bool isVersionLower(String current, String minimum) {
+    List<int> parseParts(String v) {
+      final clean = v.split('+').first.trim();
+      final parts = clean.split('.');
+      return [
+        for (var i = 0; i < 3; i++)
+          i < parts.length ? (int.tryParse(parts[i].replaceAll(RegExp(r'\D'), '')) ?? 0) : 0,
+      ];
+    }
+
+    final a = parseParts(current);
+    final b = parseParts(minimum);
+    for (var i = 0; i < 3; i++) {
+      if (a[i] < b[i]) return true;
+      if (a[i] > b[i]) return false;
+    }
+    return false;
   }
 }

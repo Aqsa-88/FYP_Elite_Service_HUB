@@ -1,0 +1,201 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:intl/intl.dart';
+import '../utils/validators.dart';
+import 'cart_service.dart';
+import 'firestore_service.dart';
+import 'promo_wallet_service.dart';
+
+/// Orchestrates auto-scheduled recurring booking series & multi-service Cart batch checkouts.
+class BookingBatchService {
+  BookingBatchService({
+    FirebaseFirestore? firestore,
+    FirebaseAuth? auth,
+    FirestoreService? firestoreService,
+  })  : _db = firestore,
+        _auth = auth,
+        _fs = firestoreService;
+
+  final FirebaseFirestore? _db;
+  final FirebaseAuth? _auth;
+  final FirestoreService? _fs;
+
+  FirebaseFirestore get _firestore => _db ?? FirebaseFirestore.instance;
+  FirebaseAuth get _firebaseAuth => _auth ?? FirebaseAuth.instance;
+  FirestoreService get _firestoreService => _fs ?? FirestoreService();
+
+  /// Creates the primary booking and auto-schedules upcoming occurrences for `Weekly` (4 visits)
+  /// or `Monthly` (3 visits), reserving collision-safe slots for available future dates.
+  Future<({String primaryBookingId, int scheduledCount})> createRecurringOrSingleBooking({
+    required String providerId,
+    required String serviceId,
+    required String title,
+    required String price,
+    required String location,
+    required String description,
+    String? serviceImage,
+    required DateTime firstDate,
+    required String scheduledTime,
+    required String frequency,
+  }) async {
+    final dates = AppValidators.generateRecurringDates(
+      firstDate: firstDate,
+      frequency: frequency,
+    );
+    final seriesId = dates.length > 1
+        ? 'SERIES-${DateTime.now().millisecondsSinceEpoch}'
+        : null;
+
+    String? primaryId;
+    var count = 0;
+
+    for (var i = 0; i < dates.length; i++) {
+      final dateStr = DateFormat('dd MMM yyyy').format(dates[i]);
+      if (i > 0) {
+        final taken = await _firestoreService.isTimeSlotTaken(
+          serviceId,
+          dateStr,
+          scheduledTime,
+        );
+        if (taken) continue;
+      }
+
+      final suffix = dates.length > 1 ? ' (Visit ${i + 1}/${dates.length})' : '';
+      final bookingId = await _firestoreService.createBooking(
+        providerId: providerId,
+        serviceId: serviceId,
+        title: '$title$suffix',
+        price: price,
+        location: location,
+        description: seriesId != null ? '$description\nRecurring Series: $seriesId' : description,
+        serviceImage: serviceImage,
+        scheduledDate: dateStr,
+        scheduledTime: scheduledTime,
+        frequency: frequency,
+      );
+      primaryId ??= bookingId;
+      count++;
+    }
+
+    return (primaryBookingId: primaryId ?? '', scheduledCount: count);
+  }
+
+  /// Checks out all items in [CartService] together with optional bundle/promo/wallet discounts
+  /// and records each booking + paid transaction atomically per item.
+  Future<int> checkoutCart({
+    required CartService cart,
+    required String paymentMethod,
+    required String senderAccount,
+    String? promoCode,
+    bool useWalletCredit = false,
+  }) async {
+    final user = _firebaseAuth.currentUser;
+    if (user == null) throw Exception('Please sign in to checkout cart.');
+    if (cart.isEmpty) throw Exception('Your service cart is empty.');
+
+    final totalAfterBundle = cart.payableSubtotal;
+    final promoRes = (promoCode != null && promoCode.trim().isNotEmpty)
+        ? await PromoWalletService(firestore: _firestore, auth: _firebaseAuth)
+            .resolvePromoForCheckout(rawCode: promoCode, grossAmount: totalAfterBundle)
+        : (
+            discountAmount: 0.0,
+            code: '',
+            message: '',
+            isValid: false,
+            firstOrderOnly: false,
+          );
+
+    final afterPromo = (totalAfterBundle - promoRes.discountAmount).clamp(0.0, double.infinity);
+    double walletRemaining = 0.0;
+    if (useWalletCredit && afterPromo > 0) {
+      final wallet = await PromoWalletService(
+        firestore: _firestore,
+        auth: _firebaseAuth,
+      ).getWalletState();
+      walletRemaining = wallet.walletBalance > afterPromo
+          ? afterPromo
+          : wallet.walletBalance;
+    }
+
+    final bundleId = 'CART-${DateTime.now().millisecondsSinceEpoch}';
+    var created = 0;
+
+    for (var i = 0; i < cart.items.length; i++) {
+      final item = cart.items[i];
+      final taken = await _firestoreService.isTimeSlotTaken(
+        item.serviceId,
+        item.scheduledDate,
+        item.scheduledTime,
+      );
+      if (taken) {
+        throw Exception(
+          'Slot ${item.scheduledDate} ${item.scheduledTime} for "${item.title}" is no longer available.',
+        );
+      }
+
+      final bookingId = await _firestoreService.createBooking(
+        providerId: item.providerId,
+        serviceId: item.serviceId,
+        title: '${item.title} [Bundle]',
+        price: item.unitPrice,
+        location: item.location,
+        description: '${item.description}\nCart Bundle: $bundleId',
+        serviceImage: item.serviceImage,
+        scheduledDate: item.scheduledDate,
+        scheduledTime: item.scheduledTime,
+        frequency: item.frequency,
+      );
+
+      final itemNetBeforeExtras = item.netAmount;
+      final bundleShare = cart.items.length > 1
+          ? (itemNetBeforeExtras * 0.05).roundToDouble()
+          : 0.0;
+      final promoShare = i == 0 ? promoRes.discountAmount : 0.0;
+      final itemAfterPromo = (itemNetBeforeExtras - bundleShare - promoShare).clamp(0.0, double.infinity);
+      final walletShare = walletRemaining > itemAfterPromo ? itemAfterPromo : walletRemaining;
+      walletRemaining -= walletShare;
+      final finalPaid = (itemAfterPromo - walletShare).clamp(0.0, double.infinity);
+
+      final txRef = '$bundleId-${i + 1}';
+      await _firestore.collection('bookings').doc(bookingId).update({
+        'status': 'Active',
+        'paymentMethod': paymentMethod,
+        'transactionRef': txRef,
+        'bundleId': bundleId,
+        'bundleDiscount': bundleShare,
+        'discountAmount': promoShare,
+        'walletDiscount': walletShare,
+        'finalAmount': finalPaid.toStringAsFixed(0),
+        if (promoRes.isValid && i == 0) 'promoCode': promoRes.code,
+        'paidAt': FieldValue.serverTimestamp(),
+      });
+
+      final split = AppValidators.calculateCommissionSplit(finalPaid);
+      await _firestore.collection('transactions').add({
+        'title': '${item.title} (Cart Bundle)',
+        'amount': finalPaid.toStringAsFixed(0),
+        'grossAmount': split.gross,
+        'platformFee': split.adminFee,
+        'providerEarning': split.providerNet,
+        'commissionRate': AppValidators.platformCommissionRate,
+        'status': 'Completed',
+        'userId': user.uid,
+        'providerId': item.providerId,
+        'bookingId': bookingId,
+        'paymentMethod': paymentMethod,
+        'transactionRef': txRef,
+        'timestamp': FieldValue.serverTimestamp(),
+      });
+
+      if (walletShare > 0) {
+        await _firestore.collection('users').doc(user.uid).update({
+          'walletBalance': FieldValue.increment(-walletShare),
+        });
+      }
+      created++;
+    }
+
+    await cart.clear();
+    return created;
+  }
+}

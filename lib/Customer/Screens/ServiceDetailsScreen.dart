@@ -4,8 +4,11 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../../models/service_model.dart';
 import '../../models/feedback.dart';
+import '../../services/booking_batch_service.dart';
+import '../../services/cart_service.dart';
 import '../../services/firestore_service.dart';
 import '../../services/provider_trust_service.dart';
+import '../../utils/app_strings.dart';
 import '../../utils/image_utils.dart';
 import '../../utils/validators.dart';
 import '../../widgets/animated_button.dart';
@@ -445,11 +448,21 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
   Future<void> _pickScheduleDate() async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
+    var safeInitial = _selectedDate ?? today;
+    for (var i = 0; i < 14; i++) {
+      final candidate = safeInitial.add(Duration(days: i));
+      if (AppValidators.isWithinAvailableDays(widget.service.availableDays, candidate)) {
+        safeInitial = candidate;
+        break;
+      }
+    }
     final picked = await showDatePicker(
       context: context,
-      initialDate: _selectedDate ?? today,
+      initialDate: safeInitial,
       firstDate: today,
       lastDate: today.add(const Duration(days: 180)),
+      selectableDayPredicate: (d) =>
+          AppValidators.isWithinAvailableDays(widget.service.availableDays, d),
     );
     if (picked != null && mounted) {
       setState(() {
@@ -633,6 +646,14 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                 ),
               ],
             ),
+            if (_selectedFrequency != 'One-Time' && _selectedDate != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  '${AppStrings.tr('recurring_preview')}: ${AppValidators.generateRecurringDates(firstDate: _selectedDate!, frequency: _selectedFrequency).map((d) => DateFormat('dd MMM').format(d)).join(' → ')}',
+                  style: GoogleFonts.poppins(fontSize: 11, fontWeight: FontWeight.w600, color: const Color(0xFF00675B)),
+                ),
+              ),
           ],
         ),
       ),
@@ -802,6 +823,15 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
       );
       return;
     }
+    if (!AppValidators.isWithinAvailableDays(widget.service.availableDays, slotDateTime)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Provider only works on: ${widget.service.availableDays}.'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
     if (!AppValidators.isWithinWorkingHours(widget.service.timeRange, slotDateTime)) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -849,7 +879,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
 
       final planNote = _selectedFrequency != 'One-Time' ? ' [$_selectedFrequency]' : '';
 
-      await _firestoreService.createBooking(
+      final bookingResult = await BookingBatchService().createRecurringOrSingleBooking(
         providerId: widget.service.providerId,
         serviceId: widget.service.id,
         title: '${widget.service.title}$planNote',
@@ -857,14 +887,17 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
         location: widget.service.location,
         description: widget.service.description,
         serviceImage: widget.service.imageBase64 ?? widget.service.imageUrl,
-        scheduledDate: scheduledDate,
+        firstDate: _selectedDate!,
         scheduledTime: scheduledTime,
         frequency: _selectedFrequency,
       );
-      
+
       if (mounted) {
+        final msg = bookingResult.scheduledCount > 1
+            ? '${bookingResult.scheduledCount} recurring visits created! Proceed to payment.'
+            : 'Booking Request Created! Please proceed to payment.';
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Booking Request Created! Please proceed to payment."), backgroundColor: Color(0xFF00675B)),
+          SnackBar(content: Text(msg), backgroundColor: const Color(0xFF00675B)),
         );
         Navigator.pushReplacementNamed(context, '/ActiveBooking');
       }
@@ -874,6 +907,46 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
       }
     } finally {
       if (mounted) setState(() => _isBooking = false);
+    }
+  }
+
+  Future<void> _handleAddToCart() async {
+    if (_selectedDate == null || _selectedSlot == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Select date & time slot before adding to cart.'), backgroundColor: Colors.orange),
+      );
+      return;
+    }
+    final slotDt = AppValidators.parseSlotDateTime(_selectedDate!, _selectedSlot!);
+    if (slotDt == null || !AppValidators.isFutureSlot(slotDt)) return;
+    await CartService.instance.addItem(
+      CartItem(
+        id: '${widget.service.id}_${slotDt.millisecondsSinceEpoch}',
+        serviceId: widget.service.id,
+        providerId: widget.service.providerId,
+        title: widget.service.title,
+        categoryId: widget.service.categoryId,
+        location: widget.service.location,
+        description: widget.service.description,
+        unitPrice: widget.service.price,
+        scheduledDate: DateFormat('dd MMM yyyy').format(_selectedDate!),
+        scheduledTime: _selectedSlot!,
+        frequency: _selectedFrequency,
+        serviceImage: widget.service.imageBase64 ?? widget.service.imageUrl,
+      ),
+    );
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Added to Service Cart!'),
+          backgroundColor: const Color(0xFF00675B),
+          action: SnackBarAction(
+            label: 'VIEW CART',
+            textColor: Colors.white,
+            onPressed: () => Navigator.pushNamed(context, '/cart'),
+          ),
+        ),
+      );
     }
   }
 
@@ -893,12 +966,26 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
       child: SafeArea(
         child: Row(
           children: [
+            SizedBox(
+              height: 54,
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF00675B),
+                  side: const BorderSide(color: Color(0xFF00675B)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                onPressed: _isBooking ? null : _handleAddToCart,
+                icon: const Icon(Icons.add_shopping_cart_rounded, size: 18),
+                label: Text(AppStrings.tr('add_to_cart'), style: GoogleFonts.poppins(fontWeight: FontWeight.w600, fontSize: 12.5)),
+              ),
+            ),
+            const SizedBox(width: 10),
             Expanded(
               child: AnimatedButton(
                 onPressed: _isBooking ? () {} : _handleBookNow,
-                text: _isBooking ? 'Processing / جاری ہے...' : 'کتاب کریں / Book Now',
+                text: _isBooking ? 'Processing / جاری ہے...' : AppStrings.tr('book_now'),
                 color: const Color(0xFF00675B),
-                height: 56,
+                height: 54,
               ),
             ),
           ],

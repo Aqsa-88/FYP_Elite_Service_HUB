@@ -13,6 +13,7 @@ import '../../widgets/profile_security_dialogs.dart';
 import '../../widgets/promo_wallet_widgets.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/app_strings.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({Key? key}) : super(key: key);
@@ -414,6 +415,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   );
                 },
               ),
+
+              const LanguagePreferenceTile(),
 
               // --- Referral / Invite Card (GAP 15) ---
               _buildReferralCard(),

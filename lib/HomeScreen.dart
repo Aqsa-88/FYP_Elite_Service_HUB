@@ -83,12 +83,34 @@ class HomeScreen extends StatelessWidget {
                   Center(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 280),
-                      child: AnimatedButton(
-                        onPressed: () {
-                          Navigator.pushNamed(context, '/login');
-                        },
-                        text: "Let's Start",
-                        color: AppColors.primary,
+                      child: Column(
+                        children: [
+                          AnimatedButton(
+                            onPressed: () {
+                              Navigator.pushNamed(context, '/login');
+                            },
+                            text: "Let's Start",
+                            color: AppColors.primary,
+                          ),
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            width: double.infinity,
+                            height: 44,
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppColors.primary,
+                                side: const BorderSide(color: AppColors.primary),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                              ),
+                              onPressed: () => Navigator.pushNamed(context, '/browse'),
+                              icon: const Icon(Icons.explore_outlined, size: 18),
+                              label: const Text(
+                                'Browse Services First',
+                                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),

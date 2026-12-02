@@ -1192,5 +1192,19 @@ void main() {
       expect(tapped, isTrue);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('HomeScreen exposes Guest Browse Services CTA without overflow', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const HomeScreen(),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.text("Let's Start"), findsOneWidget);
+      expect(find.text('Browse Services First'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

@@ -15,7 +15,12 @@ import 'user_custom_nav_bar.dart';
 
 class ServicesListingScreen extends StatefulWidget {
   final String? initialCategory;
-  const ServicesListingScreen({super.key, this.initialCategory});
+  final bool guestMode;
+  const ServicesListingScreen({
+    super.key,
+    this.initialCategory,
+    this.guestMode = false,
+  });
 
   @override
   State<ServicesListingScreen> createState() => _ServicesListingScreenState();
@@ -74,6 +79,18 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
           ),
         ),
         actions: [
+          if (widget.guestMode)
+            TextButton(
+              onPressed: () => Navigator.pushNamed(context, '/login'),
+              child: Text(
+                'Sign In',
+                style: GoogleFonts.poppins(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primary,
+                  fontSize: 13,
+                ),
+              ),
+            ),
           AnimatedBuilder(
             animation: CartService.instance,
             builder: (context, _) {
@@ -85,7 +102,10 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                   isLabelVisible: count > 0,
                   child: Icon(Icons.shopping_cart_outlined, color: fgColor),
                 ),
-                onPressed: () => Navigator.pushNamed(context, '/cart'),
+                onPressed: () => Navigator.pushNamed(
+                  context,
+                  widget.guestMode ? '/login' : '/cart',
+                ),
               );
             },
           ),
@@ -178,7 +198,9 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
               ),
               Expanded(
                 child: StreamBuilder<List<String>>(
-                  stream: _firestoreService.getFavoritesStream(),
+                  stream: widget.guestMode
+                      ? Stream<List<String>>.value(const [])
+                      : _firestoreService.getFavoritesStream(),
                   builder: (context, favSnap) {
                     final favoriteIds = favSnap.data ?? [];
                     return StreamBuilder<List<ServiceModel>>(
@@ -310,10 +332,12 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
           ),
         ),
       ),
-      bottomNavigationBar: CustomNavBar(
-        selectedIndex: 0,
-        onItemTapped: (_) {},
-      ),
+      bottomNavigationBar: widget.guestMode
+          ? null
+          : CustomNavBar(
+              selectedIndex: 0,
+              onItemTapped: (_) {},
+            ),
     );
   }
 
@@ -650,14 +674,21 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                   ),
                   const SizedBox(height: 4),
                   
-                  // Location
+                  // Location + Distance Badge
                   Row(
                     children: [
                       Icon(Icons.location_on, size: 12, color: textSub),
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
-                          service.location,
+                          () {
+                            final km = InfraReadinessService.serviceDistanceKm(
+                              service: service,
+                              referenceCity: _referenceCity,
+                            );
+                            if (km == null) return service.location;
+                            return '${service.location} • ~${km.toStringAsFixed(0)} km';
+                          }(),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.poppins(
@@ -701,6 +732,13 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                           color: isSaved ? AppTheme.accentColor(context) : textSub,
                         ),
                         onPressed: () async {
+                          if (widget.guestMode) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Sign in to save favorite services.')),
+                            );
+                            Navigator.pushNamed(context, '/login');
+                            return;
+                          }
                           final savedNow = await _firestoreService.toggleFavorite(service.id);
                           if (mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(

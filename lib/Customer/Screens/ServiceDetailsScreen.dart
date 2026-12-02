@@ -150,14 +150,10 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
         : service.imageUrl;
     return ImageUtils.buildImage(
       source,
-      fallback: _buildPlaceholder(),
-    );
-  }
-
-  Widget _buildPlaceholder() {
-    return Container(
-      color: Colors.grey[300],
-      child: const Icon(Icons.image, size: 100, color: Colors.grey),
+      fallback: Container(
+        color: Colors.grey[300],
+        child: const Icon(Icons.image, size: 100, color: Colors.grey),
+      ),
     );
   }
 
@@ -876,7 +872,12 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
 
   DateTime? _validateSlotSelection() {
     final currentUid = FirebaseAuth.instance.currentUser?.uid;
-    if (currentUid != null && currentUid == widget.service.providerId) {
+    if (currentUid == null) {
+      _showOrangeToast('Please sign in to book or add to your cart.');
+      Navigator.pushNamed(context, '/login');
+      return null;
+    }
+    if (currentUid == widget.service.providerId) {
       _showOrangeToast('Providers cannot book their own service listing.');
       return null;
     }

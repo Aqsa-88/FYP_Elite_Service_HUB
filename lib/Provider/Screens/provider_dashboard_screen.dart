@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:elite_services_hub/widgets/animated_button.dart';
+import 'package:elite_services_hub/widgets/app_motion.dart';
 import 'package:elite_services_hub/widgets/email_verification_banner.dart';
 import 'package:elite_services_hub/widgets/app_help_center.dart';
 import 'package:elite_services_hub/widgets/payout_request_sheet.dart';
@@ -215,7 +216,7 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                         _buildSectionHeader("My Listing", '/details_services'),
 
                         if (isLoading)
-                          const Center(child: CircularProgressIndicator())
+                          const AppSkeletonList(count: 2, cardHeight: 92)
                         else if (services.isEmpty)
                           const Padding(
                             padding: EdgeInsets.all(20.0),
@@ -521,8 +522,9 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
             ],
           ),
           const SizedBox(height: 12),
-          Text(
-            "PKR ${totalEarnings.toStringAsFixed(0)}",
+          AppCountUpText(
+            target: totalEarnings,
+            prefix: 'PKR ',
             style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 2),
@@ -566,32 +568,42 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
   }
 
   Widget _buildSummaryCard(String title, String value) {
-    return Container(
-      width: 150,
-      margin: const EdgeInsets.only(right: 12),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppTheme.surfaceColor(context),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.borderColor(context)),
-      ),
-      child: Column(
-        children: [
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 11.5),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
-          ),
-        ],
+    final parsedNum = AppValidators.parsePositivePrice(value);
+    final isPkr = value.startsWith('PKR ');
+    return AppScaleTap(
+      child: Container(
+        width: 150,
+        margin: const EdgeInsets.only(right: 12),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: AppTheme.surfaceColor(context),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppTheme.borderColor(context)),
+        ),
+        child: Column(
+          children: [
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 11.5),
+            ),
+            const SizedBox(height: 6),
+            parsedNum != null
+                ? AppCountUpText(
+                    target: parsedNum,
+                    prefix: isPkr ? 'PKR ' : '',
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                  )
+                : Text(
+                    value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                  ),
+          ],
+        ),
       ),
     );
   }

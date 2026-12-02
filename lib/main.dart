@@ -204,6 +204,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
         // CUSTOMER ROUTES (Role-Guarded)
         '/homescreen': (context) => HomeScreen(),
+        '/browse': (context) => const ServicesListingScreen(guestMode: true),
         '/login': (context) => const LoginPage(),
         '/signup': (context) => const SignupPage(),
         '/select_role': (context) => const SelectRolePage(),
@@ -232,10 +233,13 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               child: const CartScreen(),
             ),
 
-        // Dynamic Route for Details
+        // Dynamic Route for Details (supports Guest Browse + Authenticated Customer)
         '/DetailScreen': (context) {
           final args = ModalRoute.of(context)!.settings.arguments;
           if (args is m.ServiceModel) {
+            if (FirebaseAuth.instance.currentUser == null) {
+              return cust.ServiceDetailsScreen(service: args);
+            }
             return _RoleGuard(
               allowedRoles: const {'customer'},
               child: cust.ServiceDetailsScreen(service: args),

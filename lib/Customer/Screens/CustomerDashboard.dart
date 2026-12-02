@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart'; // Added for Timestamp
 import '../../models/service_model.dart';
 import '../../models/transaction_model.dart'; // Added for TransactionModel
@@ -9,12 +9,15 @@ import '../../utils/app_strings.dart';
 import '../../utils/image_utils.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_motion.dart';
+import '../../widgets/customer_dashboard_cards.dart';
 import '../../widgets/email_verification_banner.dart';
 import '../../widgets/app_help_center.dart';
 import '../../theme/app_theme.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 import 'user_custom_nav_bar.dart';
 import 'ServicesListingScreen.dart';
+
+export '../../widgets/customer_dashboard_cards.dart';
 
 class CustomerDashboard extends StatefulWidget {
   const CustomerDashboard({super.key}); // Added Key and super call
@@ -58,7 +61,7 @@ class _CustomerDashboard extends State<CustomerDashboard> {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         title: Text(
-          "Welcome",
+          AppStrings.tr('welcome'),
           style: TextStyle(
             fontWeight: FontWeight.bold,
             fontSize: 22,
@@ -410,7 +413,7 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Elite Protection Active • 24/7 Support',
+                              'Elite Protection Active â€¢ 24/7 Support',
                               style: TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.bold,
@@ -419,7 +422,7 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                             ),
                             SizedBox(height: 2),
                             Text(
-                              '90/10 Transparent Escrow • PDF Invoices • Live Distance Match',
+                              '90/10 Transparent Escrow â€¢ PDF Invoices â€¢ Live Distance Match',
                               style: TextStyle(color: Colors.white70, fontSize: 11),
                             ),
                           ],
@@ -439,7 +442,7 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Featured Services',
+                    AppStrings.tr('featured_services'),
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
@@ -842,416 +845,6 @@ class _CustomerDashboard extends State<CustomerDashboard> {
       child: Text(
         status,
         style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 12),
-      ),
-    );
-  }
-}
-
-// Reusable widget for 3 Easy Steps items
-class StepItem extends StatelessWidget {
-  final String image;
-  final String title;
-  final String description;
-
-  const StepItem({
-    super.key,
-    required this.image,
-    required this.title,
-    required this.description,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: AppTheme.surfaceColor(context),
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(
-          color: AppTheme.isDark(context) ? AppColors.darkBorder : Colors.black.withOpacity(0.2),
-          width: 1,
-        ),
-        // 20% black outline
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
-            spreadRadius: 1,
-            blurRadius: 5,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Image.asset(image, width: 40, height: 40),
-          const SizedBox(width: 15),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Text(description, style: const TextStyle(color: Colors.grey)),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// Booking ky lia image or text ko handle kia ha ha
-class CategoryGridItem extends StatelessWidget {
-  final String title;
-  final String imageUrl;
-
-  const CategoryGridItem({
-    super.key,
-    required this.title,
-    required this.imageUrl,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        // Adding a border here for outline effect around the entire grid item
-        // border: Border.all(color: Colors.black.withOpacity(0.2), width: 1),
-        // 20% black outline
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.shade300,
-            blurRadius: 5,
-            offset: const Offset(2, 2),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: Stack(
-          children: [
-            // Image as background
-            Positioned.fill(child: Image.asset(imageUrl, fit: BoxFit.cover)),
-
-            // Text at bottom of image (semi-transparent background)
-            Positioned(
-              bottom: 0,
-              left: 0,
-              right: 0,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  vertical: 6.0,
-                  horizontal: 8.0,
-                ),
-                color: Colors.black.withOpacity(0.5),
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// BottomNavBar has been moved to its own file (e.g., bottom_nav_bar.dart)
-// and is intended to wrap all these screens. So, it should not be defined here.
-// But keeping it for context if it's currently in the same file.
-// If it's in a separate file, remove this entire class definition.
-// class BottomNavBar extends StatefulWidget {
-//   const BottomNavBar({super.key});
-//
-//   @override
-//   State<BottomNavBar> createState() => _BottomNavBarState();
-// }
-//
-// class _BottomNavBarState extends State<BottomNavBar> {
-//   int _selectedIndex = 0;
-//
-//   void _onItemTapped(int index) {
-//     setState(() {
-//       _selectedIndex = index;
-//     });
-//   }
-//
-//   @override
-//   Widget build(BuildContext context) {
-//     return Container(
-//       decoration: const BoxDecoration(
-//         color: const Color(0xFF2F8283),
-//         boxShadow: [BoxShadow(color: Colors.white, blurRadius: 10)],
-//         borderRadius: BorderRadius.only(
-//           topLeft: Radius.circular(20),
-//           topRight: Radius.circular(20),
-//         ),
-//       ),
-//       child: BottomNavigationBar(
-//         backgroundColor: Colors.transparent,
-//         elevation: 0,
-//         type: BottomNavigationBarType.fixed,
-//         currentIndex: _selectedIndex,
-//         selectedItemColor: Colors.blueAccent,
-//         unselectedItemColor: Colors.white,
-//         onTap: _onItemTapped,
-//         showSelectedLabels: false,
-//         showUnselectedLabels: false,
-//         items: <BottomNavigationBarItem>[
-//           BottomNavigationBarItem(
-//             icon: Image.asset(
-//               'assets/images/naHome.png',
-//               height: 24,
-//               width: 24,
-//               color: _selectedIndex == 0 ? Colors.blueAccent : Colors.white,
-//             ),
-//             label: '',
-//           ),
-//           BottomNavigationBarItem(
-//             icon: Image.asset(
-//               'assets/images/Mail.png',
-//               height: 24,
-//               width: 24,
-//               color: _selectedIndex == 1 ? Colors.blueAccent : Colors.white,
-//             ),
-//             label: '',
-//           ),
-//           BottomNavigationBarItem(
-//             icon: Image.asset(
-//               'assets/images/Bell.png',
-//               height: 24,
-//               width: 24,
-//               color: _selectedIndex == 2 ? Colors.blueAccent : Colors.white,
-//             ),
-//             label: '',
-//           ),
-//           BottomNavigationBarItem(
-//             icon: Image.asset(
-//               'assets/images/Heart.png',
-//               height: 24,
-//               width: 24,
-//               color: _selectedIndex == 3 ? Colors.blueAccent : Colors.white,
-//             ),
-//             label: '',
-//           ),
-//           BottomNavigationBarItem(
-//             icon: CircleAvatar(
-//               radius: 12,
-//               backgroundImage: AssetImage('assets/images/Avatar.png'),
-//             ),
-//             label: '',
-//           ),
-//         ],
-//       ),
-//     );
-//   }
-// }
-
-class TransactionHistoryCard extends StatelessWidget {
-  final String eventName;
-  final String amount;
-  final String status;
-
-  const TransactionHistoryCard({
-    super.key,
-    required this.eventName,
-    required this.amount,
-    required this.status,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      // Changed from Card directly to Container for explicit border control
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: AppTheme.surfaceColor(context),
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(
-          color: AppTheme.isDark(context) ? AppColors.darkBorder : Colors.black.withOpacity(0.2),
-          width: 1,
-        ),
-        // 20% black outline
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
-            spreadRadius: 1,
-            blurRadius: 5,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            eventName,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              const Text(
-                'Amount',
-                style: TextStyle(color: Colors.grey, fontSize: 12.5),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  amount,
-                  textAlign: TextAlign.end,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13.5,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              const Text(
-                'Status',
-                style: TextStyle(color: Colors.grey, fontSize: 12.5),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  status,
-                  textAlign: TextAlign.end,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                    color: (status == 'Delivered' || status == 'Completed')
-                        ? Colors.green
-                        : Colors.orange.shade800,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class ActiveBookingCard extends StatelessWidget {
-  final Widget imageWidget;
-  final String title;
-  final String price;
-  final VoidCallback onViewDetails;
-
-  const ActiveBookingCard({
-    super.key,
-    required this.imageWidget,
-    required this.title,
-    required this.price,
-    required this.onViewDetails,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: AppTheme.surfaceColor(context),
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(
-          color: AppTheme.isDark(context) ? AppColors.darkBorder : Colors.black.withOpacity(0.2),
-          width: 1,
-        ),
-        // 20% black outline
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
-            spreadRadius: 1,
-            blurRadius: 5,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: imageWidget,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14.5,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  price,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Color(0xFF00675B),
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: InkWell(
-                    onTap: onViewDetails,
-                    borderRadius: BorderRadius.circular(22),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF2F8283),
-                        borderRadius: BorderRadius.circular(22),
-                      ),
-                      child: const Text(
-                        'View Details',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }

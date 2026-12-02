@@ -100,9 +100,9 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // Public display profiles (non-PII): safe lookup for chats, avatars, online presence & service cards
+    // Public display profiles (non-PII): safe lookup for chats, avatars, online presence & guest browse badges
     match /public_profiles/{userId} {
-      allow read: if isSignedIn();
+      allow read: if true;
       allow create: if isAdmin() || (
         isActiveUser() &&
         request.auth.uid == userId &&
@@ -136,9 +136,9 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // Admin-Managed Service Categories: only Admin can create/edit/delete
+    // Admin-Managed Service Categories: only Admin can create/edit/delete; public browse read
     match /categories/{categoryId} {
-      allow read: if isSignedIn();
+      allow read: if true;
       allow create, update, delete: if isAdmin();
     }
 
@@ -148,9 +148,9 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
-    // Services: strict approval gating (no self-approval or self-rating), bounded base64 & post-approval boost
+    // Services: public catalog browse read; strict approval gating (no self-approval or self-rating), bounded base64 & post-approval boost
     match /Services/{serviceId} {
-      allow read: if isSignedIn();
+      allow read: if true;
       allow create: if isAdmin() || (
         isProvider() &&
         request.resource.data.provider_id == request.auth.uid &&
@@ -349,9 +349,9 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
-    // Feedbacks: verified non-self ratings (1..5) strictly tied to a Completed booking
+    // Feedbacks: public service reviews read; verified non-self ratings (1..5) tied to Completed booking
     match /feedbacks/{feedbackId} {
-      allow read: if isSignedIn();
+      allow read: if true;
       allow create: if isActiveUser() &&
         request.resource.data.customer_id == request.auth.uid &&
         request.resource.data.provider_id != request.auth.uid &&

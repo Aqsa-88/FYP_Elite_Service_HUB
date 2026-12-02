@@ -204,6 +204,37 @@ class AppValidators {
     return scheduledDateTime.isAfter(now ?? DateTime.now());
   }
 
+  /// Calculates discount rate for booking frequency plans (`Weekly` = 10%, `Monthly` = 15%).
+  static double frequencyDiscountRate(String? frequency) {
+    final lower = (frequency ?? 'One-Time').trim().toLowerCase();
+    if (lower == 'weekly') return 0.10;
+    if (lower == 'monthly') return 0.15;
+    return 0.0;
+  }
+
+  static double calculateFrequencyDiscount({
+    required String? frequency,
+    required double grossAmount,
+  }) {
+    final rate = frequencyDiscountRate(frequency);
+    if (rate <= 0 || grossAmount <= 0) return 0.0;
+    return (grossAmount * rate).roundToDouble();
+  }
+
+  /// Validates a slot time against optional provider `timeRange` like `09:00 AM - 06:00 PM`.
+  static bool isWithinWorkingHours(String? timeRange, DateTime slotDateTime) {
+    final raw = (timeRange ?? '').trim();
+    if (raw.isEmpty || !raw.contains('-')) return true;
+
+    final parts = raw.split('-');
+    if (parts.length < 2) return true;
+    final start = parseSlotDateTime(slotDateTime, parts[0].trim());
+    final end = parseSlotDateTime(slotDateTime, parts[1].trim());
+    if (start == null || end == null || !end.isAfter(start)) return true;
+
+    return !slotDateTime.isBefore(start) && !slotDateTime.isAfter(end);
+  }
+
   static double extractNumericPrice(String rawPrice) {
     final cleaned = rawPrice.replaceAll(',', '');
     final match = RegExp(r'[\d]+(?:\.\d+)?').firstMatch(cleaned);

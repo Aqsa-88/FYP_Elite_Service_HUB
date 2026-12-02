@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
 import 'package:elite_services_hub/theme/app_theme.dart';
 import 'package:elite_services_hub/widgets/animated_button.dart';
-import 'package:elite_services_hub/widgets/app_dialogs.dart';
 import '../../models/service_model.dart';
 import '../../services/firestore_service.dart';
+import '../../services/promo_wallet_service.dart';
 import '../../utils/validators.dart';
+import '../../widgets/payment_success_dialog.dart';
+import '../../widgets/promo_wallet_widgets.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class PaymentScreen extends StatefulWidget {
@@ -35,11 +36,35 @@ class _PaymentScreenState extends State<PaymentScreen> {
   final _bankSenderNameController = TextEditingController();
   final _bankTidController = TextEditingController();
 
-  // Promo / Discount Voucher
+  // Promo / Wallet / Frequency Discounts
+  final PromoWalletService _promoWalletService = PromoWalletService();
   final _promoController = TextEditingController();
   double _discountAmount = 0.0;
+  double _frequencyDiscount = 0.0;
+  double _walletBalance = 0.0;
+  bool _useWallet = false;
+  bool _extrasLoaded = false;
   String _appliedPromo = '';
   String? _promoMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _promoWalletService.getWalletState().then((st) {
+      if (mounted) setState(() => _walletBalance = st.walletBalance);
+    });
+  }
+
+  double _computeEffectivePay(String price) {
+    final base = AppValidators.extractNumericPrice(price);
+    final afterFreqPromo = (base - _frequencyDiscount - _discountAmount) > 0
+        ? (base - _frequencyDiscount - _discountAmount)
+        : 0.0;
+    final wUsed = _useWallet
+        ? (_walletBalance > afterFreqPromo ? afterFreqPromo : _walletBalance)
+        : 0.0;
+    return (afterFreqPromo - wUsed) > 0 ? (afterFreqPromo - wUsed) : 0.0;
+  }
 
   // Official Platform Payment Accounts
   static const String jazzCashAccount = '0300-8889999';
@@ -175,18 +200,21 @@ class _PaymentScreenState extends State<PaymentScreen> {
         transactionRef: generatedRef,
         senderAccount: senderInfo,
         promoCode: _appliedPromo,
+        useWalletCredit: _useWallet,
       );
 
-      final baseGross = AppValidators.extractNumericPrice(price);
-      final netPaid = (baseGross - _discountAmount) > 0 ? (baseGross - _discountAmount) : 0.0;
+      final netPaid = _computeEffectivePay(price);
       if (mounted) {
         setState(() => _isProcessing = false);
-        _showSuccessDialog(
+        showPaymentSuccessDialog(
           context,
           title: title,
-          price: _discountAmount > 0 ? netPaid.toStringAsFixed(0) : price,
+          price: (_discountAmount > 0 || _frequencyDiscount > 0 || _useWallet)
+              ? netPaid.toStringAsFixed(0)
+              : price,
           method: _selectedMethod,
           transactionRef: generatedRef,
+          onCopyRef: _copyToClipboard,
         );
       }
     } catch (e) {
@@ -213,163 +241,6 @@ class _PaymentScreenState extends State<PaymentScreen> {
     );
   }
 
-  void _showSuccessDialog(
-    BuildContext context, {
-    required String title,
-    required String price,
-    required String method,
-    required String transactionRef,
-  }) {
-    final nowStr = DateFormat('dd MMM yyyy, hh:mm a').format(DateTime.now());
-    final gross = AppValidators.extractNumericPrice(price);
-    final split = AppValidators.calculateCommissionSplit(gross);
-
-    AppDialogs.showAnimated(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppColors.success.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.check_circle_rounded, color: AppColors.success, size: 54),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              "Payment Confirmed!",
-              style: GoogleFonts.poppins(fontSize: 18.5, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              "Your booking is now Active & Scheduled.",
-              textAlign: TextAlign.center,
-              style: GoogleFonts.poppins(color: AppColors.textMuted, fontSize: 13),
-            ),
-            const SizedBox(height: 14),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.canvas,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        "Receipt Summary",
-                        style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 12.5),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: AppColors.success.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          "Verified",
-                          style: GoogleFonts.poppins(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.success,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const Divider(height: 12),
-                  _buildReceiptRow("Service", title),
-                  _buildReceiptRow("Total Paid", "PKR ${split.gross.toStringAsFixed(0)}", isBold: true, color: AppColors.primary),
-                  _buildReceiptRow("Platform Fee (10%)", "PKR ${split.adminFee.toStringAsFixed(0)}"),
-                  _buildReceiptRow("Provider Net (90%)", "PKR ${split.providerNet.toStringAsFixed(0)}"),
-                  _buildReceiptRow("Method", method),
-                  const SizedBox(height: 4),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Text(
-                        "Ref / TID: ",
-                        style: GoogleFonts.poppins(fontSize: 11.5, color: AppColors.textMuted),
-                      ),
-                      Expanded(
-                        child: Text(
-                          transactionRef,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.poppins(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.primaryDark,
-                          ),
-                        ),
-                      ),
-                      InkWell(
-                        onTap: () => _copyToClipboard(transactionRef, "Transaction Ref"),
-                        child: const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 4),
-                          child: Icon(Icons.copy_rounded, size: 14, color: AppColors.primary),
-                        ),
-                      ),
-                    ],
-                  ),
-                  _buildReceiptRow("Date", nowStr),
-                ],
-              ),
-            ),
-            const SizedBox(height: 18),
-            AnimatedButton(
-              onPressed: () {
-                Navigator.pop(context); // Close dialog
-                Navigator.pop(context); // Return to Active Bookings
-              },
-              text: "Done",
-              color: AppColors.primary,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildReceiptRow(String label, String value, {bool isBold = false, Color? color}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2.5),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            "$label:",
-            style: GoogleFonts.poppins(fontSize: 11.5, color: AppColors.textMuted),
-          ),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.poppins(
-                fontSize: 11.5,
-                fontWeight: isBold ? FontWeight.w700 : FontWeight.w500,
-                color: color ?? AppColors.textPrimary,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final args = ModalRoute.of(context)!.settings.arguments;
@@ -388,7 +259,28 @@ class _PaymentScreenState extends State<PaymentScreen> {
       price = args['price']?.toString() ?? '0';
       bookingId = args['bookingId']?.toString();
       providerId = args['providerId']?.toString();
+      if (!_extrasLoaded) {
+        _extrasLoaded = true;
+        final freqArg = double.tryParse((args['frequencyDiscount'] ?? 0).toString()) ?? 0.0;
+        if (freqArg > 0) {
+          _frequencyDiscount = freqArg;
+        } else if (args['frequency'] != null) {
+          _frequencyDiscount = AppValidators.calculateFrequencyDiscount(
+            frequency: args['frequency'].toString(),
+            grossAmount: AppValidators.extractNumericPrice(price),
+          );
+        }
+      }
     }
+
+    final baseNumeric = AppValidators.extractNumericPrice(price);
+    final afterFreqPromo = (baseNumeric - _frequencyDiscount - _discountAmount) > 0
+        ? (baseNumeric - _frequencyDiscount - _discountAmount)
+        : 0.0;
+    final walletApplied = _useWallet
+        ? (_walletBalance > afterFreqPromo ? afterFreqPromo : _walletBalance)
+        : 0.0;
+    final netPay = _computeEffectivePay(price);
 
     return Scaffold(
       backgroundColor: AppTheme.scaffoldColor(context),
@@ -405,8 +297,15 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 // --- Booking Summary Card ---
                 _buildSummaryCard(title, price, providerId),
 
-                // --- Promo Code Voucher ---
-                _buildPromoCodeSection(AppValidators.extractNumericPrice(price)),
+                // --- Promo Code Voucher (Admin-Managed + Defaults) ---
+                _buildPromoCodeSection((baseNumeric - _frequencyDiscount) > 0 ? (baseNumeric - _frequencyDiscount) : 0.0),
+
+                CheckoutWalletToggleCard(
+                  walletBalance: _walletBalance,
+                  appliedWalletAmount: walletApplied,
+                  useWallet: _useWallet,
+                  onChanged: (v) => setState(() => _useWallet = v),
+                ),
 
                 const SizedBox(height: 20),
                 Text(
@@ -440,8 +339,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
                       ? 'Processing...'
                       : (_selectedMethod == 'Cash on Service'
                           ? 'Confirm Cash on Service'
-                          : (_discountAmount > 0
-                              ? 'Verify & Pay PKR ${((AppValidators.extractNumericPrice(price) - _discountAmount) > 0 ? (AppValidators.extractNumericPrice(price) - _discountAmount) : 0.0).toStringAsFixed(0)}'
+                          : ((_discountAmount > 0 || _frequencyDiscount > 0 || walletApplied > 0)
+                              ? 'Verify & Pay PKR ${netPay.toStringAsFixed(0)}'
                               : 'Verify & Pay ${AppValidators.formatPkr(price)}')),
                   color: const Color(0xFF00675B),
                 ),
@@ -463,7 +362,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
   Widget _buildSummaryCard(String title, String price, String? providerId) {
     final gross = AppValidators.extractNumericPrice(price);
-    final effectivePrice = (gross - _discountAmount) > 0 ? (gross - _discountAmount) : 0.0;
+    final effectivePrice = _computeEffectivePay(price);
     final split = AppValidators.calculateCommissionSplit(effectivePrice);
 
     return Container(
@@ -663,11 +562,12 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
-                  onPressed: () {
-                    final res = AppValidators.calculatePromoDiscount(
+                  onPressed: () async {
+                    final res = await _promoWalletService.resolvePromoForCheckout(
                       rawCode: _promoController.text,
                       grossAmount: baseGross,
                     );
+                    if (!mounted) return;
                     setState(() {
                       _promoMessage = res.message;
                       if (res.isValid) {

@@ -11,6 +11,7 @@ import '../../services/job_lifecycle_service.dart';
 import '../../widgets/complaint_dialog.dart';
 import '../../widgets/job_tracking_widgets.dart';
 import '../../widgets/booking_invoice_sheet.dart';
+import '../../widgets/promo_wallet_widgets.dart';
 import '../../models/complaint.dart';
 import '../../utils/image_utils.dart';
 import '../../utils/validators.dart';
@@ -588,6 +589,11 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                       onPressed: () => BookingInvoiceSheet.showFromBooking(context, booking),
                       icon: const Icon(Icons.receipt_long_outlined, size: 16, color: Color(0xFF00675B)),
                       label: const Text('Invoice', style: TextStyle(color: Color(0xFF00675B))),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => showProviderTipDialog(context, booking: booking),
+                      icon: const Icon(Icons.volunteer_activism_outlined, size: 16, color: Colors.orange),
+                      label: const Text('Tip Pro', style: TextStyle(color: Colors.orange)),
                     ),
                     AnimatedButton(
                       onPressed: () {

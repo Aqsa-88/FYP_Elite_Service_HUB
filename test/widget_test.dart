@@ -26,6 +26,8 @@ import 'package:elite_services_hub/widgets/app_dialogs.dart';
 import 'package:elite_services_hub/widgets/job_tracking_widgets.dart';
 import 'package:elite_services_hub/widgets/provider_trust_widgets.dart';
 import 'package:elite_services_hub/widgets/booking_invoice_sheet.dart';
+import 'package:elite_services_hub/services/promo_wallet_service.dart';
+import 'package:elite_services_hub/widgets/promo_wallet_widgets.dart';
 
 void main() {
   setUpAll(() {
@@ -838,6 +840,157 @@ void main() {
       expect(find.text('Quote_AC.pdf'), findsOneWidget);
       expect(find.textContaining('Voice Call • 01:12'), findsOneWidget);
       expect(find.byIcon(Icons.done_all_rounded), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('50-Point Parity Features (Promos, Plans, Hours, Wallet & Tips)', () {
+    test('AppValidators calculates Weekly 10% & Monthly 15% frequency discounts', () {
+      expect(AppValidators.frequencyDiscountRate('One-Time'), 0.0);
+      expect(AppValidators.frequencyDiscountRate('Weekly'), 0.10);
+      expect(AppValidators.frequencyDiscountRate('Monthly'), 0.15);
+
+      expect(
+        AppValidators.calculateFrequencyDiscount(frequency: 'Weekly', grossAmount: 2000),
+        200.0,
+      );
+      expect(
+        AppValidators.calculateFrequencyDiscount(frequency: 'Monthly', grossAmount: 2000),
+        300.0,
+      );
+      expect(
+        AppValidators.calculateFrequencyDiscount(frequency: 'One-Time', grossAmount: 2000),
+        0.0,
+      );
+    });
+
+    test('AppValidators.isWithinWorkingHours enforces provider schedule range', () {
+      const range = '09:00 AM - 06:00 PM';
+      expect(AppValidators.isWithinWorkingHours(range, DateTime(2026, 12, 10, 9, 0)), isTrue);
+      expect(AppValidators.isWithinWorkingHours(range, DateTime(2026, 12, 10, 14, 0)), isTrue);
+      expect(AppValidators.isWithinWorkingHours(range, DateTime(2026, 12, 10, 18, 0)), isTrue);
+      expect(AppValidators.isWithinWorkingHours(range, DateTime(2026, 12, 10, 8, 0)), isFalse);
+      expect(AppValidators.isWithinWorkingHours(range, DateTime(2026, 12, 10, 20, 0)), isFalse);
+      expect(AppValidators.isWithinWorkingHours(null, DateTime(2026, 12, 10, 22, 0)), isTrue);
+    });
+
+    test('PromoWalletService resolves Admin promo_codes & fallback codes', () {
+      final adminPercent = PromoWalletService.resolvePromoFromData(
+        rawCode: 'summer15',
+        grossAmount: 4000,
+        promoDoc: {
+          'code': 'SUMMER15',
+          'discountType': 'percent',
+          'discountValue': 15,
+          'firstOrderOnly': false,
+          'isActive': true,
+        },
+      );
+      expect(adminPercent.isValid, isTrue);
+      expect(adminPercent.discountAmount, 600.0);
+
+      final adminFlat = PromoWalletService.resolvePromoFromData(
+        rawCode: 'FLAT300',
+        grossAmount: 2500,
+        promoDoc: {
+          'code': 'FLAT300',
+          'discountType': 'flat',
+          'discountValue': 300,
+          'firstOrderOnly': true,
+          'isActive': true,
+        },
+      );
+      expect(adminFlat.isValid, isTrue);
+      expect(adminFlat.firstOrderOnly, isTrue);
+      expect(adminFlat.discountAmount, 300.0);
+
+      final pausedPromo = PromoWalletService.resolvePromoFromData(
+        rawCode: 'PAUSED10',
+        grossAmount: 2000,
+        promoDoc: {'code': 'PAUSED10', 'discountType': 'percent', 'discountValue': 10, 'isActive': false},
+      );
+      expect(pausedPromo.isValid, isFalse);
+      expect(pausedPromo.discountAmount, 0.0);
+
+      final builtIn = PromoWalletService.resolvePromoFromData(
+        rawCode: 'WELCOME10',
+        grossAmount: 3000,
+      );
+      expect(builtIn.isValid, isTrue);
+      expect(builtIn.firstOrderOnly, isTrue);
+      expect(builtIn.discountAmount, 300.0);
+    });
+
+    test('PromoWalletService.isValidReferralCode blocks self-referral & bad codes', () {
+      const uid = 'AbC123xyz999';
+      expect(PromoWalletService.isValidReferralCode('ELITE-ABC123', uid), isFalse);
+      expect(PromoWalletService.isValidReferralCode('INVALID', uid), isFalse);
+      expect(PromoWalletService.isValidReferralCode('ELITE-FRIEND1', uid), isTrue);
+    });
+
+    test('BookingInvoiceData & TransactionModel support frequencyDiscount, walletDiscount & tip', () {
+      final inv = BookingInvoiceData.fromBooking({
+        'id': 'bk101',
+        'serviceTitle': 'Deep Home Cleaning',
+        'status': 'Completed',
+        'price': '3000',
+        'finalAmount': '2250',
+        'frequencyDiscount': 450,
+        'discountAmount': 100,
+        'walletDiscount': 200,
+        'tipAmount': 250,
+      });
+      expect(inv.baseAmount, 3000.0);
+      expect(inv.frequencyDiscount, 450.0);
+      expect(inv.discountAmount, 100.0);
+      expect(inv.walletDiscount, 200.0);
+      expect(inv.tipAmount, 250.0);
+      expect(inv.netTotal, 2250.0);
+
+      final tipTx = TransactionModel(
+        id: 't9',
+        title: 'Provider Tip: Deep Home Cleaning',
+        amount: '250',
+        status: 'Completed',
+        userId: 'cust1',
+        timestamp: DateTime(2026, 12, 1),
+        isTip: true,
+      );
+      expect(tipTx.toJson()['isTip'], isTrue);
+      expect(TransactionModel.fromJson(tipTx.toJson(), 't9').isTip, isTrue);
+    });
+
+    testWidgets('CustomerWalletClaimRow and CheckoutWalletToggleCard render cleanly', (tester) async {
+      bool toggled = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: Column(
+              children: [
+                CustomerWalletClaimRow(
+                  walletBalance: 200,
+                  referralClaimed: false,
+                  service: PromoWalletService(),
+                  onClaimed: () {},
+                ),
+                CheckoutWalletToggleCard(
+                  walletBalance: 200,
+                  appliedWalletAmount: 200,
+                  useWallet: true,
+                  onChanged: (v) => toggled = v,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('PKR 200'), findsWidgets);
+      expect(find.text('Claim Friend Code'), findsOneWidget);
+      await tester.tap(find.byType(SwitchListTile));
+      expect(toggled, isFalse);
       expect(tester.takeException(), isNull);
     });
   });

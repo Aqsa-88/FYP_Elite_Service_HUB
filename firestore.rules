@@ -59,8 +59,20 @@ service cloud.firestore {
         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'name', 'phone', 'profileImage', 'isOnline', 'lastSeen', 'favorites',
           'kycCnicLast4', 'kycSkillTitle', 'kycDocBase64', 'kycSubmittedAt',
-          'kycStatus', 'portfolioImages'
+          'kycStatus', 'portfolioImages',
+          'walletBalance', 'referralClaimed', 'referredByCode'
         ]) &&
+        (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['walletBalance']) || (
+            request.resource.data.walletBalance is number &&
+            request.resource.data.walletBalance >= 0 &&
+            request.resource.data.walletBalance <= resource.data.get('walletBalance', 0) + 200
+          )
+        ) &&
+        (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['referralClaimed']) ||
+          (resource.data.get('referralClaimed', false) == false && request.resource.data.referralClaimed == true)
+        ) &&
         (
           !request.resource.data.diff(resource.data).affectedKeys().hasAny([
             'kycStatus', 'kycCnicLast4', 'kycSkillTitle', 'kycDocBase64', 'kycSubmittedAt'
@@ -100,6 +112,12 @@ service cloud.firestore {
 
     // Admin-Managed Service Categories: only Admin can create/edit/delete
     match /categories/{categoryId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Admin-Managed Promo Codes: only Admin can create/edit/delete; signed-in users can read active codes
+    match /promo_codes/{promoId} {
       allow read: if isSignedIn();
       allow create, update, delete: if isAdmin();
     }
@@ -180,10 +198,11 @@ service cloud.firestore {
           'completedAt', 'warrantyExpiresAt', 'scheduledDate', 'scheduledTime',
           'isRescheduled', 'rescheduledAt',
           'paymentStatus', 'paymentMethod', 'transactionRef', 'senderAccount', 'paidAt',
-          'promoCode', 'discountAmount',
+          'promoCode', 'discountAmount', 'frequencyDiscount', 'walletDiscount', 'tipAmount',
           'extraQuoteNote', 'extraQuoteAmount', 'extraQuoteStatus', 'reworkClaimed'
         ]) &&
-        request.resource.data.get('promoCode', '') in ['', 'WELCOME10', 'ELITE500', 'FIRSTORDER'] &&
+        request.resource.data.get('promoCode', '') is string &&
+        request.resource.data.get('promoCode', '').size() <= 24 &&
         (
           (resource.data.userId == request.auth.uid && (
             request.resource.data.bookingStatus == resource.data.bookingStatus ||
@@ -240,10 +259,19 @@ service cloud.firestore {
            get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.userId == request.auth.uid &&
            (
              get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.price == request.resource.data.amount ||
-             (get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.get('promoCode', '') in ['WELCOME10', 'ELITE500', 'FIRSTORDER'] &&
-              request.resource.data.grossAmount is number &&
-              request.resource.data.grossAmount >= 0)
+             (request.resource.data.grossAmount is number && request.resource.data.grossAmount >= 0)
            )) ||
+          // Customer post-completion Tip to Provider (0% commission, 100% provider share)
+          (request.resource.data.get('isTip', false) == true &&
+           request.resource.data.get('commissionRate', 0) == 0 &&
+           request.resource.data.bookingId is string &&
+           request.resource.data.providerId != request.auth.uid &&
+           request.resource.data.grossAmount is number &&
+           request.resource.data.grossAmount > 0 &&
+           request.resource.data.grossAmount <= 10000 &&
+           exists(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)) &&
+           get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.userId == request.auth.uid &&
+           get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.bookingStatus == 'Completed') ||
           // Provider payment for Ad Boost package (only after Service is Approved)
           (isProvider() &&
            request.resource.data.providerId == request.auth.uid &&

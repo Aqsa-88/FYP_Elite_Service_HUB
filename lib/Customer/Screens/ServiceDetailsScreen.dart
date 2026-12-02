@@ -483,8 +483,12 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
             const SizedBox(height: 6),
             Text(
               _selectedDate != null
-                  ? 'Available slots for ${DateFormat('dd MMM yyyy').format(_selectedDate!)}'
-                  : 'Standard hourly slots (past slots today are disabled)',
+                  ? (widget.service.timeRange != null && widget.service.timeRange!.trim().isNotEmpty
+                      ? 'Available (${widget.service.timeRange}) on ${DateFormat('dd MMM').format(_selectedDate!)}'
+                      : 'Available slots for ${DateFormat('dd MMM yyyy').format(_selectedDate!)}')
+                  : (widget.service.timeRange != null && widget.service.timeRange!.trim().isNotEmpty
+                      ? 'Provider working hours: ${widget.service.timeRange}'
+                      : 'Standard hourly slots (past slots today are disabled)'),
               style: GoogleFonts.poppins(fontSize: 12, color: Colors.grey[600]),
             ),
             const SizedBox(height: 14),
@@ -494,10 +498,13 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
               children: AppValidators.standardHourlySlots.map((slot) {
                 final dateRef = _selectedDate ?? DateTime.now();
                 final slotDt = AppValidators.parseSlotDateTime(dateRef, slot);
-                final enabled = slotDt != null &&
+                final futureOk = slotDt != null &&
                     (_selectedDate != null
                         ? AppValidators.isFutureSlot(slotDt)
                         : true);
+                final hoursOk = slotDt != null &&
+                    AppValidators.isWithinWorkingHours(widget.service.timeRange, slotDt);
+                final enabled = futureOk && hoursOk;
                 final isSelected = _selectedSlot == slot;
                 return ChoiceChip(
                   label: Text(
@@ -795,6 +802,15 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
       );
       return;
     }
+    if (!AppValidators.isWithinWorkingHours(widget.service.timeRange, slotDateTime)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Select a slot within provider hours (${widget.service.timeRange}).'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
 
     setState(() => _isBooking = true);
     try {
@@ -843,6 +859,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
         serviceImage: widget.service.imageBase64 ?? widget.service.imageUrl,
         scheduledDate: scheduledDate,
         scheduledTime: scheduledTime,
+        frequency: _selectedFrequency,
       );
       
       if (mounted) {

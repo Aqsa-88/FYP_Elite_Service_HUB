@@ -16,6 +16,7 @@ class TransactionModel {
   final String? adminUid;
   final String? transactionRef;
   final String? paymentMethod;
+  final bool isTip;
 
   TransactionModel({
     required this.id,
@@ -33,6 +34,7 @@ class TransactionModel {
     this.adminUid,
     this.transactionRef,
     this.paymentMethod,
+    this.isTip = false,
   });
 
   factory TransactionModel.fromJson(Map<String, dynamic> json, String docId) {
@@ -41,11 +43,12 @@ class TransactionModel {
       return double.tryParse(val.toString());
     }
 
+    final rawTs = json['timestamp'];
     return TransactionModel(
       id: docId,
       title: json['title'] ?? '',
       amount: json['amount']?.toString() ?? '',
-      timestamp: (json['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      timestamp: rawTs is Timestamp ? rawTs.toDate() : DateTime.now(),
       status: json['status'] ?? 'Completed',
       userId: json['userId'] ?? '',
       providerId: json['providerId'],
@@ -57,6 +60,7 @@ class TransactionModel {
       adminUid: json['adminUid']?.toString(),
       transactionRef: json['transactionRef']?.toString(),
       paymentMethod: json['paymentMethod']?.toString(),
+      isTip: json['isTip'] == true,
     );
   }
 
@@ -75,5 +79,6 @@ class TransactionModel {
     if (adminUid != null) 'adminUid': adminUid,
     if (transactionRef != null) 'transactionRef': transactionRef,
     if (paymentMethod != null) 'paymentMethod': paymentMethod,
+    if (isTip) 'isTip': true,
   };
 }

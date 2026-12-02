@@ -6,9 +6,11 @@ import 'user_custom_nav_bar.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../services/auth_service.dart';
 import '../../services/firestore_service.dart';
+import '../../services/promo_wallet_service.dart';
 import '../../utils/image_utils.dart';
 import '../../widgets/animated_button.dart';
 import '../../widgets/profile_security_dialogs.dart';
+import '../../widgets/promo_wallet_widgets.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../theme/app_theme.dart';
 
@@ -39,6 +41,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final TextEditingController _phoneController = TextEditingController();
 
   final Color primaryColor = const Color(0xFF00675B);
+  final PromoWalletService _promoWalletService = PromoWalletService();
+  double _walletBalance = 0.0;
+  bool _referralClaimed = false;
 
   @override
   void initState() {
@@ -67,7 +72,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             _userName = doc['name'] ?? "No Name";
             _email = doc['email'] ?? user.email ?? "No Email";
             _phoneNumber = doc['phone'] ?? "No Phone";
-            _profileImageUrl = doc['profileImage']; 
+            _profileImageUrl = doc['profileImage'];
+            _walletBalance = double.tryParse((doc['walletBalance'] ?? 0).toString()) ?? 0.0;
+            _referralClaimed = doc['referralClaimed'] == true;
             
             _nameController.text = _userName;
             _emailController.text = _email;
@@ -261,6 +268,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 },
               ),
             ],
+          ),
+          CustomerWalletClaimRow(
+            walletBalance: _walletBalance,
+            referralClaimed: _referralClaimed,
+            service: _promoWalletService,
+            onClaimed: _fetchUserData,
           ),
         ],
       ),

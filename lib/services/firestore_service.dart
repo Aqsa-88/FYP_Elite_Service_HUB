@@ -10,6 +10,7 @@ import 'package:elite_services_hub/models/message.dart';
 import 'package:elite_services_hub/models/complaint.dart';
 import 'package:elite_services_hub/constants/app_categories.dart';
 import 'package:elite_services_hub/utils/validators.dart';
+import 'package:elite_services_hub/services/promo_wallet_service.dart';
 import 'package:flutter/foundation.dart';
 
 class FirestoreService {
@@ -863,7 +864,7 @@ class FirestoreService {
     return raw.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
   }
 
-  /// Create a new booking with atomic slot lock (Spark-safe)
+  /// Create a new booking with atomic slot lock (Spark-safe) and frequency discount capture
   Future<String> createBooking({
     required String providerId,
     required String serviceId,
@@ -874,6 +875,7 @@ class FirestoreService {
     required String? serviceImage,
     String? scheduledDate,
     String? scheduledTime,
+    String frequency = 'One-Time',
   }) async {
     final user = _auth.currentUser;
     if (user == null) throw Exception("User not logged in");
@@ -892,6 +894,11 @@ class FirestoreService {
     }
     final verifiedProviderId = svcData['provider_id']?.toString() ?? providerId;
     final verifiedPrice = svcData['price']?.toString() ?? price;
+    final baseNumeric = AppValidators.extractNumericPrice(verifiedPrice);
+    final freqDiscount = AppValidators.calculateFrequencyDiscount(
+      frequency: frequency,
+      grossAmount: baseNumeric,
+    );
 
     String? slotId;
     if (scheduledDate != null && scheduledTime != null) {
@@ -908,6 +915,8 @@ class FirestoreService {
       'serviceId': serviceId,
       'title': title,
       'price': verifiedPrice,
+      'frequency': frequency,
+      if (freqDiscount > 0) 'frequencyDiscount': freqDiscount,
       'location': location,
       'description': description,
       'bookingStatus': 'Pending',
@@ -1270,13 +1279,14 @@ class FirestoreService {
     await _firestore.collection('transactions').add(transaction.toJson());
   }
 
-  /// Complete payment for a pending booking with double-payment, promo & price integrity checks
+  /// Complete payment for a pending booking with double-payment, frequency, dynamic promo & wallet credit
   Future<void> completeBookingPayment({
     required String bookingId,
     required String method,
     String? transactionRef,
     String? senderAccount,
     String? promoCode,
+    bool useWalletCredit = false,
   }) async {
     final user = _auth.currentUser;
     if (user == null) throw Exception("User not logged in");
@@ -1317,9 +1327,17 @@ class FirestoreService {
     final verifiedProviderId = bData['providerId']?.toString() ?? '';
 
     final baseGross = AppValidators.extractNumericPrice(verifiedPrice);
-    final promoRes = AppValidators.calculatePromoDiscount(
+    final freqDisc = double.tryParse((bData['frequencyDiscount'] ?? 0).toString()) ??
+        AppValidators.calculateFrequencyDiscount(
+          frequency: bData['frequency']?.toString(),
+          grossAmount: baseGross,
+        );
+    final afterFreq = (baseGross - freqDisc) > 0 ? (baseGross - freqDisc) : 0.0;
+
+    final promoService = PromoWalletService(firestore: _firestore, auth: _auth, firestoreService: this);
+    final promoRes = await promoService.resolvePromoForCheckout(
       rawCode: promoCode ?? '',
-      grossAmount: baseGross,
+      grossAmount: afterFreq,
     );
     if (promoRes.isValid) {
       final priorBookings = await _firestore
@@ -1339,11 +1357,33 @@ class FirestoreService {
       if (!redeemCheck.allowed) {
         throw Exception(redeemCheck.reason ?? 'Promo code cannot be applied to this booking.');
       }
+      if (promoRes.firstOrderOnly &&
+          priorBookings.docs.any((d) {
+            if (d.id == bookingId) return false;
+            final st = (d.data()['bookingStatus'] ?? '').toString().trim().toLowerCase();
+            return st == 'active' || st == 'confirmed' || st == 'completed';
+          })) {
+        throw Exception('${promoRes.code} is only valid on your first paid booking.');
+      }
     }
-    final effectiveGross = promoRes.isValid
-        ? ((baseGross - promoRes.discountAmount) > 0 ? (baseGross - promoRes.discountAmount) : 0.0)
-        : baseGross;
-    final effectiveAmountStr = promoRes.isValid ? effectiveGross.toStringAsFixed(0) : verifiedPrice;
+    final afterPromo = promoRes.isValid
+        ? ((afterFreq - promoRes.discountAmount) > 0 ? (afterFreq - promoRes.discountAmount) : 0.0)
+        : afterFreq;
+
+    double walletUsed = 0.0;
+    if (useWalletCredit && afterPromo > 0) {
+      final walletState = await promoService.getWalletState();
+      if (walletState.walletBalance > 0) {
+        walletUsed = walletState.walletBalance > afterPromo ? afterPromo : walletState.walletBalance;
+        await _firestore.collection('users').doc(user.uid).update({
+          'walletBalance': walletState.walletBalance - walletUsed,
+        });
+      }
+    }
+
+    final effectiveGross = (afterPromo - walletUsed) > 0 ? (afterPromo - walletUsed) : 0.0;
+    final hasAnyDiscount = freqDisc > 0 || promoRes.isValid || walletUsed > 0;
+    final effectiveAmountStr = hasAnyDiscount ? effectiveGross.toStringAsFixed(0) : verifiedPrice;
     final split = AppValidators.calculateCommissionSplit(effectiveGross);
     final adminUid = await getAdminUid();
 
@@ -1351,8 +1391,10 @@ class FirestoreService {
       'bookingStatus': 'Active',
       'paymentStatus': 'Paid',
       'paymentMethod': method,
+      if (freqDisc > 0) 'frequencyDiscount': freqDisc,
       if (promoRes.isValid) 'promoCode': promoRes.code,
       if (promoRes.isValid) 'discountAmount': promoRes.discountAmount,
+      if (walletUsed > 0) 'walletDiscount': walletUsed,
       if (transactionRef != null && transactionRef.trim().isNotEmpty) 'transactionRef': transactionRef.trim(),
       if (senderAccount != null && senderAccount.trim().isNotEmpty) 'senderAccount': senderAccount.trim(),
       'paidAt': FieldValue.serverTimestamp(),

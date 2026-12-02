@@ -17,7 +17,10 @@ class BookingInvoiceData {
   final String? transactionRef;
   final String? promoCode;
   final double baseAmount;
+  final double frequencyDiscount;
   final double discountAmount;
+  final double walletDiscount;
+  final double tipAmount;
   final double extraApprovedAmount;
   final String? extraQuoteNote;
   final double netTotal;
@@ -36,7 +39,10 @@ class BookingInvoiceData {
     this.transactionRef,
     this.promoCode,
     required this.baseAmount,
+    this.frequencyDiscount = 0,
     this.discountAmount = 0,
+    this.walletDiscount = 0,
+    this.tipAmount = 0,
     this.extraApprovedAmount = 0,
     this.extraQuoteNote,
     required this.netTotal,
@@ -48,12 +54,16 @@ class BookingInvoiceData {
 
   factory BookingInvoiceData.fromBooking(Map<String, dynamic> b) {
     final base = AppValidators.extractNumericPrice((b['price'] ?? '0').toString());
+    final freqDisc = double.tryParse((b['frequencyDiscount'] ?? 0).toString()) ?? 0;
     final discount = double.tryParse((b['discountAmount'] ?? 0).toString()) ?? 0;
+    final walletDisc = double.tryParse((b['walletDiscount'] ?? 0).toString()) ?? 0;
+    final tip = double.tryParse((b['tipAmount'] ?? 0).toString()) ?? 0;
     final quoteApproved = (b['extraQuoteStatus'] ?? '').toString() == 'Approved';
     final extra = quoteApproved
         ? (double.tryParse((b['extraQuoteAmount'] ?? 0).toString()) ?? 0)
         : 0.0;
-    final total = ((base - discount) < 0 ? 0.0 : (base - discount)) + extra;
+    final subtotal = (base - freqDisc - discount - walletDisc);
+    final total = (subtotal < 0 ? 0.0 : subtotal) + extra;
     final split = AppValidators.calculateCommissionSplit(total);
     final ts = b['timestamp'] as Timestamp?;
     final dateStr = ts != null
@@ -74,12 +84,15 @@ class BookingInvoiceData {
       transactionRef: b['transactionRef']?.toString(),
       promoCode: b['promoCode']?.toString(),
       baseAmount: base,
+      frequencyDiscount: freqDisc,
       discountAmount: discount,
+      walletDiscount: walletDisc,
+      tipAmount: tip,
       extraApprovedAmount: extra,
       extraQuoteNote: quoteApproved ? b['extraQuoteNote']?.toString() : null,
       netTotal: total,
       platformFee: split.adminFee,
-      providerShare: split.providerNet,
+      providerShare: split.providerNet + tip,
       warrantyExpiresAt: wTs?.toDate(),
     );
   }
@@ -117,11 +130,16 @@ class BookingInvoiceData {
       if (paymentMethod != null && paymentMethod!.isNotEmpty) 'Payment: $paymentMethod',
       if (transactionRef != null && transactionRef!.isNotEmpty) 'TID: $transactionRef',
       'Base Price: PKR ${baseAmount.toStringAsFixed(0)}',
+      if (frequencyDiscount > 0)
+        'Plan Discount: - PKR ${frequencyDiscount.toStringAsFixed(0)}',
       if (discountAmount > 0)
         'Promo (${promoCode ?? 'APPLIED'}): - PKR ${discountAmount.toStringAsFixed(0)}',
+      if (walletDiscount > 0)
+        'Wallet Credit: - PKR ${walletDiscount.toStringAsFixed(0)}',
       if (extraApprovedAmount > 0)
         'Approved Extra (${extraQuoteNote ?? 'Parts'}): + PKR ${extraApprovedAmount.toStringAsFixed(0)}',
       'Total Paid: PKR ${netTotal.toStringAsFixed(0)}',
+      if (tipAmount > 0) 'Provider Tip (100%): + PKR ${tipAmount.toStringAsFixed(0)}',
       if (!isBoost) 'Platform Fee (10%): PKR ${platformFee.toStringAsFixed(0)}',
       if (!isBoost) 'Provider Net (90%): PKR ${providerShare.toStringAsFixed(0)}',
       if (warrantyExpiresAt != null)
@@ -221,16 +239,34 @@ class BookingInvoiceSheet extends StatelessWidget {
                 _RowLine('Transaction ID', invoice.transactionRef!),
               const Divider(height: 16),
               _RowLine('Base Price', 'PKR ${invoice.baseAmount.toStringAsFixed(0)}'),
+              if (invoice.frequencyDiscount > 0)
+                _RowLine(
+                  'Plan Discount',
+                  '- PKR ${invoice.frequencyDiscount.toStringAsFixed(0)}',
+                  valueColor: Colors.green.shade700,
+                ),
               if (invoice.discountAmount > 0)
                 _RowLine(
                   'Promo (${invoice.promoCode ?? 'Applied'})',
                   '- PKR ${invoice.discountAmount.toStringAsFixed(0)}',
                   valueColor: Colors.green.shade700,
                 ),
+              if (invoice.walletDiscount > 0)
+                _RowLine(
+                  'Wallet Credit Used',
+                  '- PKR ${invoice.walletDiscount.toStringAsFixed(0)}',
+                  valueColor: Colors.green.shade700,
+                ),
               if (invoice.extraApprovedAmount > 0)
                 _RowLine(
                   'Extra Parts (${invoice.extraQuoteNote ?? 'Approved'})',
                   '+ PKR ${invoice.extraApprovedAmount.toStringAsFixed(0)}',
+                ),
+              if (invoice.tipAmount > 0)
+                _RowLine(
+                  'Provider Bonus Tip (0% Fee)',
+                  '+ PKR ${invoice.tipAmount.toStringAsFixed(0)}',
+                  valueColor: Colors.teal.shade700,
                 ),
               const SizedBox(height: 4),
               Row(

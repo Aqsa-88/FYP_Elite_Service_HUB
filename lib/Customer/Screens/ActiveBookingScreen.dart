@@ -502,136 +502,188 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
               booking: booking,
               onClaimRework: () => _showWarrantyReworkDialog(booking),
             ),
-            const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerRight,
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                alignment: WrapAlignment.end,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  if (status == 'Pending') ...[
-                    AnimatedButton(
-                      onPressed: () {
-                        Navigator.pushNamed(context, '/PaymentScreen', arguments: {
-                          'bookingId': booking['id'],
-                          'title': booking['title'],
-                          'price': booking['price'],
-                          'providerId': booking['providerId'],
-                        });
-                      },
-                      text: "Pay Now",
-                      color: const Color(0xFF00675B),
-                      width: 114,
-                      height: 38,
-                      fontSize: 12.5,
-                    ),
-                    AnimatedButton(
-                      onPressed: () => _showRescheduleDialog(booking),
-                      text: "Reschedule",
-                      color: Colors.teal.shade700,
-                      width: 104,
-                      height: 38,
-                      fontSize: 12.5,
-                    ),
-                    AnimatedButton(
-                      onPressed: () => _showCancelAndChatPopup(booking),
-                      text: "Cancel",
-                      color: Colors.orange[700]!,
-                      width: 92,
-                      height: 38,
-                      fontSize: 12.5,
-                    ),
-                    IconButton(
-                      tooltip: 'Delete',
-                      icon: Icon(Icons.delete_outline, color: Colors.red[400]),
-                      onPressed: () => _confirmDelete(booking['id']),
-                    ),
-                  ],
-                  if (status == 'Active' || status == 'Confirmed') ...[
-                    AnimatedButton(
-                      onPressed: () => _showBookingDetails(booking),
-                      text: "View Details",
-                      color: const Color(0xFF00675B),
-                      width: 118,
-                      height: 38,
-                      fontSize: 12.5,
-                    ),
-                    AnimatedButton(
-                      onPressed: () => _showRescheduleDialog(booking),
-                      text: "Reschedule",
-                      color: Colors.teal.shade700,
-                      width: 104,
-                      height: 38,
-                      fontSize: 12.5,
-                    ),
-                    AnimatedButton(
-                      onPressed: () => _showCancelAndChatPopup(booking),
-                      text: "Cancel",
-                      color: Colors.orange[400]!,
-                      width: 92,
-                      height: 38,
-                      fontSize: 12.5,
-                    ),
-                    IconButton(
-                      tooltip: 'Digital Invoice',
-                      icon: const Icon(Icons.receipt_long_outlined, color: Color(0xFF00675B)),
-                      onPressed: () => BookingInvoiceSheet.showFromBooking(context, booking),
-                    ),
-                    IconButton(
-                      tooltip: 'Report Issue',
-                      icon: const Icon(Icons.flag_outlined, color: Colors.red),
-                      onPressed: () => _showComplaintDialog(booking),
-                    ),
-                  ],
-                  if (status == 'Completed') ...[
-                    OutlinedButton.icon(
-                      onPressed: () => BookingInvoiceSheet.showFromBooking(context, booking),
-                      icon: const Icon(Icons.receipt_long_outlined, size: 16, color: Color(0xFF00675B)),
-                      label: const Text('Invoice', style: TextStyle(color: Color(0xFF00675B))),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () => showProviderTipDialog(context, booking: booking),
-                      icon: const Icon(Icons.volunteer_activism_outlined, size: 16, color: Colors.orange),
-                      label: const Text('Tip Pro', style: TextStyle(color: Colors.orange)),
-                    ),
-                    AnimatedButton(
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => FeedbackScreen(
-                              transactionTitle: booking['title']?.toString() ?? 'Service',
-                              bookingId: booking['id']?.toString(),
-                            ),
-                          ),
-                        );
-                      },
-                      text: "Leave Feedback",
-                      color: const Color(0xFF00675B),
-                      width: 142,
-                      height: 38,
-                      fontSize: 12.5,
-                    ),
-                    IconButton(
-                      tooltip: 'Report Issue',
-                      icon: const Icon(Icons.flag_outlined, color: Colors.red),
-                      onPressed: () => _showComplaintDialog(booking),
-                    ),
-                  ],
-                  if (status == 'Cancelled') ...[
-                    OutlinedButton.icon(
-                      onPressed: () => Navigator.pushNamed(context, '/ListingScreen'),
-                      icon: const Icon(Icons.swap_horiz_rounded, size: 16),
-                      label: const Text('Find Backup Provider'),
-                    ),
-                  ],
-                ],
-              ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (status == 'Pending') ...[
+                        _cardActionBtn(
+                          label: 'Pay Now',
+                          color: AppColors.primary,
+                          filled: true,
+                          onPressed: () {
+                            Navigator.pushNamed(context, '/PaymentScreen', arguments: {
+                              'bookingId': booking['id'],
+                              'title': booking['title'],
+                              'price': booking['price'],
+                              'providerId': booking['providerId'],
+                            });
+                          },
+                        ),
+                        _cardActionBtn(
+                          label: 'Reschedule',
+                          color: Colors.teal.shade700,
+                          onPressed: () => _showRescheduleDialog(booking),
+                        ),
+                        _cardActionBtn(
+                          label: 'Cancel',
+                          color: Colors.orange.shade800,
+                          onPressed: () => _showCancelAndChatPopup(booking),
+                        ),
+                        _compactIconBtn(
+                          tooltip: 'Delete',
+                          icon: Icons.delete_outline,
+                          color: Colors.red.shade400,
+                          onPressed: () => _confirmDelete(booking['id']),
+                        ),
+                      ],
+                      if (status == 'Active' || status == 'Confirmed') ...[
+                        _cardActionBtn(
+                          label: 'View Details',
+                          color: AppColors.primary,
+                          filled: true,
+                          onPressed: () => _showBookingDetails(booking),
+                        ),
+                        _cardActionBtn(
+                          label: 'Reschedule',
+                          color: Colors.teal.shade700,
+                          onPressed: () => _showRescheduleDialog(booking),
+                        ),
+                        _cardActionBtn(
+                          label: 'Invoice',
+                          icon: Icons.receipt_long_outlined,
+                          color: AppColors.primary,
+                          onPressed: () => BookingInvoiceSheet.showFromBooking(context, booking),
+                        ),
+                        _cardActionBtn(
+                          label: 'Cancel',
+                          color: Colors.orange.shade700,
+                          onPressed: () => _showCancelAndChatPopup(booking),
+                        ),
+                        _compactIconBtn(
+                          tooltip: 'Report Issue',
+                          icon: Icons.flag_outlined,
+                          color: Colors.red,
+                          onPressed: () => _showComplaintDialog(booking),
+                        ),
+                      ],
+                      if (status == 'Completed') ...[
+                        _cardActionBtn(
+                          label: 'Leave Feedback',
+                          color: AppColors.primary,
+                          filled: true,
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => FeedbackScreen(
+                                  transactionTitle: booking['title']?.toString() ?? 'Service',
+                                  bookingId: booking['id']?.toString(),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                        _cardActionBtn(
+                          label: 'Tip Pro',
+                          icon: Icons.volunteer_activism_outlined,
+                          color: Colors.orange.shade800,
+                          onPressed: () => showProviderTipDialog(context, booking: booking),
+                        ),
+                        _cardActionBtn(
+                          label: 'Invoice',
+                          icon: Icons.receipt_long_outlined,
+                          color: AppColors.primary,
+                          onPressed: () => BookingInvoiceSheet.showFromBooking(context, booking),
+                        ),
+                        _compactIconBtn(
+                          tooltip: 'Report Issue',
+                          icon: Icons.flag_outlined,
+                          color: Colors.red,
+                          onPressed: () => _showComplaintDialog(booking),
+                        ),
+                      ],
+                      if (status == 'Cancelled')
+                        _cardActionBtn(
+                          label: 'Find Backup Provider',
+                          icon: Icons.swap_horiz_rounded,
+                          color: AppColors.primary,
+                          onPressed: () => Navigator.pushNamed(context, '/ListingScreen'),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _cardActionBtn({
+    required String label,
+    required Color color,
+    required VoidCallback onPressed,
+    IconData? icon,
+    bool filled = false,
+  }) {
+    return SizedBox(
+      height: 32,
+      child: filled
+          ? ElevatedButton(
+              onPressed: onPressed,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: color,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                minimumSize: const Size(0, 32),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              child: Text(
+                context.tx(label),
+                style: GoogleFonts.poppins(fontSize: 11.5, fontWeight: FontWeight.w600),
+              ),
+            )
+          : OutlinedButton.icon(
+              onPressed: onPressed,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: color,
+                side: BorderSide(color: color.withValues(alpha: 0.55)),
+                minimumSize: const Size(0, 32),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              icon: icon != null ? Icon(icon, size: 14) : const SizedBox.shrink(),
+              label: Text(
+                context.tx(label),
+                style: GoogleFonts.poppins(fontSize: 11.5, fontWeight: FontWeight.w600),
+              ),
+            ),
+    );
+  }
+
+  Widget _compactIconBtn({
+    required String tooltip,
+    required IconData icon,
+    required Color color,
+    required VoidCallback onPressed,
+  }) {
+    return SizedBox(
+      width: 32,
+      height: 32,
+      child: IconButton(
+        tooltip: tooltip,
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints(),
+        icon: Icon(icon, size: 18, color: color),
+        onPressed: onPressed,
       ),
     );
   }

@@ -661,24 +661,22 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                   ),
                   const SizedBox(height: 4),
                   
-                  // Price
-                  Text(
-                    AppValidators.formatPkr(service.price),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.poppins(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 12.5,
-                      color: const Color(0xFF00675B),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  
-                  // Location + Distance Badge
+                  // Rating + Location + Distance
                   Row(
                     children: [
+                      const Icon(Icons.star, size: 13, color: Colors.amber),
+                      const SizedBox(width: 3),
+                      Text(
+                        service.rating <= 0 ? context.tx('New') : service.rating.toStringAsFixed(1),
+                        style: GoogleFonts.poppins(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: textMain,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
                       Icon(Icons.location_on, size: 12, color: textSub),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: 2),
                       Expanded(
                         child: Text(
                           () {
@@ -691,88 +689,80 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                           }(),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.poppins(fontSize: 11.5, color: textSub),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+
+                  // Consistent Bottom Row: Price on left, Bookmark + View Details pill on right
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          AppValidators.formatPkr(service.price),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.poppins(
-                            fontSize: 11,
-                            color: textSub,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13.5,
+                            color: const Color(0xFF00675B),
                           ),
                         ),
                       ),
-                    ],
-                  ),
-                   const SizedBox(height: 4),
-
-                   // Rating
-                   Row(
-                    children: [
-                      const Icon(Icons.star, size: 12, color: Colors.amber),
-                      const SizedBox(width: 4),
-                      Text(
-                        service.rating <= 0 ? 'New' : service.rating.toStringAsFixed(1),
-                        style: GoogleFonts.poppins(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: textMain,
+                      SizedBox(
+                        width: 32,
+                        height: 32,
+                        child: IconButton(
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                          icon: Icon(
+                            isSaved ? Icons.bookmark : Icons.bookmark_border,
+                            size: 20,
+                            color: isSaved ? AppTheme.accentColor(context) : textSub,
+                          ),
+                          onPressed: () async {
+                            if (widget.guestMode) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Sign in to save favorite services.')),
+                              );
+                              Navigator.pushNamed(context, '/login');
+                              return;
+                            }
+                            final savedNow = await _firestoreService.toggleFavorite(service.id);
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  duration: const Duration(seconds: 1),
+                                  content: Text(savedNow ? 'Saved to Favorites' : 'Removed from Favorites'),
+                                ),
+                              );
+                            }
+                          },
                         ),
-                      ),
-                    ],
-                  ),
-                  
-                  const SizedBox(height: 8),
-
-                  // Actions (Bookmark + View Details)
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      IconButton(
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
-                        icon: Icon(
-                          isSaved ? Icons.bookmark : Icons.bookmark_border,
-                          size: 22,
-                          color: isSaved ? AppTheme.accentColor(context) : textSub,
-                        ),
-                        onPressed: () async {
-                          if (widget.guestMode) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Sign in to save favorite services.')),
-                            );
-                            Navigator.pushNamed(context, '/login');
-                            return;
-                          }
-                          final savedNow = await _firestoreService.toggleFavorite(service.id);
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                duration: const Duration(seconds: 1),
-                                content: Text(savedNow ? 'Saved to Favorites' : 'Removed from Favorites'),
-                              ),
-                            );
-                          }
-                        },
                       ),
                       const SizedBox(width: 6),
-                      Flexible(
-                        child: GestureDetector(
-                          onTap: () {
-                            Navigator.pushNamed(context, '/DetailScreen', arguments: service);
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF00675B),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  context.tx('View Details'),
-                                  maxLines: 1,
-                                style: GoogleFonts.poppins(
-                                  color: Colors.white,
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
+                      InkWell(
+                        onTap: () {
+                          Navigator.pushNamed(context, '/DetailScreen', arguments: service);
+                        },
+                        borderRadius: BorderRadius.circular(18),
+                        child: Container(
+                          height: 30,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF00675B),
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          child: Text(
+                            context.tx('View Details'),
+                            maxLines: 1,
+                            style: GoogleFonts.poppins(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),

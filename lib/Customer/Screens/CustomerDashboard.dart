@@ -277,9 +277,9 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                 physics: const NeverScrollableScrollPhysics(),
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 2,
-                  crossAxisSpacing: 10,
-                  mainAxisSpacing: 10,
-                  childAspectRatio: 0.85,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  mainAxisExtent: 158,
                 ),
                 itemCount: 4,
                 itemBuilder: (context, index) {

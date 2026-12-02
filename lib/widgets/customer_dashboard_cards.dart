@@ -45,13 +45,16 @@ class StepItem extends StatelessWidget {
                   context.tx(title),
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
-                    fontSize: 16,
+                    fontSize: 14,
                   ),
                 ),
-                const SizedBox(height: 5),
+                const SizedBox(height: 4),
                 Text(
                   context.tx(description),
-                  style: TextStyle(color: AppTheme.mutedTextColor(context)),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppTheme.mutedTextColor(context),
+                  ),
                 ),
               ],
             ),

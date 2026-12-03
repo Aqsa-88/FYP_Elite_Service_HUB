@@ -19,6 +19,7 @@ class BookingBatchService {
   final FirebaseFirestore? _db;
   final FirebaseAuth? _auth;
   final FirestoreService? _fs;
+  static bool _checkoutInFlight = false;
 
   FirebaseFirestore get _firestore => _db ?? FirebaseFirestore.instance;
   FirebaseAuth get _firebaseAuth => _auth ?? FirebaseAuth.instance;
@@ -89,9 +90,39 @@ class BookingBatchService {
     String? promoCode,
     bool useWalletCredit = false,
   }) async {
+    if (_checkoutInFlight) {
+      throw Exception('Checkout is already in progress. Please wait.');
+    }
     final user = _firebaseAuth.currentUser;
     if (user == null) throw Exception('Please sign in to checkout cart.');
     if (cart.isEmpty) throw Exception('Your service cart is empty.');
+    if (cart.items.length > 100) {
+      throw Exception('Maximum 100 services can be checked out in a single batch.');
+    }
+
+    _checkoutInFlight = true;
+    try {
+      return await _executeCheckoutCart(
+        user: user,
+        cart: cart,
+        paymentMethod: paymentMethod,
+        senderAccount: senderAccount,
+        promoCode: promoCode,
+        useWalletCredit: useWalletCredit,
+      );
+    } finally {
+      _checkoutInFlight = false;
+    }
+  }
+
+  Future<int> _executeCheckoutCart({
+    required User user,
+    required CartService cart,
+    required String paymentMethod,
+    required String senderAccount,
+    String? promoCode,
+    bool useWalletCredit = false,
+  }) async {
 
     final totalAfterBundle = cart.payableSubtotal;
     final promoRes = (promoCode != null && promoCode.trim().isNotEmpty)
@@ -145,7 +176,13 @@ class BookingBatchService {
       }
     }
 
-    final verifiedMeta = <({String providerId, String price})>[];
+    final verifiedMeta = <({
+      String providerId,
+      String price,
+      double baseNumeric,
+      double freqDiscount,
+      double netBeforeBundle,
+    })>[];
     for (final item in cart.items) {
       final svcSnap = await _firestore
           .collection(FirestoreService.servicesCollection)
@@ -172,10 +209,39 @@ class BookingBatchService {
           'Slot ${item.scheduledDate} ${item.scheduledTime} for "${item.title}" is no longer available.',
         );
       }
+      final baseNum = AppValidators.extractNumericPrice(svcData['price']?.toString() ?? item.unitPrice);
+      final liveFreqDisc = AppValidators.calculateFrequencyDiscount(
+        frequency: item.frequency,
+        grossAmount: baseNum,
+      );
       verifiedMeta.add((
         providerId: verifiedProviderId,
         price: svcData['price']?.toString() ?? item.unitPrice,
+        baseNumeric: baseNum,
+        freqDiscount: liveFreqDisc,
+        netBeforeBundle: (baseNum - liveFreqDisc) < 0 ? 0.0 : (baseNum - liveFreqDisc),
       ));
+    }
+
+    final liveTotalAfterFreq = verifiedMeta.fold<double>(0.0, (s, m) => s + m.netBeforeBundle);
+    final totalBundlePool = verifiedMeta.length > 1 ? (liveTotalAfterFreq * 0.05).roundToDouble() : 0.0;
+    final livePayableSubtotal = (liveTotalAfterFreq - totalBundlePool) < 0 ? 0.0 : (liveTotalAfterFreq - totalBundlePool);
+
+    final livePromoRes = (promoCode != null && promoCode.trim().isNotEmpty)
+        ? await PromoWalletService(firestore: _firestore, auth: _firebaseAuth)
+            .resolvePromoForCheckout(rawCode: promoCode, grossAmount: livePayableSubtotal)
+        : (
+            discountAmount: 0.0,
+            code: '',
+            message: '',
+            isValid: false,
+            firstOrderOnly: false,
+          );
+    double bundleRemaining = totalBundlePool;
+    double promoRemaining = livePromoRes.isValid ? livePromoRes.discountAmount : 0.0;
+    final liveAfterPromo = (livePayableSubtotal - promoRemaining).clamp(0.0, double.infinity);
+    if (useWalletCredit && liveAfterPromo < walletRemaining) {
+      walletRemaining = liveAfterPromo;
     }
 
     final adminUid = await _firestoreService.getAdminUid();
@@ -206,7 +272,7 @@ class BookingBatchService {
         'title': '${item.title} [Bundle]',
         'price': meta.price,
         'frequency': item.frequency,
-        if (item.frequencyDiscount > 0) 'frequencyDiscount': item.frequencyDiscount,
+        if (meta.freqDiscount > 0) 'frequencyDiscount': meta.freqDiscount,
         'location': item.location,
         'description': '${item.description}\nCart Bundle: $bundleId',
         'bookingStatus': 'Pending',
@@ -241,16 +307,24 @@ class BookingBatchService {
 
       for (var i = 0; i < cart.items.length; i++) {
         final item = cart.items[i];
+        final meta = verifiedMeta[i];
         final createdEntry = createdRefs[i];
         final bookingId = createdEntry.bookingRef.id;
-        final itemNetBeforeExtras = item.netAmount;
-        final bundleShare = cart.items.length > 1
-            ? (itemNetBeforeExtras * 0.05).roundToDouble()
-            : 0.0;
-        final totalItemFreqAndBundle = item.frequencyDiscount + bundleShare;
-        final promoShare = i == 0 ? promoRes.discountAmount : 0.0;
-        final itemAfterPromo =
-            (itemNetBeforeExtras - bundleShare - promoShare).clamp(0.0, double.infinity);
+        final itemNetBeforeExtras = meta.netBeforeBundle;
+        double bundleShare = 0.0;
+        if (bundleRemaining > 0) {
+          bundleShare = i == cart.items.length - 1
+              ? bundleRemaining
+              : (itemNetBeforeExtras * 0.05).roundToDouble();
+          if (bundleShare > bundleRemaining) bundleShare = bundleRemaining;
+          if (bundleShare > itemNetBeforeExtras) bundleShare = itemNetBeforeExtras;
+          bundleRemaining -= bundleShare;
+        }
+        final totalItemFreqAndBundle = meta.freqDiscount + bundleShare;
+        final afterBundle = (itemNetBeforeExtras - bundleShare).clamp(0.0, double.infinity);
+        final promoShare = promoRemaining > afterBundle ? afterBundle : promoRemaining;
+        promoRemaining -= promoShare;
+        final itemAfterPromo = (afterBundle - promoShare).clamp(0.0, double.infinity);
         final walletShare =
             walletRemaining > itemAfterPromo ? itemAfterPromo : walletRemaining;
         walletRemaining -= walletShare;
@@ -267,7 +341,7 @@ class BookingBatchService {
           if (totalItemFreqAndBundle > 0) 'frequencyDiscount': totalItemFreqAndBundle,
           if (promoShare > 0) 'discountAmount': promoShare,
           if (walletShare > 0) 'walletDiscount': walletShare,
-          if (promoRes.isValid && i == 0) 'promoCode': promoRes.code,
+          if (livePromoRes.isValid && promoShare > 0) 'promoCode': livePromoRes.code,
           'paidAt': FieldValue.serverTimestamp(),
         });
 

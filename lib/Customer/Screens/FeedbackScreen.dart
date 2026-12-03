@@ -30,6 +30,8 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   final FirestoreService _firestoreService = FirestoreService();
   bool _isSubmitting = false;
   Map<String, dynamic>? _selectedBooking;
+  late final Stream<List<Map<String, dynamic>>> _bookingsStream =
+      _firestoreService.getBookings();
   void _onItemTapped(int index) {
     setState(() => _selectedIndex = index);
   }
@@ -193,11 +195,15 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                 const SizedBox(height: 16.0),
                 if (widget.bookingId == null || widget.bookingId!.trim().isEmpty) ...[
                   StreamBuilder<List<Map<String, dynamic>>>(
-                    stream: _firestoreService.getBookings(),
+                    stream: _bookingsStream,
                     builder: (context, snap) {
+                      final seenIds = <String>{};
                       final bookings = (snap.data ?? []).where((b) {
+                        final id = b['id']?.toString() ?? '';
+                        if (id.isEmpty || !seenIds.add(id)) return false;
                         final st = (b['bookingStatus'] ?? '').toString().trim().toLowerCase();
-                        return st == 'completed';
+                        final reviewed = b['hasFeedback'] == true || b['feedbackSubmitted'] == true;
+                        return st == 'completed' && !reviewed;
                       }).toList();
                       if (bookings.isEmpty) {
                         return Container(
@@ -215,10 +221,17 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                           ),
                         );
                       }
+                      final selectedId = _selectedBooking?['id']?.toString();
+                      final safeValue = (selectedId != null &&
+                              bookings.any((b) => b['id'].toString() == selectedId))
+                          ? selectedId
+                          : null;
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 16.0),
                         child: DropdownButtonFormField<String>(
-                          value: _selectedBooking?['id']?.toString(),
+                          key: ValueKey('fb_dd_${safeValue ?? 'none'}_${bookings.length}'),
+                          initialValue: safeValue,
+                          isExpanded: true,
                           decoration: InputDecoration(
                             labelText: 'Select Completed Booking',
                             border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
@@ -226,12 +239,20 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                           items: bookings
                               .map((b) => DropdownMenuItem<String>(
                                     value: b['id'].toString(),
-                                    child: Text(b['title']?.toString() ?? 'Booking'),
+                                    child: Text(
+                                      b['title']?.toString() ?? 'Booking',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
                                   ))
                               .toList(),
                           onChanged: (val) {
+                            if (val == null) return;
                             setState(() {
-                              _selectedBooking = bookings.firstWhere((b) => b['id'].toString() == val);
+                              _selectedBooking = bookings.firstWhere(
+                                (b) => b['id'].toString() == val,
+                                orElse: () => bookings.first,
+                              );
                             });
                           },
                         ),

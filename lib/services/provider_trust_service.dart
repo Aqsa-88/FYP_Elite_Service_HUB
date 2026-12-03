@@ -67,8 +67,12 @@ class ProviderTrustService {
     if (docBase64.trim().isEmpty) {
       throw Exception('Please upload a compressed CNIC or certificate image.');
     }
+    if (docBase64.length > 700000) {
+      throw Exception('Document image is too large. Please pick a smaller image.');
+    }
 
-    await _firestore.collection('users').doc(user.uid).set({
+    final batch = _firestore.batch();
+    batch.set(_firestore.collection('users').doc(user.uid), {
       'kycStatus': 'Pending',
       'kycCnicLast4': cleanLast4,
       'kycSkillTitle': skillTitle.trim(),
@@ -76,10 +80,11 @@ class ProviderTrustService {
       'kycSubmittedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
 
-    await _firestore.collection('public_profiles').doc(user.uid).set({
+    batch.set(_firestore.collection('public_profiles').doc(user.uid), {
       'kycStatus': 'Pending',
       'kycSkillTitle': skillTitle.trim(),
     }, SetOptions(merge: true));
+    await batch.commit();
 
     final adminUid = await _firestoreService.getAdminUid();
     if (adminUid != null) {
@@ -100,6 +105,9 @@ class ProviderTrustService {
     if (currentPhotos.length >= maxPortfolioPhotos) {
       throw Exception('Maximum $maxPortfolioPhotos portfolio photos allowed.');
     }
+    if (base64Img.trim().isEmpty || base64Img.length > 700000) {
+      throw Exception('Photo is invalid or too large. Please choose a smaller photo.');
+    }
     final updated = [...currentPhotos, base64Img];
     await _savePortfolio(user.uid, updated);
     return updated;
@@ -115,12 +123,14 @@ class ProviderTrustService {
   }
 
   Future<void> _savePortfolio(String uid, List<String> images) async {
-    await _firestore.collection('users').doc(uid).set({
+    final batch = _firestore.batch();
+    batch.set(_firestore.collection('users').doc(uid), {
       'portfolioImages': images,
     }, SetOptions(merge: true));
-    await _firestore.collection('public_profiles').doc(uid).set({
+    batch.set(_firestore.collection('public_profiles').doc(uid), {
       'portfolioImages': images,
     }, SetOptions(merge: true));
+    await batch.commit();
   }
 
   Future<ProviderTrustSummary> fetchSummary(String providerId) async {

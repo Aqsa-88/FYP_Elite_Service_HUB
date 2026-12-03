@@ -21,7 +21,8 @@ class PaymentConfirmationScreen extends StatelessWidget {
       return const Scaffold(body: Center(child: Text("Please Login")));
     }
 
-    final argService = service ?? (ModalRoute.of(context)?.settings.arguments as ServiceModel?);
+    final rawArgs = ModalRoute.of(context)?.settings.arguments;
+    final argService = service ?? (rawArgs is ServiceModel ? rawArgs : null);
 
     return Scaffold(
       backgroundColor: AppTheme.scaffoldColor(context),
@@ -39,7 +40,10 @@ class PaymentConfirmationScreen extends StatelessWidget {
             return const Center(child: Text("No provider service found to confirm payment."));
           }
 
-          final defaultBoost = AppCategories.boostOptions.first;
+          final defaultBoost = AppCategories.boostOptions.firstWhere(
+            (o) => o['days'] == target.requestedBoostDays,
+            orElse: () => AppCategories.boostOptions.first,
+          );
           final dateStr = target.createdDate != null
               ? DateFormat('dd MMM yyyy').format(target.createdDate!)
               : DateFormat('dd MMM yyyy').format(DateTime.now());

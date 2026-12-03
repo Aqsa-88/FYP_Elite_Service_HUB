@@ -63,25 +63,32 @@ class ServiceModel {
       return null;
     }
 
+    final rawActive = json['is_active'] ?? json['isActive'];
+    final parsedActive = rawActive is bool
+        ? rawActive
+        : rawActive == null
+            ? true
+            : rawActive.toString().trim().toLowerCase() != 'false';
+
     return ServiceModel(
       id: json['service_id']?.toString() ?? json['id']?.toString() ?? '',
-      title: json['title'] ?? '',
-      description: json['description'] ?? '',
+      title: json['title']?.toString() ?? '',
+      description: json['description']?.toString() ?? '',
       price: json['price']?.toString() ?? '',
-      location: json['location'] ?? '',
+      location: json['location']?.toString() ?? '',
       approvedStatus: json['approved_status']?.toString() ?? json['approvedStatus']?.toString(),
-      isActive: json['is_active'] ?? json['isActive'] ?? true,
+      isActive: parsedActive,
       createdDate: parseDate(json['created_date'] ?? json['createdDate']),
       categoryId: json['category_id']?.toString() ?? json['categoryId']?.toString() ?? '',
       providerId: json['provider_id']?.toString() ?? json['providerId']?.toString() ?? '',
       unitId: json['unit_id']?.toString() ?? json['unitId']?.toString(),
-      availableDays: json['available_days'] ?? json['availableDays'],
-      minimumHr: json['minimum_hr'] ?? json['minimumHr'],
-      imageUrl: json['image_url'] ?? json['imageUrl'] ?? json['imagePath'],
-      imageBase64: json['image_base64'] ?? json['imageBase64'],
+      availableDays: (json['available_days'] ?? json['availableDays'])?.toString(),
+      minimumHr: int.tryParse((json['minimum_hr'] ?? json['minimumHr'])?.toString() ?? ''),
+      imageUrl: (json['image_url'] ?? json['imageUrl'] ?? json['imagePath'])?.toString(),
+      imageBase64: (json['image_base64'] ?? json['imageBase64'])?.toString(),
       rating: double.tryParse(json['rating']?.toString() ?? '0') ?? 0.0,
-      timeRange: json['timeRange'] ?? json['time_range'],
-      accountNumber: json['account_number'] ?? json['accountNumber'],
+      timeRange: (json['timeRange'] ?? json['time_range'])?.toString(),
+      accountNumber: (json['account_number'] ?? json['accountNumber'])?.toString(),
       rejectionReason: json['rejection_reason']?.toString() ?? json['rejectionReason']?.toString(),
       isFeatured: json['is_featured'] == true || json['isFeatured'] == true,
       boostDays: int.tryParse((json['boost_days'] ?? json['boostDays'] ?? '0').toString()) ?? 0,

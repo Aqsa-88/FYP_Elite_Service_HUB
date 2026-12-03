@@ -264,16 +264,20 @@ class _ProviderTrustSetupCardState extends State<ProviderTrustSetupCard> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'KYC Verification & Work Portfolio',
-                style: GoogleFonts.poppins(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.textColor(context),
+              Expanded(
+                child: Text(
+                  'KYC Verification & Work Portfolio',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.poppins(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.textColor(context),
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
@@ -377,8 +381,25 @@ class _ProviderTrustSetupCardState extends State<ProviderTrustSetupCard> {
                         onTap: _busy
                             ? null
                             : () async {
-                                final updated = await widget.trustService.removePortfolioPhoto(i, _portfolio);
-                                if (mounted) setState(() => _portfolio = updated);
+                                setState(() => _busy = true);
+                                try {
+                                  final updated = await widget.trustService
+                                      .removePortfolioPhoto(i, _portfolio);
+                                  if (mounted) setState(() => _portfolio = updated);
+                                } catch (e) {
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          '$e'.replaceAll('Exception: ', ''),
+                                        ),
+                                        backgroundColor: Colors.red,
+                                      ),
+                                    );
+                                  }
+                                } finally {
+                                  if (mounted) setState(() => _busy = false);
+                                }
                               },
                         child: Container(
                           padding: const EdgeInsets.all(2),

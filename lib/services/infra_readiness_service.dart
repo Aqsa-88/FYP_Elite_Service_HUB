@@ -23,7 +23,7 @@ class InfraReadinessService {
 
   static const String currentAppVersion = '1.0.0';
 
-  /// City centroid coordinates (lat, lon) enabling "Within X km" discovery filter before Google Maps billing is attached.
+  /// City centroid coordinates (lat, lon) enabling "Within X km" discovery filter across major cities.
   static const Map<String, ({double lat, double lon})> cityCoordinates = {
     'lahore': (lat: 31.5204, lon: 74.3587),
     'islamabad': (lat: 33.6844, lon: 73.0479),
@@ -33,7 +33,49 @@ class InfraReadinessService {
     'multan': (lat: 30.1575, lon: 71.5249),
     'peshawar': (lat: 34.0151, lon: 71.5249),
     'quetta': (lat: 30.1798, lon: 66.9750),
+    'sialkot': (lat: 32.4945, lon: 74.5229),
+    'gujranwala': (lat: 32.1877, lon: 74.1945),
+    'hyderabad': (lat: 25.3960, lon: 68.3578),
+    'bahawalpur': (lat: 29.3544, lon: 71.6911),
+    'sargodha': (lat: 32.0740, lon: 72.6861),
+    'abbottabad': (lat: 34.1688, lon: 73.2215),
+    'mardan': (lat: 34.1986, lon: 72.0404),
+    'sukkur': (lat: 27.7052, lon: 68.8574),
   };
+
+  /// Display-cased city names available in discovery city selectors.
+  static List<String> get supportedCityNames => cityCoordinates.keys
+      .map((c) => '${c[0].toUpperCase()}${c.substring(1)}')
+      .toList();
+
+  /// Returns true when every word in [query] matches title, category, location, or description.
+  static bool matchesAllSearchTokens(ServiceModel service, String query) {
+    final cleaned = query.trim().toLowerCase();
+    if (cleaned.isEmpty) return true;
+    final tokens = cleaned
+        .split(RegExp(r'\s+'))
+        .where((t) => t.isNotEmpty)
+        .toList();
+    if (tokens.isEmpty) return true;
+    final haystack =
+        '${service.title} ${service.categoryId} ${service.location} ${service.description}'
+            .toLowerCase();
+    return tokens.every(haystack.contains);
+  }
+
+  /// Picks the most specific search token (>= 2 chars, capped at 12) for Firestore `arrayContains`.
+  static String primarySearchToken(String query) {
+    final words = query
+        .trim()
+        .toLowerCase()
+        .split(RegExp(r'[^a-z0-9]+'))
+        .where((w) => w.length >= 2)
+        .toList();
+    if (words.isEmpty) return '';
+    words.sort((a, b) => b.length.compareTo(a.length));
+    final best = words.first;
+    return best.length > 12 ? best.substring(0, 12) : best;
+  }
 
   /// Computes distance (km) from a reference city hub to [service] using explicit GPS coordinates
   /// or city centroid fallback. Returns `null` if neither resolves cleanly.

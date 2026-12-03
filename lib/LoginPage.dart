@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'services/auth_service.dart'; // Import the new service
 import 'package:elite_services_hub/theme/app_theme.dart';
 import 'package:elite_services_hub/utils/app_strings.dart';
@@ -45,23 +44,11 @@ class _LoginPageState extends State<LoginPage> {
     });
 
     try {
-      // 1. Authenticate using Firebase Auth (retry with trimmed password only if raw password had accidental edge spaces)
-      UserCredential userCredential;
-      try {
-        userCredential = await _authService.signIn(
-          email: email,
-          password: password,
-        );
-      } catch (firstErr) {
-        if (password != password.trim() && password.trim().isNotEmpty) {
-          userCredential = await _authService.signIn(
-            email: email,
-            password: password.trim(),
-          );
-        } else {
-          rethrow;
-        }
-      }
+      // 1. Authenticate using Firebase Auth cleanly (single attempt avoids double brute-force count)
+      final userCredential = await _authService.signIn(
+        email: email,
+        password: password,
+      );
 
       // 2. Single atomic Firestore profile check (role + suspension + missing-doc recovery)
       final uid = userCredential.user!.uid;
@@ -70,6 +57,8 @@ class _LoginPageState extends State<LoginPage> {
       if (!mounted) return;
 
       if (profile.error != null) {
+        await _authService.signOut();
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Could not load account profile: ${profile.error}'),

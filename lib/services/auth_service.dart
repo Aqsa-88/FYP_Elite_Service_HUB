@@ -1,7 +1,10 @@
+import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../utils/validators.dart';
+import 'cart_service.dart';
 import 'firestore_service.dart';
 
 class AuthService {
@@ -11,8 +14,55 @@ class AuthService {
   static const int maxFailedLoginAttempts = 5;
   static const Duration loginLockoutDuration = Duration(seconds: 30);
   static const Duration verificationResendCooldown = Duration(seconds: 45);
+  static const String _loginGuardPrefsKey = 'auth_login_guard_v1';
   static final Map<String, ({int failures, DateTime? lockedUntil})> _loginGuard = {};
   static DateTime? _lastVerificationEmailSentAt;
+
+  /// Hydrates persisted login lockout state from SharedPreferences so restarts cannot bypass lockouts.
+  static Future<void> hydrateLoginGuard({DateTime? now}) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_loginGuardPrefsKey);
+      if (raw == null || raw.isEmpty) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return;
+      final current = now ?? DateTime.now();
+      for (final entry in decoded.entries) {
+        final key = entry.key.toString().trim().toLowerCase();
+        final val = entry.value;
+        if (key.isEmpty || val is! Map) continue;
+        final failures = int.tryParse((val['failures'] ?? 0).toString()) ?? 0;
+        final lockMs = int.tryParse((val['lockedUntilMs'] ?? '').toString());
+        final lockDt = lockMs != null ? DateTime.fromMillisecondsSinceEpoch(lockMs) : null;
+        if (lockDt != null && !lockDt.isAfter(current)) {
+          continue;
+        }
+        if (failures > 0 || lockDt != null) {
+          _loginGuard[key] = (failures: failures, lockedUntil: lockDt);
+        }
+      }
+    } catch (_) {}
+  }
+
+  static Future<void> _saveLoginGuard() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final payload = <String, Map<String, dynamic>>{
+        for (final entry in _loginGuard.entries)
+          entry.key: {
+            'failures': entry.value.failures,
+            if (entry.value.lockedUntil != null)
+              'lockedUntilMs': entry.value.lockedUntil!.millisecondsSinceEpoch,
+          },
+      };
+      await prefs.setString(_loginGuardPrefsKey, jsonEncode(payload));
+    } catch (_) {}
+  }
+
+  /// Clears in-memory login guard (useful in tests).
+  static void resetLoginGuardMemory() {
+    _loginGuard.clear();
+  }
 
   /// Returns remaining brute-force lockout seconds for [email], or 0 if allowed.
   static int remainingLockoutSeconds(String email, {DateTime? now}) {
@@ -22,6 +72,7 @@ class AuthService {
     final diff = state.lockedUntil!.difference(now ?? DateTime.now()).inSeconds;
     if (diff <= 0) {
       _loginGuard.remove(key);
+      _saveLoginGuard();
       return 0;
     }
     return diff;
@@ -40,11 +91,13 @@ class AuthService {
       failures: nextFailures >= maxFailedLoginAttempts ? 0 : nextFailures,
       lockedUntil: lockTime,
     );
+    _saveLoginGuard();
   }
 
   /// Clears failure history for [email] after a successful login.
   static void clearFailedLogins(String email) {
     _loginGuard.remove(email.trim().toLowerCase());
+    _saveLoginGuard();
   }
 
   // Stream of user changes
@@ -140,6 +193,7 @@ class AuthService {
     if (password.isEmpty) {
       throw 'Please enter your password.';
     }
+    await hydrateLoginGuard();
     final waitSec = remainingLockoutSeconds(cleanEmail);
     if (waitSec > 0) {
       throw 'Too many failed login attempts. Please wait $waitSec seconds and try again.';
@@ -201,7 +255,7 @@ class AuthService {
     return cleaned;
   }
 
-  /// Complete Firestore profile creation for an already-authenticated user whose `users/{uid}` doc was missing.
+  /// Complete Firestore profile creation/repair when `users/{uid}` is missing or has an empty/legacy role.
   Future<void> completeExistingUserProfile({
     required String uid,
     required String name,
@@ -210,18 +264,28 @@ class AuthService {
     required String role,
   }) async {
     final safeRole = role.toLowerCase().contains('provider') ? 'ServiceProvider' : 'Customer';
-    await _firestore.collection('users').doc(uid).set({
-      'uid': uid,
-      'name': name.trim().isNotEmpty ? name.trim() : email.split('@').first,
-      'email': email.trim(),
-      'phone': phone.trim(),
-      'role': safeRole,
-      'isSuspended': false,
-      'createdAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    final safeName = name.trim().isNotEmpty ? name.trim() : email.split('@').first;
+    final userRef = _firestore.collection('users').doc(uid);
+    final existing = await userRef.get();
+    if (!existing.exists || existing.data() == null) {
+      await userRef.set({
+        'uid': uid,
+        'name': safeName,
+        'email': email.trim(),
+        'phone': phone.trim(),
+        'role': safeRole,
+        'isSuspended': false,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } else {
+      await userRef.update({
+        'role': safeRole,
+        if ((existing.data()?['name'] ?? '').toString().trim().isEmpty) 'name': safeName,
+      });
+    }
     await _firestore.collection('public_profiles').doc(uid).set({
       'uid': uid,
-      'name': name.trim().isNotEmpty ? name.trim() : email.split('@').first,
+      'name': safeName,
       'role': safeRole,
       'isOnline': true,
       'lastSeen': FieldValue.serverTimestamp(),
@@ -370,7 +434,7 @@ class AuthService {
     }
   }
 
-  /// Sign Out
+  /// Sign Out (clears local multi-service cart to prevent cross-account leakage)
   Future<void> signOut() async {
     try {
        // Set status to offline BEFORE signing out
@@ -378,6 +442,9 @@ class AuthService {
     } catch (e) {
       debugPrint("Error updating offline status: $e");
     }
+    try {
+      await CartService.instance.clear();
+    } catch (_) {}
     await _auth.signOut();
   }
 

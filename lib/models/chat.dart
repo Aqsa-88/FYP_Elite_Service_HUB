@@ -26,20 +26,25 @@ class ChatRoomModel {
   });
 
   factory ChatRoomModel.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
+    final raw = doc.data();
+    final data = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+    final rawUsers = data['users'] is List ? data['users'] as List : const [];
+    final rawUnread = data['unreadCount'] is Map ? Map.from(data['unreadCount'] as Map) : const {};
+    final rawPinned = data['pinnedBy'] is Map ? Map.from(data['pinnedBy'] as Map) : const {};
     return ChatRoomModel(
       id: doc.id,
-      users: List<String>.from(data['users'] ?? []),
-      lastMessage: data['lastMessage'] ?? '',
+      users: rawUsers.map((e) => e?.toString() ?? '').where((e) => e.isNotEmpty).toList(),
+      lastMessage: data['lastMessage']?.toString() ?? '',
       lastMessageTime: (data['lastMessageTime'] as Timestamp?)?.toDate() ?? DateTime.now(),
-      serviceId: data['serviceId'],
-      serviceTitle: data['serviceTitle'],
-      serviceImage: data['serviceImage'],
-      unreadCount: (data['unreadCount'] as Map<String, dynamic>? ?? {})
-          .map((k, v) => MapEntry(k, (v as num).toInt())),
-      pinnedBy: (data['pinnedBy'] as Map<String, dynamic>? ?? {})
-          .map((k, v) => MapEntry(k, v as bool)),
-      userInfo: data['userInfo'],
+      serviceId: data['serviceId']?.toString(),
+      serviceTitle: data['serviceTitle']?.toString(),
+      serviceImage: data['serviceImage']?.toString(),
+      unreadCount: rawUnread.map((k, v) => MapEntry(
+        k.toString(),
+        v is num ? v.toInt() : int.tryParse(v?.toString() ?? '') ?? 0,
+      )),
+      pinnedBy: rawPinned.map((k, v) => MapEntry(k.toString(), v == true)),
+      userInfo: data['userInfo'] is Map ? Map<String, dynamic>.from(data['userInfo'] as Map) : null,
     );
   }
 

@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -34,6 +36,8 @@ import 'package:elite_services_hub/utils/app_strings.dart';
 import 'package:elite_services_hub/utils/pdf_invoice_generator.dart';
 import 'package:elite_services_hub/widgets/app_motion.dart';
 import 'package:elite_services_hub/widgets/provider_job_actions.dart';
+import 'package:elite_services_hub/utils/file_export_io.dart';
+import 'package:elite_services_hub/widgets/whatsapp_chat_dialogs.dart';
 
 void main() {
   setUpAll(() {
@@ -1554,6 +1558,230 @@ void main() {
       expect(find.text('کام شروع کرنے کے لیے او ٹی پی شیئر کریں:'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await LocaleController.setLanguage('en');
+    });
+  });
+
+  group('Project Improvements Verification (TC-65..70)', () {
+    test('TC-65: AuthService brute-force lockout persists across memory resets via SharedPreferences', () async {
+      SharedPreferences.setMockInitialValues({});
+      AuthService.resetLoginGuardMemory();
+      const email = 'locked@example.com';
+      final now = DateTime.now();
+
+      for (var i = 0; i < AuthService.maxFailedLoginAttempts; i++) {
+        AuthService.recordFailedLogin(email, now: now);
+      }
+      expect(AuthService.remainingLockoutSeconds(email, now: now), greaterThan(0));
+
+      // Allow async SharedPreferences write to flush, then wipe in-memory guard
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      AuthService.resetLoginGuardMemory();
+      expect(AuthService.remainingLockoutSeconds(email, now: now), 0);
+
+      // Hydrate back from SharedPreferences
+      await AuthService.hydrateLoginGuard(now: now);
+      expect(AuthService.remainingLockoutSeconds(email, now: now), greaterThan(0));
+
+      AuthService.clearFailedLogins(email);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      AuthService.resetLoginGuardMemory();
+      await AuthService.hydrateLoginGuard(now: now);
+      expect(AuthService.remainingLockoutSeconds(email, now: now), 0);
+    });
+
+    test('TC-66: Multi-word cross-field search and primarySearchToken select longest meaningful token', () {
+      final svc = ServiceModel(
+        id: 's1',
+        title: 'Luxury Car Rental',
+        description: 'Chauffeur driven sedan',
+        price: '5000',
+        location: 'Lahore, Gulberg',
+        categoryId: 'Car Rental',
+        providerId: 'p1',
+      );
+
+      expect(InfraReadinessService.matchesAllSearchTokens(svc, 'lahore car'), isTrue);
+      expect(InfraReadinessService.matchesAllSearchTokens(svc, 'sedan gulberg rental'), isTrue);
+      expect(InfraReadinessService.matchesAllSearchTokens(svc, 'karachi car'), isFalse);
+      expect(InfraReadinessService.primarySearchToken('ac lahore'), 'lahore');
+      expect(InfraReadinessService.primarySearchToken('car'), 'car');
+    });
+
+    test('TC-67: Expanded Pakistani city coordinates compute valid Near Me distances', () {
+      final sialkotSvc = ServiceModel(
+        id: 's2',
+        title: 'Home Cleaning',
+        description: 'Deep clean',
+        price: '2500',
+        location: 'Sialkot Cantt',
+        categoryId: 'House Rental',
+        providerId: 'p2',
+      );
+      final dist = InfraReadinessService.serviceDistanceKm(
+        service: sialkotSvc,
+        referenceCity: 'Sialkot',
+      );
+      expect(dist, isNotNull);
+      expect(dist, closeTo(0.0, 0.01));
+      expect(InfraReadinessService.supportedCityNames, containsAll(['Sialkot', 'Hyderabad', 'Abbottabad']));
+    });
+
+    test('TC-68: PromoWalletService validates referral format and blocks self-referral', () {
+      const myUid = 'abc123xyz';
+      expect(PromoWalletService.isValidReferralCode('ELITE-ABC123', myUid), isFalse);
+      expect(PromoWalletService.isValidReferralCode('BAD-CODE', myUid), isFalse);
+      expect(PromoWalletService.isValidReferralCode('ELITE-FRIEND99', myUid), isTrue);
+    });
+
+    test('TC-69: savePdfBytes writes valid invoice PDF bytes to resolved directory', () async {
+      final tempDir = await Directory.systemTemp.createTemp('elite_pdf_test_');
+      try {
+        final bytes = Uint8List.fromList(utf8.encode('%PDF-1.4\n%test'));
+        final savedPath = await savePdfBytes(bytes, 'test_invoice.pdf', overrideDir: tempDir);
+        final file = File(savedPath);
+        expect(await file.exists(), isTrue);
+        expect(await file.readAsBytes(), bytes);
+      } finally {
+        if (await tempDir.exists()) {
+          await tempDir.delete(recursive: true);
+        }
+      }
+    });
+
+    testWidgets('TC-70: Chat Location and Document dialogs show validation errors when empty', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (ctx) => Column(
+                children: [
+                  ElevatedButton(
+                    onPressed: () => WhatsAppLocationDialog.show(ctx),
+                    child: const Text('Open Loc'),
+                  ),
+                  ElevatedButton(
+                    onPressed: () => WhatsAppDocumentDialog.show(ctx),
+                    child: const Text('Open Doc'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open Loc'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Send Pin'));
+      await tester.pump();
+      expect(find.text('Please enter an address or pick a city pin.'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Open Doc'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Send Doc'));
+      await tester.pump();
+      expect(find.text('Please enter a document title or attach a scan.'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+    });
+
+    test('TC-71: PromoWalletService rejects zero-discount and inactive promo docs', () {
+      final zeroPercent = PromoWalletService.resolvePromoFromData(
+        rawCode: 'ZERO',
+        grossAmount: 2000,
+        promoDoc: {'isActive': true, 'discountType': 'percent', 'discountValue': 0},
+      );
+      expect(zeroPercent.isValid, isFalse);
+      expect(zeroPercent.discountAmount, 0.0);
+
+      final inactive = PromoWalletService.resolvePromoFromData(
+        rawCode: 'OFF10',
+        grossAmount: 2000,
+        promoDoc: {'isActive': false, 'discountType': 'percent', 'discountValue': 10},
+      );
+      expect(inactive.isValid, isFalse);
+      expect(inactive.discountAmount, 0.0);
+    });
+
+    test('TC-72: ServiceModel.fromJson handles dirty non-string JSON types safely', () {
+      final model = ServiceModel.fromJson({
+        'service_id': 123,
+        'title': 999,
+        'description': true,
+        'price': 1500,
+        'location': 45,
+        'is_active': 'false',
+        'available_days': 7,
+        'minimum_hr': '2',
+      });
+      expect(model.id, '123');
+      expect(model.title, '999');
+      expect(model.description, 'true');
+      expect(model.location, '45');
+      expect(model.isActive, isFalse);
+      expect(model.availableDays, '7');
+      expect(model.minimumHr, 2);
+    });
+
+    testWidgets('TC-73: WhatsAppMessageBubble call pill does not overflow narrow screens', (tester) async {
+      final callMsg = MessageModel(
+        id: 'c1',
+        senderId: 'u1',
+        text: 'Very Long Voice Call Notification Label That Would Overflow Narrow Displays',
+        timestamp: DateTime(2026, 6, 15, 14, 30),
+        messageType: 'call',
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 240,
+              child: WhatsAppMessageBubble(
+                message: callMsg,
+                isMe: true,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+    });
+
+    test('TC-74: CartService clear resets state and tip earnings keep 100% provider share', () async {
+      final cart = CartService.instance;
+      await cart.clear();
+      await cart.addItem(
+        const CartItem(
+          id: 'c1',
+          serviceId: 's1',
+          providerId: 'p1',
+          title: 'AC Repair',
+          categoryId: 'Home',
+          location: 'Lahore',
+          description: 'AC Check',
+          unitPrice: '2000',
+          scheduledDate: '2026-07-01',
+          scheduledTime: '10:00 AM',
+        ),
+      );
+      expect(cart.count, 1);
+      await cart.clear();
+      expect(cart.count, 0);
+
+      final earnings = AppValidators.calculateProviderEarnings([
+        (
+          title: 'Customer Tip: Booking #1',
+          amount: '500',
+          userId: 'u1',
+          providerId: 'p1',
+          status: 'Completed',
+          providerEarning: 500.0,
+        ),
+      ], 'p1');
+      expect(earnings, 500.0);
     });
   });
 }

@@ -213,12 +213,15 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
             _buildDetailRow(
               context.tx("Payment Status"),
               () {
-                final isPaid = (booking['paymentStatus'] ?? '').toString().trim().toLowerCase() == 'paid' ||
-                    status.toLowerCase() == 'active' ||
-                    status.toLowerCase() == 'completed';
+                final payLower = (booking['paymentStatus'] ?? '').toString().trim().toLowerCase();
+                final isCashPending = payLower.contains('cash');
+                final isPaid = payLower == 'paid' ||
+                    (!isCashPending && (status.toLowerCase() == 'active' || status.toLowerCase() == 'completed'));
                 final payLabel = isPaid
                     ? context.tx("Paid")
-                    : (status.toLowerCase() == 'cancelled' ? "Void" : context.tx("Unpaid"));
+                    : (isCashPending
+                        ? "Cash Due"
+                        : (status.toLowerCase() == 'cancelled' ? "Void" : context.tx("Unpaid")));
                 final payColor = isPaid
                     ? confirmedColor
                     : (status.toLowerCase() == 'cancelled' ? cancelledColor : pendingColor);

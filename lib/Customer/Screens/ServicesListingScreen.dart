@@ -34,7 +34,7 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
   double? _maxDistanceKm;
   double _maxPrice = 50000;
   double _minRating = 0.0;
-  int _serviceLimit = 20;
+  int _serviceLimit = 50;
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   bool _showSearch = false;
@@ -254,10 +254,10 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                               }
                               final matchesLoc = activeLoc == 'All' ||
                                   service.location.trim().toLowerCase() == activeLoc.toLowerCase();
-                              final matchesSearch = _searchQuery.isEmpty ||
-                                  service.title.toLowerCase().contains(_searchQuery) ||
-                                  service.categoryId.toLowerCase().contains(_searchQuery) ||
-                                  service.location.toLowerCase().contains(_searchQuery);
+                              final matchesSearch = InfraReadinessService.matchesAllSearchTokens(
+                                service,
+                                _searchQuery,
+                              );
                           final matchesPrice = _maxPrice >= 50000 || _extractPrice(service.price) <= _maxPrice;
                           final matchesRating = _minRating <= 0.0 || service.rating >= _minRating;
                           bool matchesDist = true;
@@ -488,9 +488,11 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                   children: [
                     Text('Near City Hub (${AppStrings.tr('near_me')}):', style: GoogleFonts.poppins(fontSize: 13.5, fontWeight: FontWeight.w600)),
                     DropdownButton<String>(
-                      value: tempRefCity,
+                      value: InfraReadinessService.supportedCityNames.contains(tempRefCity)
+                          ? tempRefCity
+                          : 'Lahore',
                       underline: const SizedBox.shrink(),
-                      items: const ['Lahore', 'Islamabad', 'Rawalpindi', 'Karachi', 'Faisalabad', 'Multan']
+                      items: InfraReadinessService.supportedCityNames
                           .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                           .toList(),
                       onChanged: (v) {

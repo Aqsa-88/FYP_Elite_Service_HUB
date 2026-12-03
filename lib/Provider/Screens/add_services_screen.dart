@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
@@ -318,60 +317,19 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
         requestedBoostDays: requestedBoost,
       );
 
-      String createdId = _isEditMode ? _editingService!.id : '';
       if (_isEditMode) {
         debugPrint("🔄 Calling FirestoreService.updateService...");
         await FirestoreService().updateService(service, _pickedImageBytes);
       } else {
         debugPrint("📦 Calling FirestoreService.addService...");
-        createdId = await FirestoreService().addService(service, _pickedImageBytes!);
+        await FirestoreService().addService(service, _pickedImageBytes!);
       }
       debugPrint("✅ Service upload completed successfully!");
 
       if (mounted) {
-        final canBoostNow = _isEditMode &&
-            service.isActive &&
-            ((service.approvedStatus ?? '').toLowerCase() == 'approved' ||
-                (service.approvedStatus ?? '').toLowerCase() == 'active');
-
-        if (requestedBoost > 0 && canBoostNow) {
-          final serviceForAd = ServiceModel(
-            id: createdId.isNotEmpty ? createdId : service.id,
-            title: service.title,
-            description: service.description,
-            price: service.price,
-            location: service.location,
-            categoryId: service.categoryId,
-            providerId: service.providerId,
-            approvedStatus: service.approvedStatus,
-            isActive: service.isActive,
-            createdDate: service.createdDate,
-            imageUrl: service.imageUrl,
-            imageBase64: service.imageBase64 ?? (_pickedImageBytes != null ? base64Encode(_pickedImageBytes!) : null),
-            rating: service.rating,
-            accountNumber: service.accountNumber,
-            availableDays: service.availableDays,
-            timeRange: service.timeRange,
-            requestedBoostDays: requestedBoost,
-          );
-
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Service Updated! Redirecting to Ad Boost activation...')),
-          );
-          Navigator.pushReplacementNamed(
-            context,
-            '/activation_ads',
-            arguments: {
-              'service': serviceForAd,
-              'boostDays': requestedBoost,
-            },
-          );
-          return;
-        }
-
         final successMsg = requestedBoost > 0
             ? 'Service submitted for Admin approval! Once approved, you can pay & activate your $requestedBoost-Day Boost.'
-            : (_isEditMode ? 'Service Updated Successfully!' : 'Service submitted for Admin approval!');
+            : (_isEditMode ? 'Service Updated & Submitted for Re-Approval!' : 'Service submitted for Admin approval!');
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(successMsg)));
         Navigator.pop(context, true); // Return true to trigger refresh
       }

@@ -274,7 +274,20 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
   }
 
   Widget _buildLeftLayout(BuildContext context, List<ServiceModel> providerServices) {
-    final activeService = _selectedService ?? (providerServices.isNotEmpty ? providerServices.first : null);
+    final selectedId = _selectedService?.id;
+    ServiceModel? activeService;
+    if (selectedId != null) {
+      for (final s in providerServices) {
+        if (s.id == selectedId) {
+          activeService = s;
+          break;
+        }
+      }
+    }
+    activeService ??= providerServices.isNotEmpty ? providerServices.first : _selectedService;
+    final dropdownValue = (activeService != null && providerServices.any((s) => s.id == activeService!.id))
+        ? activeService.id
+        : (providerServices.isNotEmpty ? providerServices.first.id : null);
 
     if (activeService == null) {
       return Center(
@@ -316,17 +329,23 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (providerServices.length > 1) ...[
+                if (providerServices.length > 1 && dropdownValue != null) ...[
                   const Text("Select Service", style: TextStyle(fontWeight: FontWeight.w600)),
                   const SizedBox(height: 6),
                   DropdownButtonFormField<String>(
-                    value: activeService.id,
+                    initialValue: dropdownValue,
+                    isExpanded: true,
                     decoration: InputDecoration(
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     ),
                     items: providerServices
-                        .map((s) => DropdownMenuItem(value: s.id, child: Text(s.title)))
+                        .map(
+                          (s) => DropdownMenuItem(
+                            value: s.id,
+                            child: Text(s.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          ),
+                        )
                         .toList(),
                     onChanged: (id) {
                       if (id != null) {
@@ -662,7 +681,17 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
             return const Center(child: CircularProgressIndicator());
           }
           final services = snapshot.data ?? [];
-          final activeService = _selectedService ?? (services.isNotEmpty ? services.first : null);
+          final selectedId = _selectedService?.id;
+          ServiceModel? activeService;
+          if (selectedId != null) {
+            for (final s in services) {
+              if (s.id == selectedId) {
+                activeService = s;
+                break;
+              }
+            }
+          }
+          activeService ??= services.isNotEmpty ? services.first : _selectedService;
           return _isComplete
               ? _buildRightLayout(context, activeService)
               : _buildLeftLayout(context, services);

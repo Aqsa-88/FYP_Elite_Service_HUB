@@ -21,6 +21,8 @@ class _MessageListScreenState extends State<MessageListScreen> {
   String? _selectedChatId; // For teal border effect
   final TextEditingController _searchController = TextEditingController();
   final FirestoreService _firestoreService = FirestoreService();
+  late final Stream<List<ChatRoomModel>> _chatsStream =
+      _firestoreService.getMyChats();
   String get currentUserId => FirebaseAuth.instance.currentUser?.uid ?? '';
 
   @override
@@ -58,7 +60,7 @@ class _MessageListScreenState extends State<MessageListScreen> {
           _buildFilterTabs(),
           Expanded(
             child: StreamBuilder<List<ChatRoomModel>>(
-              stream: _firestoreService.getMyChats(),
+              stream: _chatsStream,
               builder: (context, snapshot) {
                 if (snapshot.hasError) return Center(child: Text("Error: ${snapshot.error}"));
                 if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
@@ -215,8 +217,8 @@ class _MessageListScreenState extends State<MessageListScreen> {
       child: Stack(
         children: [
           if (unreadCount > 0)
-            Positioned(
-              left: 0,
+            PositionedDirectional(
+              start: 0,
               top: 20,
               bottom: 20,
               child: Container(
@@ -257,7 +259,9 @@ class _MessageListScreenState extends State<MessageListScreen> {
               child: Stack(
                 children: [
                   StreamBuilder<DocumentSnapshot>(
-                    stream: _firestoreService.getUserStatus(otherUserId),
+                    stream: otherUserId.trim().isEmpty
+                        ? const Stream.empty()
+                        : _firestoreService.getUserStatus(otherUserId),
                     builder: (context, snapshot) {
                       bool isOnline = false;
                       String? currentProfileImage;
@@ -292,29 +296,6 @@ class _MessageListScreenState extends State<MessageListScreen> {
                                   color: Colors.green,
                                   shape: BoxShape.circle,
                                   border: Border.all(color: Colors.white, width: 2),
-                                ),
-                              ),
-                            ),
-                          if (unreadCount > 0)
-                            Positioned(
-                              top: 0,
-                              right: 0,
-                              child: Container(
-                                padding: const EdgeInsets.all(6),
-                                decoration: BoxDecoration(
-                                  color: Colors.orange.shade700,
-                                  shape: BoxShape.circle,
-                                  boxShadow: [
-                                    BoxShadow(color: Colors.orange.withOpacity(0.3), blurRadius: 4, spreadRadius: 1)
-                                  ]
-                                ),
-                                child: Text(
-                                  '$unreadCount',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                  ),
                                 ),
                               ),
                             ),

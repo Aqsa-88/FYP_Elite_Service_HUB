@@ -50,24 +50,27 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
       await showDialog<void>(
         context: context,
         barrierDismissible: false,
-        builder: (ctx) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          title: Text(
-            gate.maintenanceMode
-                ? AppStrings.tr('maintenance_title')
-                : AppStrings.tr('update_required'),
-            style: const TextStyle(fontWeight: FontWeight.bold),
-          ),
-          content: Text(gate.message),
-          actions: [
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(ctx);
-                _checkAuthAndNavigate();
-              },
-              child: const Text('Retry'),
+        builder: (ctx) => PopScope(
+          canPop: false,
+          child: AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            title: Text(
+              gate.maintenanceMode
+                  ? AppStrings.tr('maintenance_title')
+                  : AppStrings.tr('update_required'),
+              style: const TextStyle(fontWeight: FontWeight.bold),
             ),
-          ],
+            content: Text(gate.message),
+            actions: [
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  _checkAuthAndNavigate();
+                },
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
         ),
       );
       return;

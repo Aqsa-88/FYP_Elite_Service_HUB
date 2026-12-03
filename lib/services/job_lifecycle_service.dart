@@ -273,6 +273,10 @@ class JobLifecycleService {
     final snap = await docRef.get();
     if (!snap.exists || snap.data() == null) throw Exception('Booking not found.');
     final data = snap.data()!;
+    final existingQuote = (data['extraQuoteStatus'] ?? '').toString().trim().toLowerCase();
+    if (existingQuote == 'pending' || existingQuote == 'approved') {
+      throw Exception('An extra-parts quote ($existingQuote) already exists on this booking.');
+    }
 
     await docRef.update({
       'extraQuoteNote': note.trim(),
@@ -381,10 +385,6 @@ class JobLifecycleService {
     final bookingId = booking['id']?.toString() ?? '';
     if (bookingId.isEmpty) throw Exception('Invalid booking.');
 
-    await _firestore.collection('bookings').doc(bookingId).update({
-      'reworkClaimed': true,
-    });
-
     await _firestoreService.submitComplaint(
       bookingId: bookingId,
       subject: '[7-DAY WARRANTY REWORK] ${booking['title'] ?? 'Service'}',
@@ -392,5 +392,9 @@ class JobLifecycleService {
       providerId: booking['providerId']?.toString() ?? '',
       serviceTitle: booking['title']?.toString() ?? '',
     );
+
+    await _firestore.collection('bookings').doc(bookingId).update({
+      'reworkClaimed': true,
+    });
   }
 }

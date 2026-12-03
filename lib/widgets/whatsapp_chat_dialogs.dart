@@ -47,101 +47,114 @@ class WhatsAppLocationDialog {
     final addrCtrl = TextEditingController();
     final latCtrl = TextEditingController();
     final lngCtrl = TextEditingController();
+    String? errorMsg;
 
     return showDialog<SharedLocationResult>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: Row(
-          children: [
-            const Icon(Icons.location_on_rounded, color: Color(0xFF16A34A)),
-            const SizedBox(width: 8),
-            Text('Share Location', style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 16)),
-          ],
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: Row(
             children: [
-              const Text('Quick City Pin:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                children: _cityPins.entries.map((e) {
-                  return ActionChip(
-                    label: Text(e.key, style: const TextStyle(fontSize: 11.5)),
-                    onPressed: () {
-                      if (addrCtrl.text.trim().isEmpty) addrCtrl.text = '${e.key}, Pakistan';
-                      latCtrl.text = e.value.lat.toString();
-                      lngCtrl.text = e.value.lng.toString();
-                    },
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: addrCtrl,
-                maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'Street Address / Landmark',
-                  hintText: 'e.g. House 14, Block C, Gulberg III',
-                  border: OutlineInputBorder(),
-                  isDense: true,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: latCtrl,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-                      decoration: const InputDecoration(
-                        labelText: 'Lat (opt)',
-                        border: OutlineInputBorder(),
-                        isDense: true,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: lngCtrl,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-                      decoration: const InputDecoration(
-                        labelText: 'Lng (opt)',
-                        border: OutlineInputBorder(),
-                        isDense: true,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+              const Icon(Icons.location_on_rounded, color: Color(0xFF16A34A)),
+              const SizedBox(width: 8),
+              Text('Share Location', style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 16)),
             ],
           ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF00675B), foregroundColor: Colors.white),
-            onPressed: () {
-              final label = addrCtrl.text.trim();
-              if (label.isEmpty) return;
-              Navigator.pop(
-                ctx,
-                SharedLocationResult(
-                  label: label,
-                  latitude: double.tryParse(latCtrl.text.trim()),
-                  longitude: double.tryParse(lngCtrl.text.trim()),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Quick City Pin:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: _cityPins.entries.map((e) {
+                    return ActionChip(
+                      label: Text(e.key, style: const TextStyle(fontSize: 11.5)),
+                      onPressed: () {
+                        setState(() {
+                          if (addrCtrl.text.trim().isEmpty) addrCtrl.text = '${e.key}, Pakistan';
+                          latCtrl.text = e.value.lat.toString();
+                          lngCtrl.text = e.value.lng.toString();
+                          errorMsg = null;
+                        });
+                      },
+                    );
+                  }).toList(),
                 ),
-              );
-            },
-            icon: const Icon(Icons.send_rounded, size: 15),
-            label: const Text('Send Pin'),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: addrCtrl,
+                  maxLines: 2,
+                  onChanged: (_) {
+                    if (errorMsg != null) setState(() => errorMsg = null);
+                  },
+                  decoration: InputDecoration(
+                    labelText: 'Street Address / Landmark',
+                    hintText: 'e.g. House 14, Block C, Gulberg III',
+                    errorText: errorMsg,
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: latCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                        decoration: const InputDecoration(
+                          labelText: 'Lat (opt)',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: lngCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                        decoration: const InputDecoration(
+                          labelText: 'Lng (opt)',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ],
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF00675B), foregroundColor: Colors.white),
+              onPressed: () {
+                final label = addrCtrl.text.trim();
+                if (label.isEmpty) {
+                  setState(() => errorMsg = 'Please enter an address or pick a city pin.');
+                  return;
+                }
+                Navigator.pop(
+                  ctx,
+                  SharedLocationResult(
+                    label: label,
+                    latitude: double.tryParse(latCtrl.text.trim()),
+                    longitude: double.tryParse(lngCtrl.text.trim()),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.send_rounded, size: 15),
+              label: const Text('Send Pin'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -153,6 +166,7 @@ class WhatsAppDocumentDialog {
     final bodyCtrl = TextEditingController();
     String? docBase64;
     int docBytes = 0;
+    String? errorMsg;
 
     return showDialog<SharedDocumentResult>(
       context: context,
@@ -173,10 +187,14 @@ class WhatsAppDocumentDialog {
               children: [
                 TextField(
                   controller: nameCtrl,
-                  decoration: const InputDecoration(
+                  onChanged: (_) {
+                    if (errorMsg != null) setState(() => errorMsg = null);
+                  },
+                  decoration: InputDecoration(
                     labelText: 'Document Title / Filename',
                     hintText: 'e.g. Repair_Quote.pdf or Inspection_Sheet',
-                    border: OutlineInputBorder(),
+                    errorText: errorMsg,
+                    border: const OutlineInputBorder(),
                     isDense: true,
                   ),
                 ),
@@ -203,6 +221,7 @@ class WhatsAppDocumentDialog {
                       docBase64 = base64Encode(bytes);
                       docBytes = bytes.length;
                       if (nameCtrl.text.trim().isEmpty) nameCtrl.text = picked.name;
+                      errorMsg = null;
                     });
                   },
                   icon: const Icon(Icons.document_scanner_outlined, size: 17),
@@ -233,7 +252,10 @@ class WhatsAppDocumentDialog {
               onPressed: () {
                 final title = nameCtrl.text.trim();
                 final content = bodyCtrl.text.trim().isNotEmpty ? bodyCtrl.text.trim() : title;
-                if (title.isEmpty) return;
+                if (title.isEmpty) {
+                  setState(() => errorMsg = 'Please enter a document title or attach a scan.');
+                  return;
+                }
                 Navigator.pop(
                   ctx,
                   SharedDocumentResult(

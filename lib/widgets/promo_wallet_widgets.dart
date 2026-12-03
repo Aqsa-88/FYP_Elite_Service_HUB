@@ -64,8 +64,8 @@ class CustomerWalletClaimRow extends StatelessWidget {
                           await service.claimReferralCredit(ctrl.text);
                           if (ctx.mounted) Navigator.pop(ctx, true);
                         } catch (e) {
-                          setState(() => busy = false);
                           if (ctx.mounted) {
+                            setState(() => busy = false);
                             ScaffoldMessenger.of(ctx).showSnackBar(
                               SnackBar(
                                 content: Text(e.toString().replaceFirst('Exception: ', '')),
@@ -82,6 +82,7 @@ class CustomerWalletClaimRow extends StatelessWidget {
         );
       },
     );
+    ctrl.dispose();
     if (claimed == true) {
       onClaimed();
       if (context.mounted) {
@@ -154,7 +155,9 @@ Future<void> showProviderTipDialog(
 }) async {
   final svc = service ?? PromoWalletService();
   final amountCtrl = TextEditingController(text: '200');
+  final tidCtrl = TextEditingController();
   int? selectedPreset = 200;
+  String method = 'Wallet Credit';
 
   await showDialog<void>(
     context: context,
@@ -175,43 +178,71 @@ Future<void> showProviderTipDialog(
               ),
             ],
           ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '100% of your tip goes directly to the provider (0% platform fee).',
-                style: GoogleFonts.poppins(fontSize: 12, color: AppTheme.mutedTextColor(ctx)),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                children: [100, 200, 500].map((preset) {
-                  final sel = selectedPreset == preset;
-                  return ChoiceChip(
-                    label: Text('PKR $preset'),
-                    selected: sel,
-                    onSelected: (_) {
-                      setState(() {
-                        selectedPreset = preset;
-                        amountCtrl.text = preset.toString();
-                      });
-                    },
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: amountCtrl,
-                keyboardType: TextInputType.number,
-                onChanged: (_) => setState(() => selectedPreset = null),
-                decoration: const InputDecoration(
-                  labelText: 'Tip Amount (PKR 50 - 10,000)',
-                  border: OutlineInputBorder(),
-                  isDense: true,
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '100% of your tip goes directly to the provider (0% platform fee).',
+                  style: GoogleFonts.poppins(fontSize: 12, color: AppTheme.mutedTextColor(ctx)),
                 ),
-              ),
-            ],
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  children: [100, 200, 500].map((preset) {
+                    final sel = selectedPreset == preset;
+                    return ChoiceChip(
+                      label: Text('PKR $preset'),
+                      selected: sel,
+                      onSelected: (_) {
+                        setState(() {
+                          selectedPreset = preset;
+                          amountCtrl.text = preset.toString();
+                        });
+                      },
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: amountCtrl,
+                  keyboardType: TextInputType.number,
+                  onChanged: (_) => setState(() => selectedPreset = null),
+                  decoration: const InputDecoration(
+                    labelText: 'Tip Amount (PKR 50 - 10,000)',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  initialValue: method,
+                  decoration: const InputDecoration(
+                    labelText: 'Tip Payment Source',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  items: const ['Wallet Credit', 'JazzCash TID', 'EasyPaisa TID']
+                      .map((m) => DropdownMenuItem(value: m, child: Text(m)))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setState(() => method = v);
+                  },
+                ),
+                if (method != 'Wallet Credit') ...[
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: tidCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Payment Transaction ID (TID)',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
           actions: [
             TextButton(onPressed: busy ? null : () => Navigator.pop(ctx), child: const Text('Cancel')),
@@ -226,6 +257,8 @@ Future<void> showProviderTipDialog(
                         await svc.sendProviderTip(
                           bookingId: booking['id'].toString(),
                           amount: amt,
+                          method: method,
+                          transactionRef: tidCtrl.text.trim(),
                         );
                         if (ctx.mounted) Navigator.pop(ctx);
                         if (context.mounted) {
@@ -237,8 +270,8 @@ Future<void> showProviderTipDialog(
                           );
                         }
                       } catch (e) {
-                        setState(() => busy = false);
                         if (ctx.mounted) {
+                          setState(() => busy = false);
                           ScaffoldMessenger.of(ctx).showSnackBar(
                             SnackBar(
                               content: Text(e.toString().replaceFirst('Exception: ', '')),
@@ -256,7 +289,9 @@ Future<void> showProviderTipDialog(
         );
       },
     );
-  }
+  amountCtrl.dispose();
+  tidCtrl.dispose();
+}
 
 /// Reusable checkout switch to apply available Customer Wallet Credit.
 class CheckoutWalletToggleCard extends StatelessWidget {

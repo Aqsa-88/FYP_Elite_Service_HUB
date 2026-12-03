@@ -4,7 +4,7 @@ import '../../services/firestore_service.dart';
 import '../../utils/app_strings.dart';
 import '../../utils/image_utils.dart';
 
-class CustomNavBar extends StatelessWidget {
+class CustomNavBar extends StatefulWidget {
   final int selectedIndex;
   final Function(int) onItemTapped;
 
@@ -14,8 +14,13 @@ class CustomNavBar extends StatelessWidget {
     required this.onItemTapped,
   });
 
-  // Routes order: [Home, Inbox, Alerts, Favorites, Profile]
-  final List<String> _routes = const [
+  @override
+  State<CustomNavBar> createState() => _CustomNavBarState();
+}
+
+class _CustomNavBarState extends State<CustomNavBar> {
+  // Routes order: [Home, Inbox, Alerts, Feedback, Profile]
+  static const List<String> _routes = [
     '/home', // 0
     '/message', // 1
     '/notification', // 2
@@ -23,14 +28,22 @@ class CustomNavBar extends StatelessWidget {
     '/profile', // 4
   ];
 
+  final FirestoreService _firestoreService = FirestoreService();
+  late final Stream<int> _unreadMessagesStream =
+      _firestoreService.getTotalUnreadMessagesCount();
+  late final Stream<QuerySnapshot> _notificationsStream =
+      _firestoreService.getNotifications();
+  late final Stream<DocumentSnapshot> _userStream =
+      _firestoreService.getUserStream();
+
   void _navigateToRoute(BuildContext context, int index) {
-    onItemTapped(index);
+    widget.onItemTapped(index);
     Navigator.pushReplacementNamed(context, _routes[index]);
   }
 
   @override
   Widget build(BuildContext context) {
-    final FirestoreService firestoreService = FirestoreService();
+    final selectedIndex = widget.selectedIndex;
 
     return SafeArea(
       top: false,
@@ -68,7 +81,7 @@ class CustomNavBar extends StatelessWidget {
                   ),
                   BottomNavigationBarItem(
                     icon: StreamBuilder<int>(
-                      stream: firestoreService.getTotalUnreadMessagesCount(),
+                      stream: _unreadMessagesStream,
                       builder: (context, snapshot) {
                         int totalUnread = snapshot.data ?? 0;
                         return _buildBadgeIcon(
@@ -81,7 +94,7 @@ class CustomNavBar extends StatelessWidget {
                   ),
                   BottomNavigationBarItem(
                     icon: StreamBuilder<QuerySnapshot>(
-                      stream: firestoreService.getNotifications(),
+                      stream: _notificationsStream,
                       builder: (context, snapshot) {
                         int unreadNotifications = 0;
                         if (snapshot.hasData) {
@@ -98,12 +111,16 @@ class CustomNavBar extends StatelessWidget {
                     label: context.tx('Alerts'),
                   ),
                   BottomNavigationBarItem(
-                    icon: Icon(selectedIndex == 3 ? Icons.favorite : Icons.favorite_border),
-                    label: 'Favorites',
+                    icon: Icon(
+                      selectedIndex == 3
+                          ? Icons.star_rate_rounded
+                          : Icons.star_outline_rounded,
+                    ),
+                    label: context.tx('Feedback'),
                   ),
                   BottomNavigationBarItem(
                     icon: StreamBuilder<DocumentSnapshot>(
-                      stream: firestoreService.getUserStream(),
+                      stream: _userStream,
                       builder: (context, snapshot) {
                         String? profileImage;
                         if (snapshot.hasData && snapshot.data!.exists) {

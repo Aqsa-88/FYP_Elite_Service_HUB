@@ -21,6 +21,8 @@ class _MessageScreenState extends State<MessageScreen> {
   String? _selectedChatId; // For teal border effect
   final TextEditingController _searchController = TextEditingController();
   final FirestoreService _firestoreService = FirestoreService();
+  late final Stream<List<ChatRoomModel>> _chatsStream =
+      _firestoreService.getMyChats();
   final Color primaryColor = const Color(0xFF00675B);
   String get currentUserId => FirebaseAuth.instance.currentUser?.uid ?? '';
 
@@ -59,7 +61,7 @@ class _MessageScreenState extends State<MessageScreen> {
           _buildFilterTabs(),
           Expanded(
             child: StreamBuilder<List<ChatRoomModel>>(
-              stream: _firestoreService.getMyChats(),
+              stream: _chatsStream,
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
                   debugPrint("Error in getMyChats: ${snapshot.error}");
@@ -220,8 +222,8 @@ class _MessageScreenState extends State<MessageScreen> {
       child: Stack(
         children: [
           if (unreadCount > 0)
-            Positioned(
-              left: 0,
+            PositionedDirectional(
+              start: 0,
               top: 20,
               bottom: 20,
               child: Container(
@@ -262,7 +264,9 @@ class _MessageScreenState extends State<MessageScreen> {
               child: Stack(
                 children: [
                   StreamBuilder<DocumentSnapshot>(
-                    stream: _firestoreService.getUserStatus(otherUserId),
+                    stream: otherUserId.trim().isEmpty
+                        ? const Stream.empty()
+                        : _firestoreService.getUserStatus(otherUserId),
                     builder: (context, snapshot) {
                       bool isOnline = false;
                       String? currentProfileImage;

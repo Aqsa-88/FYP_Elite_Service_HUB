@@ -145,6 +145,10 @@ class AppDialogs {
             child: Text('Resend Email', style: GoogleFonts.poppins(fontWeight: FontWeight.w600, color: AppColors.primary)),
           ),
           ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+            ),
             onPressed: () => Navigator.pop(ctx, true),
             child: Text('Proceed', style: GoogleFonts.poppins(color: Colors.white)),
           ),

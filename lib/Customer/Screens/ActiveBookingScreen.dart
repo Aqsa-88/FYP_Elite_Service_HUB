@@ -262,10 +262,11 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
 
   Widget _buildBookingCard(Map<String, dynamic> booking) {
     final status = (booking['bookingStatus'] ?? 'Pending').toString();
-    final isPaid = (booking['paymentStatus'] ?? '').toString().trim().toLowerCase() == 'paid' ||
-        status == 'Active' ||
-        status == 'Completed';
-    final needsPayment = status == 'Pending' || (status == 'Confirmed' && !isPaid);
+    final payLower = (booking['paymentStatus'] ?? '').toString().trim().toLowerCase();
+    final isCashPending = payLower.contains('cash');
+    final isPaid = payLower == 'paid' ||
+        (!isCashPending && (status == 'Active' || status == 'Completed'));
+    final needsPayment = status == 'Pending' || (status == 'Confirmed' && !isPaid && !isCashPending);
     final imageStr = booking['serviceImage'] ?? '';
     
     return Card(
@@ -392,6 +393,8 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                         'title': booking['title'],
                         'price': booking['price'],
                         'providerId': booking['providerId'],
+                        if (booking['frequency'] != null) 'frequency': booking['frequency'],
+                        if (booking['frequencyDiscount'] != null) 'frequencyDiscount': booking['frequencyDiscount'],
                       });
                     },
                   ),
@@ -409,7 +412,7 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                     includeInvoice: false,
                     includeComplaint: status == 'Confirmed',
                   ),
-                ] else if (status == 'Active' || (status == 'Confirmed' && isPaid)) ...[
+                ] else if (status == 'Active' || (status == 'Confirmed' && (isPaid || isCashPending))) ...[
                   _cardActionBtn(
                     label: 'View Details',
                     color: AppColors.primary,

@@ -45,8 +45,19 @@ class _MyActiveServiceScreenState extends State<MyActiveServiceScreen> {
               style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade700),
               onPressed: () async {
                 Navigator.pop(context);
-                await FirestoreService().deactivateService(service.id);
-                if (mounted) _showDeactivateSuccess(this.context);
+                try {
+                  await FirestoreService().deactivateService(service.id);
+                  if (mounted) _showDeactivateSuccess(this.context);
+                } catch (e) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(this.context).showSnackBar(
+                      SnackBar(
+                        content: Text('Failed to deactivate: $e'),
+                        backgroundColor: Colors.red,
+                      ),
+                    );
+                  }
+                }
               },
               child: const Text("Yes, Deactivate", style: TextStyle(color: Colors.white)),
             ),
@@ -114,13 +125,16 @@ class _MyActiveServiceScreenState extends State<MyActiveServiceScreen> {
                     return const Center(child: Text("No services found."));
                   }
 
-                  // Filter to show ONLY Active/Approved services
+                  // Filter to show ONLY live Active & Approved services
                   final activeServices = snapshot.data!
-                      .where((s) =>
-                          (s.approvedStatus == 'Approved' || s.approvedStatus == 'Active') &&
-                          (_searchQuery.isEmpty ||
-                              s.title.toLowerCase().contains(_searchQuery) ||
-                              s.categoryId.toLowerCase().contains(_searchQuery)))
+                      .where((s) {
+                        final st = (s.approvedStatus ?? '').trim().toLowerCase();
+                        final isLive = s.isActive && (st == 'approved' || st == 'active');
+                        return isLive &&
+                            (_searchQuery.isEmpty ||
+                                s.title.toLowerCase().contains(_searchQuery) ||
+                                s.categoryId.toLowerCase().contains(_searchQuery));
+                      })
                       .toList();
 
                   if (activeServices.isEmpty) {

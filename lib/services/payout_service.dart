@@ -71,7 +71,7 @@ class PayoutService {
     return _firestore
         .collection('payout_requests')
         .where('providerId', isEqualTo: user.uid)
-        .limit(50)
+        .limit(500)
         .snapshots()
         .map((snap) {
       final list = snap.docs.map((d) => {'id': d.id, ...d.data()}).toList();
@@ -118,16 +118,16 @@ class PayoutService {
       throw Exception('Please enter a valid mobile wallet or IBAN number.');
     }
 
-    // Re-verify live server earnings and block concurrent Pending requests
+    // Re-verify live server earnings across full user ledger and block concurrent Pending requests
     final txSnap = await _firestore
         .collection('transactions')
         .where('providerId', isEqualTo: user.uid)
-        .limit(50)
+        .limit(500)
         .get();
     final payoutSnap = await _firestore
         .collection('payout_requests')
         .where('providerId', isEqualTo: user.uid)
-        .limit(50)
+        .limit(500)
         .get();
 
     final existingPayouts = payoutSnap.docs.map((d) => d.data()).toList();
@@ -153,7 +153,8 @@ class PayoutService {
       totalEarned: liveEarned,
       payouts: existingPayouts,
     );
-    if (amount > liveSummary.available + 0.01) {
+    final wholeAmount = amount.floorToDouble();
+    if (wholeAmount < minimumPayoutPkr || wholeAmount > liveSummary.available + 0.01) {
       throw Exception(
         'Requested amount exceeds verified balance (PKR ${liveSummary.available.toStringAsFixed(0)}).',
       );
@@ -168,7 +169,7 @@ class PayoutService {
     await _firestore.collection('payout_requests').add({
       'providerId': user.uid,
       'providerName': providerName,
-      'amount': double.parse(amount.toStringAsFixed(0)),
+      'amount': wholeAmount,
       'method': method,
       'accountTitle': cleanTitle,
       'accountNumber': cleanNumber,

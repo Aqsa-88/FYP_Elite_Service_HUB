@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'services/auth_service.dart';
 import 'theme/app_theme.dart';
@@ -15,15 +16,16 @@ class _SelectRolePageState extends State<SelectRolePage> {
   bool _isLoading = false;
 
   Future<void> _handleRoleSelection(String role) async {
-    final args =
-        ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
+    final rawArgs = ModalRoute.of(context)?.settings.arguments;
+    final args = rawArgs is Map<String, dynamic> ? rawArgs : null;
+    final signedInUser = FirebaseAuth.instance.currentUser;
 
-    if (args == null) {
+    if (args == null && signedInUser == null) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Error: No signup data found')),
+          const SnackBar(content: Text('Please enter your account details first.')),
         );
-        Navigator.pop(context); // Go back to signup
+        Navigator.pushReplacementNamed(context, '/signup');
       }
       return;
     }
@@ -33,18 +35,21 @@ class _SelectRolePageState extends State<SelectRolePage> {
     });
 
     try {
-      if (args['completeProfileOnly'] == true) {
+      if (args?['completeProfileOnly'] == true || (args == null && signedInUser != null)) {
+        final uid = args?['uid']?.toString() ?? signedInUser!.uid;
+        final email = args?['email']?.toString() ?? (signedInUser?.email ?? '');
+        final name = args?['name']?.toString() ?? (signedInUser?.displayName ?? '');
         await _authService.completeExistingUserProfile(
-          uid: args['uid']?.toString() ?? '',
-          name: args['name']?.toString() ?? '',
-          email: args['email']?.toString() ?? '',
+          uid: uid,
+          name: name,
+          email: email,
           role: role,
         );
       } else {
-        final name = args['name'];
-        final email = args['email'];
-        final password = args['password'];
-        final phone = args['phone'];
+        final name = args!['name']?.toString() ?? '';
+        final email = args['email']?.toString() ?? '';
+        final password = args['password']?.toString() ?? '';
+        final phone = args['phone']?.toString() ?? '';
 
         // 1. Create User & Save Data using AuthService
         await _authService.signUp(

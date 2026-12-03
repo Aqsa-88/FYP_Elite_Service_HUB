@@ -75,6 +75,7 @@ void main() async {
   await ThemeController.init();
   await LocaleController.init();
   await CartService.instance.init();
+  await AuthService.hydrateLoginGuard();
 
   runApp(const MyApp());
 }

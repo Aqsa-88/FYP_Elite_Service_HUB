@@ -27,7 +27,8 @@ class _ActivationServiceScreenState extends State<ActivationServiceScreen> {
       return const Scaffold(body: Center(child: Text("Please Login")));
     }
 
-    final argService = widget.service ?? (ModalRoute.of(context)?.settings.arguments as ServiceModel?);
+    final rawArgs = ModalRoute.of(context)?.settings.arguments;
+    final argService = widget.service ?? (rawArgs is ServiceModel ? rawArgs : null);
 
     return Scaffold(
       backgroundColor: AppTheme.scaffoldColor(context),
@@ -41,10 +42,8 @@ class _ActivationServiceScreenState extends State<ActivationServiceScreen> {
           final services = snapshot.data ?? [];
           final target = argService ??
               services.firstWhere(
-                (s) => !s.isActive || (s.approvedStatus ?? '').toLowerCase() != 'approved',
-                orElse: () => services.isNotEmpty
-                    ? services.first
-                    : ServiceModel(
+                (s) => !s.isActive && (s.approvedStatus ?? '').trim().toLowerCase() != 'approved',
+                orElse: () => ServiceModel(
                         id: '',
                         title: '',
                         description: '',
@@ -56,7 +55,15 @@ class _ActivationServiceScreenState extends State<ActivationServiceScreen> {
               );
 
           if (target.id.isEmpty) {
-            return const Center(child: Text("No services found. Add a service first."));
+            return const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text(
+                  "All of your services are already active and approved!",
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            );
           }
 
           return SingleChildScrollView(
@@ -69,7 +76,7 @@ class _ActivationServiceScreenState extends State<ActivationServiceScreen> {
                 const SizedBox(height: 36),
                 AnimatedButton(
                   onPressed: _sending
-                      ? () {}
+                      ? null
                       : () async {
                           setState(() => _sending = true);
                           try {

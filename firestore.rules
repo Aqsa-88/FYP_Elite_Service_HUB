@@ -22,9 +22,13 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isSignedIn() && (
+      return isActiveUser() && (
         request.auth.token.get('admin', false) == true || (
           hasUserProfile() &&
+          currentUserData().role.lower() == 'admin'
+        )
+      ) && (
+        !hasUserProfile() || (
           currentUserData().role.lower() == 'admin' &&
           currentUserData().get('isSuspended', false) != true
         )
@@ -53,15 +57,24 @@ service cloud.firestore {
         request.auth.uid == userId &&
         request.resource.data.uid == request.auth.uid &&
         request.resource.data.role in ['Customer', 'ServiceProvider', 'Service Provider'] &&
-        request.resource.data.get('isSuspended', false) == false
+        request.resource.data.get('isSuspended', false) == false &&
+        request.resource.data.get('walletBalance', 0) == 0 &&
+        request.resource.data.get('referralClaimed', false) == false &&
+        request.resource.data.get('kycStatus', 'None') in ['None', 'Pending']
       );
       allow update: if isAdmin() || (
         isActiveUser() &&
         request.auth.uid == userId &&
-        request.resource.data.role == resource.data.role &&
+        (
+          request.resource.data.role == resource.data.role ||
+          (
+            !(resource.data.get('role', '') in ['Customer', 'ServiceProvider', 'Service Provider', 'Admin', 'admin']) &&
+            request.resource.data.role in ['Customer', 'ServiceProvider']
+          )
+        ) &&
         request.resource.data.get('isSuspended', false) == resource.data.get('isSuspended', false) &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'name', 'phone', 'profileImage', 'isOnline', 'lastSeen', 'favorites',
+          'name', 'phone', 'profileImage', 'isOnline', 'lastSeen', 'favorites', 'role',
           'kycCnicLast4', 'kycSkillTitle', 'kycDocBase64', 'kycSubmittedAt',
           'kycStatus', 'portfolioImages',
           'walletBalance', 'referralClaimed', 'referredByCode'
@@ -70,7 +83,18 @@ service cloud.firestore {
           !request.resource.data.diff(resource.data).affectedKeys().hasAny(['walletBalance']) || (
             request.resource.data.walletBalance is number &&
             request.resource.data.walletBalance >= 0 &&
-            request.resource.data.walletBalance <= resource.data.get('walletBalance', 0) + 200
+            (
+              // Spending wallet balance at checkout (decrease or unchanged)
+              request.resource.data.walletBalance <= resource.data.get('walletBalance', 0) ||
+              // One-time PKR 200 referral bonus ONLY when referralClaimed flips false -> true with code
+              (
+                resource.data.get('referralClaimed', false) == false &&
+                request.resource.data.referralClaimed == true &&
+                request.resource.data.get('referredByCode', '') is string &&
+                request.resource.data.get('referredByCode', '').matches('^ELITE-[A-Z0-9]{4,12}$') &&
+                request.resource.data.walletBalance == resource.data.get('walletBalance', 0) + 200
+              )
+            )
           )
         ) &&
         (
@@ -174,8 +198,18 @@ service cloud.firestore {
          request.resource.data.get('boost_days', 0) in [0, 7, 15, 30]) &&
         (request.resource.data.get('requested_boost_days', 0) == null ||
          request.resource.data.get('requested_boost_days', 0) in [0, 7, 15, 30]) &&
-        (request.resource.data.get('is_featured', false) == false ||
-         resource.data.approved_status in ['Approved', 'Active']) &&
+        (request.resource.data.get('is_featured', false) == false || (
+          resource.data.approved_status in ['Approved', 'Active'] &&
+          (
+            request.resource.data.get('is_featured', false) == resource.data.get('is_featured', false) ||
+            (
+              request.resource.data.get('last_boost_tx_id', '') is string &&
+              request.resource.data.get('last_boost_tx_id', '') != '' &&
+              getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.last_boost_tx_id)).data.providerId == request.auth.uid &&
+              getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.last_boost_tx_id)).data.amount in ['500', '1000', '2500']
+            )
+          )
+        )) &&
         (
           // Standard edit / boost / activation request keeping current approval state
           (request.resource.data.approved_status == resource.data.approved_status &&
@@ -190,13 +224,18 @@ service cloud.firestore {
            request.resource.data.is_active == false)
         )
       ) || (
-        // Rating-only update triggered on Customer feedback submission (non-owner only, 0..5 bounded)
+        // Rating-only update tied strictly to a real Customer Feedback document for this service
         isActiveUser() &&
         resource.data.provider_id != request.auth.uid &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rating']) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rating', 'last_feedback_id']) &&
         request.resource.data.rating is number &&
         request.resource.data.rating >= 0 &&
-        request.resource.data.rating <= 5
+        request.resource.data.rating <= 5 &&
+        request.resource.data.get('last_feedback_id', '') is string &&
+        request.resource.data.get('last_feedback_id', '') != '' &&
+        exists(/databases/$(database)/documents/feedbacks/$(request.resource.data.last_feedback_id)) &&
+        get(/databases/$(database)/documents/feedbacks/$(request.resource.data.last_feedback_id)).data.customer_id == request.auth.uid &&
+        get(/databases/$(database)/documents/feedbacks/$(request.resource.data.last_feedback_id)).data.service_id == serviceId
       );
       allow delete: if isAdmin() || (isActiveUser() && resource.data.provider_id == request.auth.uid);
     }
@@ -219,25 +258,44 @@ service cloud.firestore {
       );
       allow update: if isAdmin() || (
         isActiveUser() &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'bookingStatus', 'jobStage', 'startOtp', 'otpVerified',
-          'completedAt', 'warrantyExpiresAt', 'scheduledDate', 'scheduledTime',
-          'isRescheduled', 'rescheduledAt',
-          'paymentStatus', 'paymentMethod', 'transactionRef', 'senderAccount', 'paidAt',
-          'promoCode', 'discountAmount', 'frequencyDiscount', 'walletDiscount', 'tipAmount',
-          'extraQuoteNote', 'extraQuoteAmount', 'extraQuoteStatus', 'reworkClaimed'
-        ]) &&
         request.resource.data.get('promoCode', '') is string &&
         request.resource.data.get('promoCode', '').size() <= 24 &&
         (
-          (resource.data.userId == request.auth.uid && (
+          (resource.data.userId == request.auth.uid &&
+           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+             'bookingStatus', 'scheduledDate', 'scheduledTime',
+             'isRescheduled', 'rescheduledAt',
+             'paymentStatus', 'paymentMethod', 'transactionRef', 'senderAccount', 'paidAt',
+             'promoCode', 'discountAmount', 'frequencyDiscount', 'walletDiscount', 'tipAmount',
+             'extraQuoteStatus', 'reworkClaimed'
+           ]) &&
+           (
+             !request.resource.data.diff(resource.data).affectedKeys().hasAny(['tipAmount']) ||
+             resource.data.bookingStatus == 'Completed'
+           ) && (
             request.resource.data.bookingStatus == resource.data.bookingStatus ||
             (resource.data.bookingStatus in ['Pending', 'Confirmed'] &&
              resource.data.get('paymentStatus', '') != 'Paid' &&
              request.resource.data.bookingStatus == 'Active') ||
             (resource.data.bookingStatus in ['Pending', 'Confirmed', 'Active'] && request.resource.data.bookingStatus == 'Cancelled')
           )) ||
-          (resource.data.providerId == request.auth.uid && (
+          (resource.data.providerId == request.auth.uid &&
+           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+             'bookingStatus', 'jobStage', 'startOtp', 'otpVerified',
+             'completedAt', 'warrantyExpiresAt',
+             'extraQuoteNote', 'extraQuoteAmount', 'extraQuoteStatus',
+             'paymentStatus', 'paidAt'
+           ]) &&
+           (
+             !request.resource.data.diff(resource.data).affectedKeys().hasAny(['extraQuoteStatus']) ||
+             request.resource.data.get('extraQuoteStatus', '') != 'Approved' ||
+             resource.data.get('extraQuoteStatus', '') == 'Approved'
+           ) &&
+           (
+             !request.resource.data.diff(resource.data).affectedKeys().hasAny(['paymentStatus', 'paidAt']) ||
+             (resource.data.get('paymentMethod', '') == 'Cash on Service' &&
+              request.resource.data.bookingStatus == 'Completed')
+           ) && (
             request.resource.data.bookingStatus == resource.data.bookingStatus ||
             (resource.data.bookingStatus == 'Pending' && request.resource.data.bookingStatus in ['Confirmed', 'Cancelled']) ||
             (resource.data.bookingStatus in ['Confirmed', 'Active'] && request.resource.data.bookingStatus in ['Completed', 'Cancelled'])
@@ -287,7 +345,19 @@ service cloud.firestore {
            get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.userId == request.auth.uid &&
            (
              get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.price == request.resource.data.amount ||
-             (request.resource.data.grossAmount is number && request.resource.data.grossAmount >= 0)
+             (
+               request.resource.data.grossAmount is number &&
+               (
+                 request.resource.data.grossAmount > 0 ||
+                 (
+                   request.resource.data.grossAmount == 0 &&
+                   (
+                     getAfter(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.get('walletDiscount', 0) > 0 ||
+                     getAfter(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.get('discountAmount', 0) > 0
+                   )
+                 )
+               )
+             )
            )) ||
           // Customer post-completion Tip to Provider (0% commission, 100% provider share)
           (request.resource.data.get('isTip', false) == true &&

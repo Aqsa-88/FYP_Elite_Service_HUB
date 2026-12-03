@@ -90,12 +90,16 @@ class WhatsAppMessageBubble extends StatelessWidget {
             children: [
               const Icon(Icons.call_rounded, size: 15, color: Color(0xFF00675B)),
               const SizedBox(width: 6),
-              Text(
-                '${message.text} • ${ChatFormatters.formatMessageTime(message.timestamp)}',
-                style: GoogleFonts.poppins(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.textColor(context),
+              Flexible(
+                child: Text(
+                  '${message.text} • ${ChatFormatters.formatMessageTime(message.timestamp)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.poppins(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.textColor(context),
+                  ),
                 ),
               ),
             ],

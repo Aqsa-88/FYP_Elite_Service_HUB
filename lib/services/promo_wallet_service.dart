@@ -72,9 +72,11 @@ class PromoWalletService {
       return (
         discountAmount: discount,
         code: cleaned,
-        message: type == 'flat'
-            ? 'PKR ${discount.toStringAsFixed(0)} promo applied!'
-            : '${val.toStringAsFixed(0)}% promo applied!',
+        message: discount <= 0
+            ? 'This promo code yields no discount.'
+            : (type == 'flat'
+                ? 'PKR ${discount.toStringAsFixed(0)} promo applied!'
+                : '${val.toStringAsFixed(0)}% promo applied!'),
         isValid: discount > 0,
         firstOrderOnly: firstOnly,
       );
@@ -126,7 +128,13 @@ class PromoWalletService {
         promoDoc: doc,
       );
     } catch (_) {
-      return resolvePromoFromData(rawCode: cleaned, grossAmount: grossAmount);
+      return (
+        discountAmount: 0.0,
+        code: cleaned,
+        message: 'Unable to verify promo code right now. Check connection and try again.',
+        isValid: false,
+        firstOrderOnly: false,
+      );
     }
   }
 
@@ -136,13 +144,21 @@ class PromoWalletService {
     final doc = await _firestore.collection('users').doc(user.uid).get();
     final data = doc.data() ?? {};
     final bal = double.tryParse((data['walletBalance'] ?? 0).toString()) ?? 0.0;
+    // Publish caller's deterministic referral code on public_profiles for real friend code verification
+    if (user.uid.length >= 6) {
+      final code = 'ELITE-${user.uid.substring(0, 6).toUpperCase()}';
+      _firestore.collection('public_profiles').doc(user.uid).set(
+        {'referralCode': code},
+        SetOptions(merge: true),
+      ).catchError((_) {});
+    }
     return (
       walletBalance: bal < 0 ? 0.0 : bal,
       referralClaimed: data['referralClaimed'] == true,
     );
   }
 
-  /// Credits PKR 200 one-time referral bonus to Customer wallet.
+  /// Credits PKR 200 one-time referral bonus after verifying an existing friend's referralCode.
   Future<double> claimReferralCredit(String rawCode) async {
     final user = _firebaseAuth.currentUser;
     if (user == null) throw Exception('Please sign in first.');
@@ -151,28 +167,41 @@ class PromoWalletService {
       throw Exception('Enter a valid friend referral code (e.g. ELITE-ABC123), not your own.');
     }
 
-    final userRef = _firestore.collection('users').doc(user.uid);
-    final snap = await userRef.get();
-    final data = snap.data() ?? {};
-    if (data['referralClaimed'] == true) {
-      throw Exception('Referral bonus has already been claimed on this account.');
+    final refMatches = await _firestore
+        .collection('public_profiles')
+        .where('referralCode', isEqualTo: cleaned)
+        .limit(1)
+        .get();
+    if (refMatches.docs.isEmpty || refMatches.docs.first.id == user.uid) {
+      throw Exception('Referral code not found. Ask a registered friend for their active ELITE code.');
     }
-    final currentBal = double.tryParse((data['walletBalance'] ?? 0).toString()) ?? 0.0;
-    final nextBal = currentBal + referralRewardPkr;
 
-    await userRef.update({
-      'walletBalance': nextBal,
-      'referralClaimed': true,
-      'referredByCode': cleaned,
+    final userRef = _firestore.collection('users').doc(user.uid);
+    return _firestore.runTransaction<double>((tx) async {
+      final snap = await tx.get(userRef);
+      final data = snap.data() ?? {};
+      if (data['referralClaimed'] == true) {
+        throw Exception('Referral bonus has already been claimed on this account.');
+      }
+      final currentBal = double.tryParse((data['walletBalance'] ?? 0).toString()) ?? 0.0;
+      final safeCurrent = currentBal < 0 ? 0.0 : currentBal;
+      final nextBal = safeCurrent + referralRewardPkr;
+
+      tx.update(userRef, {
+        'walletBalance': nextBal,
+        'referralClaimed': true,
+        'referredByCode': cleaned,
+      });
+      return nextBal;
     });
-    return nextBal;
   }
 
-  /// Sends a 100% provider-share Tip / Bonus on a Completed booking (0% platform commission).
+  /// Sends a verified 100% provider-share Tip on a Completed booking using Customer Wallet Credit or Payment Ref.
   Future<void> sendProviderTip({
     required String bookingId,
     required double amount,
-    String method = 'Wallet / Card Tip',
+    String method = 'Wallet Credit',
+    String? transactionRef,
   }) async {
     final user = _firebaseAuth.currentUser;
     if (user == null) throw Exception('User not signed in.');
@@ -190,27 +219,57 @@ class PromoWalletService {
     }
 
     final existingTip = double.tryParse((bData['tipAmount'] ?? 0).toString()) ?? 0.0;
+    if (existingTip + amount > 10000) {
+      throw Exception('Maximum combined tip of PKR 10,000 per booking reached.');
+    }
+
+    final useWallet = method.toLowerCase().contains('wallet');
+    final cleanRef = (transactionRef ?? '').trim();
+    if (!useWallet && !AppValidators.isValidTransactionId(cleanRef)) {
+      throw Exception('Enter a valid 6-24 character payment Transaction ID (TID) or pay via Wallet Credit.');
+    }
+
+    if (useWallet) {
+      final wallet = await getWalletState();
+      if (wallet.walletBalance < amount) {
+        throw Exception('Insufficient Wallet balance (PKR ${wallet.walletBalance.toStringAsFixed(0)}). Use TID or top up Wallet.');
+      }
+    }
+
     final providerId = (bData['providerId'] ?? '').toString();
     final serviceTitle = (bData['title'] ?? 'Service').toString();
 
-    await bookingRef.update({'tipAmount': existingTip + amount});
+    final batch = _firestore.batch();
+    if (useWallet) {
+      batch.update(_firestore.collection('users').doc(user.uid), {
+        'walletBalance': FieldValue.increment(-amount),
+      });
+    }
+    batch.update(bookingRef, {'tipAmount': existingTip + amount});
 
-    await _firestoreService.saveTransaction(TransactionModel(
-      id: '',
-      title: 'Provider Tip ($method): $serviceTitle',
-      amount: amount.toStringAsFixed(0),
-      timestamp: DateTime.now(),
-      status: 'Completed',
-      userId: user.uid,
-      providerId: providerId,
-      bookingId: bookingId,
-      grossAmount: amount,
-      platformFee: 0.0,
-      providerEarning: amount,
-      commissionRate: 0.0,
-      isTip: true,
-      paymentMethod: method,
-    ));
+    final txDoc = _firestore.collection('transactions').doc();
+    batch.set(
+      txDoc,
+      TransactionModel(
+        id: txDoc.id,
+        title: 'Provider Tip ($method): $serviceTitle',
+        amount: amount.toStringAsFixed(0),
+        timestamp: DateTime.now(),
+        status: 'Completed',
+        userId: user.uid,
+        providerId: providerId,
+        bookingId: bookingId,
+        grossAmount: amount,
+        platformFee: 0.0,
+        providerEarning: amount,
+        commissionRate: 0.0,
+        isTip: true,
+        paymentMethod: method,
+        transactionRef: useWallet ? 'WALLET-TIP-${DateTime.now().millisecondsSinceEpoch}' : cleanRef,
+      ).toJson(),
+    );
+
+    await batch.commit();
 
     if (providerId.isNotEmpty) {
       await _firestoreService.sendNotification(

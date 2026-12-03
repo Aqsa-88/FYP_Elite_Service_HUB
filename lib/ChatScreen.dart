@@ -39,6 +39,8 @@ class _ChatScreenState extends State<ChatScreen> {
   final ScrollController _scrollController = ScrollController();
 
   String? _chatRoomId;
+  bool _initFailed = false;
+  String? _initError;
   String? _liveReceiverImage;
   StreamSubscription? _messageSubscription;
   bool _sendingAttachment = false;
@@ -79,7 +81,14 @@ class _ChatScreenState extends State<ChatScreen> {
   void _initChatRoom() async {
     try {
       final roomId = await _ensureChatRoom();
-      if (roomId == null || !mounted) return;
+      if (!mounted) return;
+      if (roomId == null) {
+        setState(() {
+          _initFailed = true;
+          _initError = 'Cannot open chat with this account.';
+        });
+        return;
+      }
       _firestoreService.markAsRead(roomId);
       _messageSubscription = _firestoreService.getMessages(roomId).listen((messages) {
         if (mounted) {
@@ -91,6 +100,12 @@ class _ChatScreenState extends State<ChatScreen> {
       });
     } catch (e) {
       debugPrint("Error initializing chat: $e");
+      if (mounted) {
+        setState(() {
+          _initFailed = true;
+          _initError = 'Unable to open chat right now.';
+        });
+      }
     }
   }
 
@@ -271,7 +286,9 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
         titleSpacing: 0,
         title: StreamBuilder<DocumentSnapshot>(
-          stream: _firestoreService.getUserStatus(widget.receiverId),
+          stream: widget.receiverId.trim().isEmpty
+              ? const Stream.empty()
+              : _firestoreService.getUserStatus(widget.receiverId),
           builder: (context, snapshot) {
             final data = snapshot.data?.data() as Map<String, dynamic>?;
             final isOnline = data?['isOnline'] == true;
@@ -372,7 +389,30 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
           if (_sendingAttachment) const LinearProgressIndicator(minHeight: 2),
           Expanded(
-            child: _chatRoomId == null
+            child: _initFailed
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.error_outline, size: 44, color: Colors.grey[500]),
+                          const SizedBox(height: 10),
+                          Text(
+                            _initError ?? 'Unable to open chat.',
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.poppins(fontSize: 13.5, color: Colors.grey[600]),
+                          ),
+                          const SizedBox(height: 14),
+                          ElevatedButton(
+                            onPressed: () => Navigator.pop(context),
+                            child: const Text('Go Back'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : _chatRoomId == null
                 ? const Center(child: CircularProgressIndicator())
                 : StreamBuilder<List<MessageModel>>(
                     stream: _firestoreService.getMessages(_chatRoomId!),

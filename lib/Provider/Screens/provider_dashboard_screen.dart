@@ -25,6 +25,21 @@ class ProviderDashboardScreen extends StatefulWidget {
 
 class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
   int _selectedIndex = 0;
+  final FirestoreService _firestoreService = FirestoreService();
+  String? _cachedUid;
+  late Stream<List<ServiceModel>> _servicesStream;
+  late Stream<List<Map<String, dynamic>>> _bookingsStream;
+  late Stream<List<TransactionModel>> _transactionsStream;
+  late Stream<List<Complaint>> _complaintsStream;
+
+  void _ensureStreams(String uid) {
+    if (_cachedUid == uid) return;
+    _cachedUid = uid;
+    _servicesStream = _firestoreService.getProviderServices(uid);
+    _bookingsStream = _firestoreService.getProviderBookings();
+    _transactionsStream = _firestoreService.getTransactions();
+    _complaintsStream = _firestoreService.getProviderComplaints(providerId: uid);
+  }
 
   void _onItemTapped(int index) {
     setState(() {
@@ -51,9 +66,10 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
     if (user == null) {
       return const Scaffold(body: Center(child: Text("Please Login")));
     }
+    _ensureStreams(user.uid);
 
     return StreamBuilder<List<ServiceModel>>(
-      stream: FirestoreService().getProviderServices(user.uid),
+      stream: _servicesStream,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return Scaffold(
@@ -70,16 +86,19 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
         final isLoading = snapshot.connectionState == ConnectionState.waiting;
 
         return StreamBuilder<List<Map<String, dynamic>>>(
-          stream: FirestoreService().getProviderBookings(),
+          stream: _bookingsStream,
           builder: (context, bookingSnapshot) {
             final bookingCount = bookingSnapshot.data?.length ?? 0;
 
             return StreamBuilder<List<TransactionModel>>(
-              stream: FirestoreService().getTransactions(),
+              stream: _transactionsStream,
               builder: (context, transactionSnapshot) {
                 return StreamBuilder<List<Complaint>>(
-                  stream: FirestoreService().getProviderComplaints(providerId: user.uid),
+                  stream: _complaintsStream,
                   builder: (context, complaintSnapshot) {
+                    final hasSecondarySyncError = bookingSnapshot.hasError ||
+                        transactionSnapshot.hasError ||
+                        complaintSnapshot.hasError;
                     final complaints = complaintSnapshot.data ?? [];
                     final transactions = transactionSnapshot.data ?? [];
                     final bookings = bookingSnapshot.data ?? [];
@@ -100,13 +119,20 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                       user.uid,
                     );
                     final reviewServices = services
-                        .where((s) => s.approvedStatus != 'Approved')
+                        .where((s) => s.approvedStatus != 'Approved' && s.approvedStatus != 'Active')
                         .take(2)
                         .toList();
 
                     // Calculate Counts
                     final pendingServicesCount = services.where((s) => s.approvedStatus == 'Pending').length;
-                    final activeServicesCount = services.where((s) => s.approvedStatus == 'Approved').length;
+                    final activeServicesCount = services
+                        .where(
+                          (s) =>
+                              s.isActive &&
+                              (s.approvedStatus == 'Approved' ||
+                                  s.approvedStatus == 'Active'),
+                        )
+                        .length;
 
                     final fgColor = AppTheme.textColor(context);
                     final isDark = AppTheme.isDark(context);
@@ -209,6 +235,21 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 const EmailVerificationBanner(),
+                                if (hasSecondarySyncError)
+                                  Container(
+                                    width: double.infinity,
+                                    margin: const EdgeInsets.only(bottom: 10),
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                    decoration: BoxDecoration(
+                                      color: Colors.orange.withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(color: Colors.orange.withValues(alpha: 0.45)),
+                                    ),
+                                    child: const Text(
+                                      "Some live counts couldn't sync completely. Pull or navigate back to retry.",
+                                      style: TextStyle(fontSize: 12, color: Colors.deepOrange),
+                                    ),
+                                  ),
 
                                 // Tiles
                                 _buildCompactStatTile(
@@ -259,7 +300,11 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                         ),
 
                         // --- Earnings Analytics Overview Card (GAP 23) ---
-                        _buildEarningsAnalyticsCard(totalEarnings, bookingCount),
+                        _buildEarningsAnalyticsCard(
+                          totalEarnings,
+                          transactions,
+                          user.uid,
+                        ),
                         ProviderWalletPayoutCard(totalEarnings: totalEarnings),
 
                         const SizedBox(height: 25),
@@ -524,9 +569,31 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
         route,
       );
 
-  Widget _buildEarningsAnalyticsCard(double totalEarnings, int bookingCount) {
-    final grossVolume = totalEarnings > 0 ? (totalEarnings / 0.9) : 0.0;
-    final platformFee = grossVolume * 0.1;
+  Widget _buildEarningsAnalyticsCard(
+    double totalEarnings,
+    List<TransactionModel> transactions,
+    String uid,
+  ) {
+    double grossVolume = 0.0;
+    double platformFee = 0.0;
+    for (final t in transactions) {
+      if (t.providerId != uid || t.status.trim().toLowerCase() != 'completed') {
+        continue;
+      }
+      final titleLower = t.title.toLowerCase();
+      if (titleLower.contains('ad boost') || titleLower.contains('boost')) {
+        continue;
+      }
+      final g = t.grossAmount ?? AppValidators.parsePositivePrice(t.amount) ?? 0.0;
+      grossVolume += g;
+      final isTipTx =
+          t.isTip ||
+          (t.commissionRate != null && t.commissionRate == 0) ||
+          titleLower.contains('tip');
+      if (!isTipTx) {
+        platformFee += t.platformFee ?? (g * 0.1);
+      }
+    }
 
     return Container(
       margin: const EdgeInsets.only(top: 14),
@@ -694,20 +761,27 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: const [
-                Text(
-                  "Disputes & Complaints",
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                ),
-                SizedBox(height: 3),
-                Text(
-                  "Customer claims & reports",
-                  style: TextStyle(color: Colors.grey, fontSize: 11),
-                ),
-              ],
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    "Disputes & Complaints",
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                  SizedBox(height: 3),
+                  Text(
+                    "Customer claims & reports",
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: Colors.grey, fontSize: 11),
+                  ),
+                ],
+              ),
             ),
+            const SizedBox(width: 8),
             InkWell(
               onTap: onTap,
               child: Container(

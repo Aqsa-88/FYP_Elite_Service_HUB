@@ -12,6 +12,7 @@ import 'package:elite_services_hub/models/complaint.dart';
 import 'package:elite_services_hub/constants/app_categories.dart';
 import 'package:elite_services_hub/utils/validators.dart';
 import 'package:elite_services_hub/services/infra_readiness_service.dart';
+import 'package:elite_services_hub/services/job_lifecycle_service.dart';
 import 'package:elite_services_hub/services/promo_wallet_service.dart';
 import 'package:flutter/foundation.dart';
 
@@ -198,29 +199,48 @@ class FirestoreService {
       );
     }
 
-    final expiresAt = DateTime.now().add(Duration(days: days));
-    await svcRef.update({
+    final now = DateTime.now();
+    DateTime baseDate = now;
+    final rawPrevExpiry = svcData['boost_expires_at'];
+    if (svcData['is_featured'] == true && rawPrevExpiry != null) {
+      final prevExpiry = rawPrevExpiry is Timestamp
+          ? rawPrevExpiry.toDate()
+          : DateTime.tryParse(rawPrevExpiry.toString());
+      if (prevExpiry != null && prevExpiry.isAfter(now)) {
+        baseDate = prevExpiry; // Extend remaining boost time instead of forfeiting paid days
+      }
+    }
+    final expiresAt = baseDate.add(Duration(days: days));
+    final adminUid = await getAdminUid();
+    final txRef = _firestore.collection('transactions').doc();
+
+    final batch = _firestore.batch();
+    batch.set(
+      txRef,
+      TransactionModel(
+        id: txRef.id,
+        title: 'Ad Boost ($days Days - $paymentMethod): $serviceTitle',
+        amount: amount.toString(),
+        timestamp: DateTime.now(),
+        status: 'Completed',
+        userId: user.uid,
+        providerId: user.uid,
+        grossAmount: amount.toDouble(),
+        platformFee: amount.toDouble(),
+        providerEarning: 0,
+        adminUid: adminUid,
+        paymentMethod: paymentMethod,
+      ).toJson(),
+    );
+    batch.update(svcRef, {
       'is_featured': true,
       'boost_days': days,
       'requested_boost_days': 0,
       'boost_expires_at': Timestamp.fromDate(expiresAt),
+      'last_boost_tx_id': txRef.id,
       'updated_date': FieldValue.serverTimestamp(),
     });
-
-    final adminUid = await getAdminUid();
-    await saveTransaction(TransactionModel(
-      id: '',
-      title: 'Ad Boost ($days Days - $paymentMethod): $serviceTitle',
-      amount: amount.toString(),
-      timestamp: DateTime.now(),
-      status: 'Completed',
-      userId: user.uid,
-      providerId: user.uid,
-      grossAmount: amount.toDouble(),
-      platformFee: amount.toDouble(),
-      providerEarning: 0,
-      adminUid: adminUid,
-    ));
+    await batch.commit();
 
     if (adminUid != null) {
       await sendNotification(
@@ -239,8 +259,13 @@ class FirestoreService {
     if (user == null) throw Exception('User not logged in');
 
     if (service.id.trim().isNotEmpty) {
+      final stLower = (service.approvedStatus ?? '').trim().toLowerCase();
+      final resetToPending = stLower == 'rejected' || stLower == 'inactive' || stLower.isEmpty;
       await _firestore.collection(servicesCollection).doc(service.id).update({
         'activation_requested': true,
+        if (resetToPending) 'approved_status': 'Pending',
+        if (resetToPending) 'is_active': false,
+        if (resetToPending) 'rejection_reason': '',
         'updated_date': FieldValue.serverTimestamp(),
       });
     }
@@ -307,16 +332,12 @@ class FirestoreService {
     );
   }
 
-  /// Server-scalable prefix-token search across `Services.searchKeywords` (`arrayContains`)
+  /// Server-scalable prefix-token search across `Services.searchKeywords` (`arrayContains`) with multi-word matching
   Stream<List<ServiceModel>> searchServicesByKeyword(String query, {int limit = 30}) {
-    final cleaned = query.trim().toLowerCase().split(RegExp(r'[^a-z0-9]+')).firstWhere(
-          (w) => w.length >= 2,
-          orElse: () => '',
-        );
-    if (cleaned.isEmpty) {
+    final token = InfraReadinessService.primarySearchToken(query);
+    if (token.isEmpty) {
       return getAllServices(limit: limit);
     }
-    final token = cleaned.length > 12 ? cleaned.substring(0, 12) : cleaned;
     return _firestore
         .collection(servicesCollection)
         .where('is_active', isEqualTo: true)
@@ -332,7 +353,8 @@ class FirestoreService {
           })
           .where((s) {
             final st = (s.approvedStatus ?? '').trim().toLowerCase();
-            return st == 'approved' || st == 'active';
+            final approved = st == 'approved' || st == 'active';
+            return approved && InfraReadinessService.matchesAllSearchTokens(s, query);
           })
           .toList();
     });
@@ -1073,7 +1095,7 @@ class FirestoreService {
     final query = await _firestore
         .collection('bookings')
         .where('userId', isEqualTo: user.uid)
-        .limit(100)
+        .limit(500)
         .get();
 
     return query.docs.any((doc) {
@@ -1417,7 +1439,7 @@ class FirestoreService {
     final existingTx = await _firestore
         .collection('transactions')
         .where('userId', isEqualTo: user.uid)
-        .limit(50)
+        .limit(500)
         .get();
     final alreadyPaid = existingTx.docs.any(
       (doc) => doc.data()['bookingId'] == bookingId && (doc.data()['status']?.toString().toLowerCase() ?? '') == 'completed',
@@ -1498,10 +1520,15 @@ class FirestoreService {
       });
     }
 
+    final existingOtp = (bData['startOtp'] ?? '').toString().trim();
+    final startOtp = existingOtp.length == 4 ? existingOtp : JobLifecycleService.generateStartOtp();
+
     batch.update(bookingRef, {
       'bookingStatus': 'Active',
       'paymentStatus': effectivePaymentStatus,
       'paymentMethod': method,
+      'startOtp': startOtp,
+      if ((bData['jobStage'] ?? '').toString().trim().isEmpty) 'jobStage': 'Confirmed',
       if (freqDisc > 0) 'frequencyDiscount': freqDisc,
       if (promoRes.isValid) 'promoCode': promoRes.code,
       if (promoRes.isValid) 'discountAmount': promoRes.discountAmount,
@@ -1664,7 +1691,7 @@ class FirestoreService {
 
     final feedbackRef = await _firestore.collection('feedbacks').add(payload);
 
-    await _recalculateServiceRating(feedback.serviceId);
+    await _recalculateServiceRating(feedback.serviceId, lastFeedbackId: feedbackRef.id);
 
     final userData = await getUserData(user?.uid ?? '');
     final customerName = userData?['name'] ?? 'A Customer';
@@ -1681,7 +1708,7 @@ class FirestoreService {
   }
 
   /// Recalculate and persist average star rating on a Service document
-  Future<void> _recalculateServiceRating(String serviceId) async {
+  Future<void> _recalculateServiceRating(String serviceId, {String? lastFeedbackId}) async {
     if (serviceId.trim().isEmpty) return;
     try {
       final serviceFeedbacks = await _firestore
@@ -1697,7 +1724,11 @@ class FirestoreService {
         await _firestore
             .collection(servicesCollection)
             .doc(serviceId)
-            .update({'rating': avg});
+            .update({
+              'rating': avg,
+              if (lastFeedbackId != null && lastFeedbackId.trim().isNotEmpty)
+                'last_feedback_id': lastFeedbackId.trim(),
+            });
       }
     } catch (e) {
       debugPrint("Error updating service rating: $e");
@@ -1716,7 +1747,7 @@ class FirestoreService {
       'rating': clamped,
       'comment': comment.trim(),
     });
-    await _recalculateServiceRating(serviceId);
+    await _recalculateServiceRating(serviceId, lastFeedbackId: feedbackId);
   }
 
   /// Update feedback status / provider reply
@@ -1766,10 +1797,13 @@ class FirestoreService {
 
   /// Stream feedbacks for a provider or all (bounded query)
   Stream<List<FeedbackModel>> getFeedbacks({String? providerId, int limit = 50}) {
+    if (providerId != null && providerId.trim().isEmpty) {
+      return Stream.value([]);
+    }
     Query query = _firestore.collection('feedbacks');
 
     if (providerId != null && providerId.trim().isNotEmpty) {
-      query = query.where('provider_id', isEqualTo: providerId);
+      query = query.where('provider_id', isEqualTo: providerId.trim());
     }
 
     return query.limit(limit).snapshots().map((snapshot) {

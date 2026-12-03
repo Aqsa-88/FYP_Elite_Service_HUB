@@ -14,17 +14,22 @@ const db = admin.firestore();
 exports.syncAdminCustomClaim = onDocumentWritten('users/{userId}', async (event) => {
   const after = event.data?.after?.data();
   const uid = event.params.userId;
-  if (!after) return;
+  const shouldBeAdmin = Boolean(
+    after &&
+    after.isSuspended !== true &&
+    String(after.role || '').trim().toLowerCase() === 'admin'
+  );
 
-  const isAdmin = String(after.role || '').trim().toLowerCase() === 'admin';
-  const userRecord = await admin.auth().getUser(uid);
-  const currentClaim = Boolean(userRecord.customClaims?.admin);
-  if (currentClaim !== isAdmin) {
-    await admin.auth().setCustomUserClaims(uid, {
-      ...(userRecord.customClaims || {}),
-      admin: isAdmin,
-    });
-  }
+  try {
+    const userRecord = await admin.auth().getUser(uid);
+    const currentClaim = Boolean(userRecord.customClaims?.admin);
+    if (currentClaim !== shouldBeAdmin) {
+      await admin.auth().setCustomUserClaims(uid, {
+        ...(userRecord.customClaims || {}),
+        admin: shouldBeAdmin,
+      });
+    }
+  } catch (_) {}
 });
 
 /**
@@ -92,7 +97,8 @@ exports.onServiceWriteIndex = onDocumentWritten('Services/{serviceId}', async (e
 exports.onTransactionCreated = onDocumentCreated('transactions/{txId}', async (event) => {
   const tx = event.data?.data();
   if (!tx || tx.status !== 'Completed') return;
-  if (tx.isTip === true) return; // Tips are 0% platform fee, 100% provider share
+  if (tx.isTip === true || Number(tx.commissionRate) === 0) return; // Tips are 0% platform fee, 100% provider share
+  if (String(tx.title || '').toLowerCase().startsWith('ad boost') || tx.isAdBoost === true) return; // 100% Admin Ad revenue
 
   const gross = Number(tx.grossAmount || tx.amount || 0);
   if (!Number.isFinite(gross) || gross <= 0) return;
@@ -137,12 +143,18 @@ exports.paymentWebhook = onRequest(async (req, res) => {
     return;
   }
 
-  const expected = crypto
+  const rawPayload = req.rawBody
+    ? (Buffer.isBuffer(req.rawBody) ? req.rawBody : Buffer.from(String(req.rawBody)))
+    : Buffer.from(JSON.stringify(req.body || {}));
+
+  const expectedHex = crypto
     .createHmac('sha256', secret)
-    .update(JSON.stringify(req.body || {}))
+    .update(rawPayload)
     .digest('hex');
 
-  if (signature !== expected) {
+  const sigBuf = Buffer.from(String(signature).trim(), 'utf8');
+  const expBuf = Buffer.from(expectedHex, 'utf8');
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
     res.status(403).json({ error: 'Invalid webhook signature' });
     return;
   }
@@ -153,16 +165,62 @@ exports.paymentWebhook = onRequest(async (req, res) => {
     return;
   }
 
-  await db.collection('bookings').doc(String(bookingId)).update({
-    bookingStatus: 'Active',
-    paymentStatus: 'Paid',
-    gatewayVerified: true,
-    gatewayName: String(gateway || 'VerifiedGateway'),
-    transactionRef: String(transactionRef || ''),
-    paidAt: admin.firestore.FieldValue.serverTimestamp(),
+  const cleanBookingId = String(bookingId).trim();
+  const bookingRef = db.collection('bookings').doc(cleanBookingId);
+  const txRef = db.collection('transactions').doc(`gateway_${cleanBookingId}`);
+
+  const result = await db.runTransaction(async (t) => {
+    const bSnap = await t.get(bookingRef);
+    if (!bSnap.exists) {
+      return { notFound: true };
+    }
+    const bData = bSnap.data() || {};
+    if (String(bData.paymentStatus || '') === 'Paid' && bData.gatewayVerified === true) {
+      return { idempotent: true };
+    }
+
+    const gross = Number(String(bData.price || '0').replace(/[^0-9.]/g, '')) || 0;
+    const fee = Math.round(gross * 0.1 * 100) / 100;
+    const providerNet = Math.max(0, Math.round((gross - fee) * 100) / 100);
+    const currentStage = String(bData.bookingStatus || '').trim();
+    const nextStage = currentStage === 'Active' || currentStage === 'Completed'
+      ? currentStage
+      : 'Confirmed';
+
+    t.update(bookingRef, {
+      bookingStatus: nextStage,
+      paymentStatus: 'Paid',
+      gatewayVerified: true,
+      gatewayName: String(gateway || 'VerifiedGateway'),
+      transactionRef: String(transactionRef || ''),
+      paidAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+
+    t.set(txRef, {
+      userId: bData.userId || '',
+      providerId: bData.providerId || '',
+      bookingId: cleanBookingId,
+      title: `Gateway Payment: ${bData.title || 'Service Booking'}`,
+      amount: String(gross),
+      platformFee: fee,
+      providerEarning: providerNet,
+      commissionRate: 0.1,
+      paymentMethod: String(gateway || 'VerifiedGateway'),
+      transactionRef: String(transactionRef || ''),
+      status: 'Completed',
+      verifiedByServer: true,
+      timestamp: admin.firestore.FieldValue.serverTimestamp(),
+    }, { merge: true });
+
+    return { ok: true };
   });
 
-  res.status(200).json({ ok: true });
+  if (result.notFound) {
+    res.status(404).json({ error: 'Booking not found' });
+    return;
+  }
+
+  res.status(200).json({ ok: true, idempotent: Boolean(result.idempotent) });
 });
 
 /**

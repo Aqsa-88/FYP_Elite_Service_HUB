@@ -153,6 +153,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                       itemBuilder: (context, index) {
                         final fb = feedbacks[index];
                         return _FeedbackHoverCard(
+                          key: ValueKey(fb.id),
                           feedback: fb,
                           tealShadow: tealGreenShadow,
                           ratingStars: _buildRatingStars(fb.rating),
@@ -227,6 +228,12 @@ class _ReplyFeedbackDialogState extends State<_ReplyFeedbackDialog> {
         reply: _replyCtrl.text.trim(),
       );
       if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to save reply: $e')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -268,6 +275,7 @@ class _FeedbackHoverCard extends StatefulWidget {
   final VoidCallback onReply;
 
   const _FeedbackHoverCard({
+    super.key,
     required this.feedback,
     required this.tealShadow,
     required this.ratingStars,
@@ -295,28 +303,32 @@ class _FeedbackHoverCardState extends State<_FeedbackHoverCard> {
     String customerName = 'Customer';
     String serviceTitle = 'Service';
 
-    if (widget.feedback.bookingId.trim().isNotEmpty) {
-      final bookingDoc = await FirebaseFirestore.instance
-          .collection('bookings')
-          .doc(widget.feedback.bookingId)
-          .get();
-      if (bookingDoc.exists) {
-        final data = bookingDoc.data();
-        serviceTitle = data?['title'] ?? 'Service';
-        final userId = data?['userId']?.toString() ?? '';
-        if (userId.isNotEmpty) {
-          final userData = await firestoreService.getUserData(userId);
-          customerName = userData?['name'] ?? 'Customer';
+    try {
+      if (widget.feedback.bookingId.trim().isNotEmpty) {
+        final bookingDoc = await FirebaseFirestore.instance
+            .collection('bookings')
+            .doc(widget.feedback.bookingId)
+            .get();
+        if (bookingDoc.exists) {
+          final data = bookingDoc.data();
+          serviceTitle = data?['title']?.toString() ?? 'Service';
+          final userId = data?['userId']?.toString() ?? '';
+          if (userId.isNotEmpty) {
+            final userData = await firestoreService.getUserData(userId);
+            customerName = userData?['name']?.toString() ?? 'Customer';
+          }
+        }
+      } else if (widget.feedback.serviceId.trim().isNotEmpty) {
+        final serviceDoc = await FirebaseFirestore.instance
+            .collection('Services')
+            .doc(widget.feedback.serviceId)
+            .get();
+        if (serviceDoc.exists) {
+          serviceTitle = serviceDoc.data()?['title']?.toString() ?? 'Service';
         }
       }
-    } else if (widget.feedback.serviceId.trim().isNotEmpty) {
-      final serviceDoc = await FirebaseFirestore.instance
-          .collection('Services')
-          .doc(widget.feedback.serviceId)
-          .get();
-      if (serviceDoc.exists) {
-        serviceTitle = serviceDoc.data()?['title'] ?? 'Service';
-      }
+    } catch (_) {
+      // Booking or user document may have been deleted; keep graceful fallbacks.
     }
 
     if (mounted) {

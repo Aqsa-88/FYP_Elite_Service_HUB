@@ -34,6 +34,13 @@ class _CustomerDashboard extends State<CustomerDashboard> {
     setState(() => _selectedIndex = index);
   }
   final PageController _controller = PageController();
+  final FirestoreService _firestoreService = FirestoreService();
+  late final Stream<List<ServiceModel>> _allServicesStream =
+      _firestoreService.getAllServices();
+  late final Stream<List<Map<String, dynamic>>> _bookingsStream =
+      _firestoreService.getBookings();
+  late final Stream<List<TransactionModel>> _transactionsStream =
+      _firestoreService.getTransactions();
   final List<String> banners = [
     'assets/images/bannerimg.png',
     'assets/images/bannerair.png',
@@ -497,7 +504,7 @@ class _CustomerDashboard extends State<CustomerDashboard> {
             SizedBox(
               height: 200,
               child: StreamBuilder<List<ServiceModel>>(
-                stream: FirestoreService().getAllServices(),
+                stream: _allServicesStream,
                 builder: (context, snapshot) {
                   if (snapshot.hasError) {
                     return const Center(
@@ -659,7 +666,7 @@ class _CustomerDashboard extends State<CustomerDashboard> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16.0),
               child: StreamBuilder<List<Map<String, dynamic>>>(
-                stream: FirestoreService().getBookings(),
+                stream: _bookingsStream,
                 builder: (context, snapshot) {
                   if (snapshot.hasError) {
                     return const Center(
@@ -669,13 +676,21 @@ class _CustomerDashboard extends State<CustomerDashboard> {
                   if (snapshot.connectionState == ConnectionState.waiting) {
                     return const AppShimmerBox(height: 102, borderRadius: 15);
                   }
-                  final bookings = snapshot.data ?? [];
-                  if (bookings.isEmpty) {
+                  final allBookings = snapshot.data ?? [];
+                  final activeBookings = allBookings.where((b) {
+                    final st = (b['bookingStatus'] ?? '').toString().trim().toLowerCase();
+                    return st == 'pending' ||
+                        st == 'confirmed' ||
+                        st == 'active' ||
+                        st == 'in progress' ||
+                        st == 'quoted';
+                  }).toList();
+                  if (activeBookings.isEmpty) {
                     return Center(child: Text(context.tx("No active bookings.")));
                   }
 
-                  // Show only the FIRST (latest) booking
-                  final booking = bookings.first;
+                  // Show only the FIRST (latest) active booking
+                  final booking = activeBookings.first;
                   final serviceImage = booking['serviceImage'] as String?;
                   final title = booking['title'] ?? 'Service';
                   final price = booking['price'] ?? '0';
@@ -722,7 +737,7 @@ class _CustomerDashboard extends State<CustomerDashboard> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16.0),
               child: StreamBuilder<List<TransactionModel>>(
-                stream: FirestoreService().getTransactions(),
+                stream: _transactionsStream,
                 builder: (context, snapshot) {
                   if (snapshot.hasError) {
                     return const Center(

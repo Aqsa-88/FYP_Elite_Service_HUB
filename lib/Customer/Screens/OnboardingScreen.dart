@@ -46,8 +46,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   ];
 
   Future<void> _completeOnboarding() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('seen_onboarding', true);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('seen_onboarding', true);
+    } catch (_) {
+      // Storage unavailable on restricted web/device contexts; still proceed.
+    }
     if (mounted) {
       Navigator.pushReplacementNamed(context, '/homescreen');
     }

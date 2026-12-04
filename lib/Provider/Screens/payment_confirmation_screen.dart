@@ -73,14 +73,16 @@ class PaymentConfirmationScreen extends StatelessWidget {
   }
 
   Widget _buildInstructionCard() {
-    return Card(
-      elevation: 4,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Text(
-          "Review the boost summary below to promote your service in Customer search listings.",
-          style: TextStyle(fontSize: 15, color: Colors.grey.shade800, height: 1.5),
+    return Builder(
+      builder: (context) => Card(
+        elevation: 4,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+        child: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Text(
+            "Review the boost summary below to promote your service in Customer search listings.",
+            style: TextStyle(fontSize: 15, color: AppTheme.textColor(context), height: 1.5),
+          ),
         ),
       ),
     );
@@ -175,12 +177,12 @@ class PaymentConfirmationScreen extends StatelessWidget {
             child: ElevatedButton(
               onPressed: () => Navigator.of(context).pop(),
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: primaryColor,
+                backgroundColor: AppTheme.surfaceColor(context),
+                foregroundColor: AppTheme.accentColor(context),
                 minimumSize: const Size(double.infinity, 44),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
-                  side: BorderSide(color: primaryColor, width: 1.5),
+                  side: BorderSide(color: AppTheme.accentColor(context), width: 1.5),
                 ),
                 elevation: 0,
               ),

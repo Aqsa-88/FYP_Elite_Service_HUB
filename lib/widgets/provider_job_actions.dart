@@ -96,7 +96,7 @@ class ProviderJobActionBar extends StatelessWidget {
 class ProviderJobDialogs {
   static Future<String?> showOtpVerifyDialog(BuildContext context) async {
     final ctrl = TextEditingController();
-    return showDialog<String>(
+    final res = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
@@ -128,12 +128,14 @@ class ProviderJobDialogs {
         ],
       ),
     );
+    WidgetsBinding.instance.addPostFrameCallback((_) => ctrl.dispose());
+    return res;
   }
 
   static Future<({String note, double amount})?> showExtraQuoteDialog(BuildContext context) async {
     final noteCtrl = TextEditingController();
     final amountCtrl = TextEditingController();
-    return showDialog<({String note, double amount})>(
+    final res = await showDialog<({String note, double amount})>(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
@@ -177,5 +179,10 @@ class ProviderJobDialogs {
         ],
       ),
     );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      noteCtrl.dispose();
+      amountCtrl.dispose();
+    });
+    return res;
   }
 }

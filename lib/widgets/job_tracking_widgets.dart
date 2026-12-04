@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -195,9 +196,9 @@ class CustomerOtpBadge extends StatelessWidget {
 }
 
 /// Shows Provider's itemized extra-parts quote with Approve/Reject gate (GAP 3).
-class ExtraQuoteBanner extends StatelessWidget {
+class ExtraQuoteBanner extends StatefulWidget {
   final Map<String, dynamic> booking;
-  final void Function(bool approved)? onRespond;
+  final FutureOr<void> Function(bool approved)? onRespond;
 
   const ExtraQuoteBanner({
     super.key,
@@ -206,7 +207,25 @@ class ExtraQuoteBanner extends StatelessWidget {
   });
 
   @override
+  State<ExtraQuoteBanner> createState() => _ExtraQuoteBannerState();
+}
+
+class _ExtraQuoteBannerState extends State<ExtraQuoteBanner> {
+  bool _submitting = false;
+
+  Future<void> _handleRespond(bool approved) async {
+    if (_submitting || widget.onRespond == null) return;
+    setState(() => _submitting = true);
+    try {
+      await widget.onRespond!(approved);
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final booking = widget.booking;
     final note = (booking['extraQuoteNote'] ?? '').toString().trim();
     final amount = booking['extraQuoteAmount'];
     final status = (booking['extraQuoteStatus'] ?? '').toString().trim();
@@ -268,13 +287,13 @@ class ExtraQuoteBanner extends StatelessWidget {
               color: AppTheme.textColor(context),
             ),
           ),
-          if (isPending && onRespond != null) ...[
+          if (isPending && widget.onRespond != null) ...[
             const SizedBox(height: 8),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 OutlinedButton(
-                  onPressed: () => onRespond!(false),
+                  onPressed: _submitting ? null : () => _handleRespond(false),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Colors.red,
                     side: const BorderSide(color: Colors.red),
@@ -285,13 +304,16 @@ class ExtraQuoteBanner extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 ElevatedButton(
-                  onPressed: () => onRespond!(true),
+                  onPressed: _submitting ? null : () => _handleRespond(true),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.success,
                     minimumSize: const Size(0, 32),
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                   ),
-                  child: Text(context.tx('Approve Quote'), style: GoogleFonts.poppins(fontSize: 11.5, color: Colors.white, fontWeight: FontWeight.w600)),
+                  child: Text(
+                    _submitting ? '...' : context.tx('Approve Quote'),
+                    style: GoogleFonts.poppins(fontSize: 11.5, color: Colors.white, fontWeight: FontWeight.w600),
+                  ),
                 ),
               ],
             ),

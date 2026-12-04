@@ -21,6 +21,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
   final FirestoreService _firestoreService = FirestoreService();
   final JobLifecycleService _jobService = JobLifecycleService();
   final Set<String> _updatingBookingIds = <String>{};
+  final Map<String, Future<DocumentSnapshot>> _profileFutureCache = {};
 
   Future<void> _runAction(
     String bookingId,
@@ -138,7 +139,13 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                   );
                 }
                 return FutureBuilder<DocumentSnapshot>(
-                  future: FirebaseFirestore.instance.collection('public_profiles').doc(customerUid).get(),
+                  future: _profileFutureCache.putIfAbsent(
+                    customerUid,
+                    () => FirebaseFirestore.instance
+                        .collection('public_profiles')
+                        .doc(customerUid)
+                        .get(),
+                  ),
                   builder: (context, snapshot) {
                     String customerName = "Loading...";
                     String? customerImage;
@@ -215,16 +222,22 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
               () {
                 final payLower = (booking['paymentStatus'] ?? '').toString().trim().toLowerCase();
                 final isCashPending = payLower.contains('cash');
+                final isRefunded = payLower == 'refunded' || status.toLowerCase() == 'refunded';
+                final isRefundRequested = payLower.contains('refund');
                 final isPaid = payLower == 'paid' ||
-                    (!isCashPending && (status.toLowerCase() == 'active' || status.toLowerCase() == 'completed'));
-                final payLabel = isPaid
-                    ? context.tx("Paid")
-                    : (isCashPending
-                        ? "Cash Due"
-                        : (status.toLowerCase() == 'cancelled' ? "Void" : context.tx("Unpaid")));
+                    (!isCashPending && !isRefundRequested && (status.toLowerCase() == 'active' || status.toLowerCase() == 'completed'));
+                final payLabel = isRefunded
+                    ? 'Refunded'
+                    : (isRefundRequested
+                        ? 'Refund Requested'
+                        : (isPaid
+                            ? context.tx("Paid")
+                            : (isCashPending
+                                ? "Cash Due"
+                                : (status.toLowerCase() == 'cancelled' ? "Void" : context.tx("Unpaid")))));
                 final payColor = isPaid
                     ? confirmedColor
-                    : (status.toLowerCase() == 'cancelled' ? cancelledColor : pendingColor);
+                    : (isRefundRequested || status.toLowerCase() == 'cancelled' ? cancelledColor : pendingColor);
                 return _buildStatusBadge(payLabel, payColor);
               }(),
             ),

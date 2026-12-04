@@ -124,8 +124,13 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
     String generatedRef = '';
     String senderInfo = '';
+    final effectivePayNow = _computeEffectivePay(price);
 
-    if (_selectedMethod == 'Debit / Credit Card') {
+    if (effectivePayNow <= 0 && _selectedMethod != 'Cash on Service') {
+      final authCode = (DateTime.now().millisecondsSinceEpoch % 900000 + 100000).toString();
+      senderInfo = 'Wallet / Promo Credit';
+      generatedRef = 'WALLET-PROMO-$authCode';
+    } else if (_selectedMethod == 'Debit / Credit Card') {
       final holder = _holderNameController.text.trim();
       final cardRaw = _cardNumberController.text;
       final expiry = _expiryController.text.trim();
@@ -413,6 +418,27 @@ class _PaymentScreenState extends State<PaymentScreen> {
               ),
             ],
           ),
+          if (_frequencyDiscount > 0) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Text(
+                  'Frequency Plan Discount:',
+                  style: GoogleFonts.poppins(fontSize: 12.5, color: AppColors.success, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '- PKR ${_frequencyDiscount.toStringAsFixed(0)}',
+                    textAlign: TextAlign.end,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.success),
+                  ),
+                ),
+              ],
+            ),
+          ],
           if (_discountAmount > 0) ...[
             const SizedBox(height: 6),
             Row(
@@ -433,6 +459,36 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 ),
               ],
             ),
+          ],
+          if (_useWallet && _walletBalance > 0) ...[
+            () {
+              final afterFreqPromo = (gross - _frequencyDiscount - _discountAmount) > 0
+                  ? (gross - _frequencyDiscount - _discountAmount)
+                  : 0.0;
+              final walletApplied = _walletBalance > afterFreqPromo ? afterFreqPromo : _walletBalance;
+              if (walletApplied <= 0) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Row(
+                  children: [
+                    Text(
+                      'Wallet Credit Applied:',
+                      style: GoogleFonts.poppins(fontSize: 12.5, color: AppColors.success, fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '- PKR ${walletApplied.toStringAsFixed(0)}',
+                        textAlign: TextAlign.end,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.success),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }(),
           ],
           const SizedBox(height: 6),
           Row(
@@ -564,10 +620,37 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                   onPressed: () async {
+                    final afterFreq = (baseGross - _frequencyDiscount) > 0
+                        ? (baseGross - _frequencyDiscount)
+                        : 0.0;
                     final res = await _promoWalletService.resolvePromoForCheckout(
                       rawCode: _promoController.text,
-                      grossAmount: baseGross,
+                      grossAmount: afterFreq,
                     );
+                    if (res.isValid) {
+                      try {
+                        final history = await _firestoreService.getBookings(limit: 200).first;
+                        final mapped = history
+                            .map((b) => (
+                                  promoCode: b['promoCode']?.toString(),
+                                  status: (b['bookingStatus'] ?? '').toString(),
+                                ))
+                            .toList();
+                        final guard = AppValidators.canRedeemPromoCode(
+                          rawCode: res.code,
+                          userBookings: mapped,
+                        );
+                        if (!guard.allowed) {
+                          if (!mounted) return;
+                          setState(() {
+                            _promoMessage = guard.reason ?? 'Promo code cannot be used again.';
+                            _discountAmount = 0.0;
+                            _appliedPromo = '';
+                          });
+                          return;
+                        }
+                      } catch (_) {}
+                    }
                     if (!mounted) return;
                     setState(() {
                       _promoMessage = res.message;

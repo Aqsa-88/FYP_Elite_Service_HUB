@@ -186,6 +186,17 @@ class JobLifecycleService {
     }
   }
 
+  /// Returns true when the booking is paid, active, or Cash-on-Service eligible for completion.
+  static bool isBookingPaidOrCod(Map<String, dynamic> booking) {
+    final status = (booking['bookingStatus'] ?? '').toString().trim().toLowerCase();
+    final payStatus = (booking['paymentStatus'] ?? '').toString().trim().toLowerCase();
+    final payMethod = (booking['paymentMethod'] ?? '').toString().trim().toLowerCase();
+    return payStatus == 'paid' ||
+        payStatus.contains('cash') ||
+        payMethod == 'cash on service' ||
+        status == 'active';
+  }
+
   /// Marks a booking Completed, settles pending Cash-on-Service commissions, and activates 7-day warranty.
   Future<void> completeJobWithWarranty(String bookingId) async {
     final docRef = _firestore.collection('bookings').doc(bookingId);
@@ -195,6 +206,9 @@ class JobLifecycleService {
     }
     final data = snap.data()!;
     validateCanCompleteJob(data);
+    if (!isBookingPaidOrCod(data)) {
+      throw Exception('Customer must complete payment or select Cash on Service before marking completed.');
+    }
     final expiresAt = DateTime.now().add(const Duration(days: 7));
     final isCashOnService =
         (data['paymentMethod'] ?? '').toString().trim().toLowerCase() == 'cash on service';
@@ -215,7 +229,7 @@ class JobLifecycleService {
       final txSnap = await _firestore
           .collection('transactions')
           .where('bookingId', isEqualTo: bookingId)
-          .limit(5)
+          .limit(10)
           .get();
       for (final txDoc in txSnap.docs) {
         final txData = txDoc.data();
@@ -225,9 +239,11 @@ class JobLifecycleService {
           final gross = double.tryParse((txData['grossAmount'] ?? 0).toString()) ?? 0.0;
           final split = AppValidators.calculateCommissionSplit(gross);
           if (split.adminFee > 0) {
-            batch.set(_firestore.collection('admin_commissions').doc(bookingId), {
+            final isExtraTx = (txData['transactionRef'] ?? '').toString().startsWith('EXTRA-');
+            final commDocId = isExtraTx ? '${bookingId}_extra' : bookingId;
+            batch.set(_firestore.collection('admin_commissions').doc(commDocId), {
               'bookingId': bookingId,
-              'serviceTitle': data['title']?.toString() ?? 'Service',
+              'serviceTitle': txData['title']?.toString() ?? data['title']?.toString() ?? 'Service',
               'customerId': data['userId']?.toString() ?? '',
               'providerId': data['providerId']?.toString() ?? '',
               'adminUid': txData['adminUid'] ?? await _firestoreService.getAdminUid() ?? 'default',
@@ -239,7 +255,7 @@ class JobLifecycleService {
               if (txData['transactionRef'] != null) 'transactionRef': txData['transactionRef'],
               'status': 'Credited',
               'createdAt': FieldValue.serverTimestamp(),
-            });
+            }, SetOptions(merge: true));
           }
         }
       }
@@ -303,71 +319,91 @@ class JobLifecycleService {
     required bool approved,
   }) async {
     final docRef = _firestore.collection('bookings').doc(bookingId);
-    final snap = await docRef.get();
-    if (!snap.exists || snap.data() == null) throw Exception('Booking not found.');
-    final data = snap.data()!;
-    final currentQuoteStatus = (data['extraQuoteStatus'] ?? '').toString().trim().toLowerCase();
-    if (currentQuoteStatus == 'approved' || currentQuoteStatus == 'rejected') {
-      throw Exception('Extra parts quote was already $currentQuoteStatus.');
-    }
+    final preSnap = await docRef.get();
+    if (!preSnap.exists || preSnap.data() == null) throw Exception('Booking not found.');
+    final preData = preSnap.data()!;
+    final customerIdPre = preData['userId']?.toString() ?? (_auth.currentUser?.uid ?? '');
+    final providerIdPre = preData['providerId']?.toString() ?? '';
+    final extraAmtPre = double.tryParse((preData['extraQuoteAmount'] ?? 0).toString()) ?? 0.0;
+    final adminUid = (approved && extraAmtPre > 0 && customerIdPre.isNotEmpty && providerIdPre.isNotEmpty)
+        ? await _firestoreService.getAdminUid()
+        : null;
 
-    final status = approved ? 'Approved' : 'Rejected';
-    final extraAmt = double.tryParse((data['extraQuoteAmount'] ?? 0).toString()) ?? 0.0;
-    final customerId = data['userId']?.toString() ?? (_auth.currentUser?.uid ?? '');
-    final providerId = data['providerId']?.toString() ?? '';
-    final note = data['extraQuoteNote']?.toString() ?? 'Extra Parts';
-    final title = data['title']?.toString() ?? 'Service';
+    final txDoc = _firestore.collection('transactions').doc();
+    final commDoc = _firestore.collection('admin_commissions').doc('${bookingId}_extra');
 
-    final batch = _firestore.batch();
-    batch.update(docRef, {'extraQuoteStatus': status});
+    final notifyInfo = await _firestore.runTransaction<({String status, String providerId, String title, String note, double extraAmt, bool settleNow})>((tx) async {
+      final snap = await tx.get(docRef);
+      if (!snap.exists || snap.data() == null) throw Exception('Booking not found.');
+      final data = snap.data()!;
+      final currentQuoteStatus = (data['extraQuoteStatus'] ?? '').toString().trim().toLowerCase();
+      if (currentQuoteStatus == 'approved' || currentQuoteStatus == 'rejected') {
+        throw Exception('Extra parts quote was already $currentQuoteStatus.');
+      }
 
-    if (approved && extraAmt > 0 && customerId.isNotEmpty && providerId.isNotEmpty) {
-      final split = AppValidators.calculateCommissionSplit(extraAmt);
-      final adminUid = await _firestoreService.getAdminUid();
-      final txDoc = _firestore.collection('transactions').doc();
-      batch.set(txDoc, {
-        'title': '$title (Approved Extra: $note)',
-        'amount': split.gross.toStringAsFixed(0),
-        'grossAmount': split.gross,
-        'platformFee': split.adminFee,
-        'providerEarning': split.providerNet,
-        'commissionRate': AppValidators.platformCommissionRate,
-        'adminUid': adminUid,
-        'status': 'Completed',
-        'userId': customerId,
-        'providerId': providerId,
-        'bookingId': bookingId,
-        'paymentMethod': (data['paymentMethod'] ?? 'Approved Extra').toString(),
-        'transactionRef': 'EXTRA-$bookingId',
-        'timestamp': FieldValue.serverTimestamp(),
-      });
+      final status = approved ? 'Approved' : 'Rejected';
+      final extraAmt = double.tryParse((data['extraQuoteAmount'] ?? 0).toString()) ?? 0.0;
+      final customerId = data['userId']?.toString() ?? (_auth.currentUser?.uid ?? '');
+      final providerId = data['providerId']?.toString() ?? '';
+      final note = data['extraQuoteNote']?.toString() ?? 'Extra Parts';
+      final title = data['title']?.toString() ?? 'Service';
+      final payMethodStr = (data['paymentMethod'] ?? 'Approved Extra').toString();
+      final isCashOnService = payMethodStr.trim().toLowerCase() == 'cash on service';
+      final isCodAlreadyCompleted = (data['bookingStatus'] ?? '').toString().trim().toLowerCase() == 'completed';
+      final settleNow = !isCashOnService || isCodAlreadyCompleted;
 
-      if (split.adminFee > 0) {
-        batch.set(_firestore.collection('admin_commissions').doc('${bookingId}_extra'), {
-          'bookingId': bookingId,
-          'serviceTitle': '$title (Extra: $note)',
-          'customerId': customerId,
-          'providerId': providerId,
-          'adminUid': adminUid ?? 'default',
+      tx.update(docRef, {'extraQuoteStatus': status});
+
+      if (approved && extraAmt > 0 && customerId.isNotEmpty && providerId.isNotEmpty) {
+        final split = AppValidators.calculateCommissionSplit(extraAmt);
+        tx.set(txDoc, {
+          'title': '$title (Approved Extra: $note)',
+          'amount': split.gross.toStringAsFixed(0),
           'grossAmount': split.gross,
-          'commissionRate': AppValidators.platformCommissionRate,
           'platformFee': split.adminFee,
           'providerEarning': split.providerNet,
-          'paymentMethod': (data['paymentMethod'] ?? 'Approved Extra').toString(),
+          'commissionRate': AppValidators.platformCommissionRate,
+          'adminUid': adminUid,
+          'status': settleNow ? 'Completed' : 'Pending',
+          'userId': customerId,
+          'providerId': providerId,
+          'bookingId': bookingId,
+          'paymentMethod': payMethodStr,
           'transactionRef': 'EXTRA-$bookingId',
-          'status': 'Credited',
-          'createdAt': FieldValue.serverTimestamp(),
+          'timestamp': FieldValue.serverTimestamp(),
         });
-      }
-    }
 
-    await batch.commit();
+        if (split.adminFee > 0 && settleNow) {
+          tx.set(commDoc, {
+            'bookingId': bookingId,
+            'serviceTitle': '$title (Extra: $note)',
+            'customerId': customerId,
+            'providerId': providerId,
+            'adminUid': adminUid ?? 'default',
+            'grossAmount': split.gross,
+            'commissionRate': AppValidators.platformCommissionRate,
+            'platformFee': split.adminFee,
+            'providerEarning': split.providerNet,
+            'paymentMethod': payMethodStr,
+            'transactionRef': 'EXTRA-$bookingId',
+            'status': 'Credited',
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+        }
+      }
+      return (status: status, providerId: providerId, title: title, note: note, extraAmt: extraAmt, settleNow: settleNow);
+    });
+
+    final status = notifyInfo.status;
+    final providerId = notifyInfo.providerId;
+    final note = notifyInfo.note;
+    final extraAmt = notifyInfo.extraAmt;
 
     if (providerId.isNotEmpty) {
       await _firestoreService.sendNotification(
         providerId,
         'Extra Quote $status',
-        'Customer $status your quote for "$note"${approved && extraAmt > 0 ? ' (PKR ${extraAmt.toStringAsFixed(0)} settled)' : ''}.',
+        'Customer $status your quote for "$note"${approved && extraAmt > 0 ? ' (PKR ${extraAmt.toStringAsFixed(0)} ${notifyInfo.settleNow ? 'settled' : 'added to Cash Due'})' : ''}.',
         'booking',
         {'bookingId': bookingId},
       );
@@ -385,12 +421,20 @@ class JobLifecycleService {
     final bookingId = booking['id']?.toString() ?? '';
     if (bookingId.isEmpty) throw Exception('Invalid booking.');
 
+    final rawTitle = (booking['title'] ?? 'Service').toString().trim();
+    const prefix = '[7-DAY WARRANTY REWORK] ';
+    final maxTitleLen = 200 - prefix.length;
+    final boundedTitle = rawTitle.length > maxTitleLen
+        ? rawTitle.substring(0, maxTitleLen)
+        : rawTitle;
+
     await _firestoreService.submitComplaint(
       bookingId: bookingId,
-      subject: '[7-DAY WARRANTY REWORK] ${booking['title'] ?? 'Service'}',
+      subject: '$prefix$boundedTitle',
       reason: issueNote.trim(),
       providerId: booking['providerId']?.toString() ?? '',
-      serviceTitle: booking['title']?.toString() ?? '',
+      serviceTitle: rawTitle,
+      isWarrantyRework: true,
     );
 
     await _firestore.collection('bookings').doc(bookingId).update({

@@ -68,7 +68,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final User? user = _authService.currentUser;
       if (user != null) {
         final doc = await _authService.getUserDetails(user.uid);
-        if (doc != null) {
+        if (doc != null && mounted) {
           setState(() {
             _userName = doc['name'] ?? "No Name";
             _email = doc['email'] ?? user.email ?? "No Email";
@@ -100,9 +100,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (image != null) {
         final bytes = await image.readAsBytes();
         final base64String = base64Encode(bytes);
-        setState(() {
-           _profileImageUrl = base64String;
-        });
+        if (mounted) {
+          setState(() {
+            _profileImageUrl = base64String;
+          });
+        }
       }
     } catch (e) {
       debugPrint("Error picking image: $e");
@@ -133,8 +135,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
         phone: phone,
         base64Image: _profileImageUrl,
       );
-      
+
       if (mounted) {
+        setState(() {
+          _userName = name;
+          _phoneNumber = phone;
+        });
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text("Profile Updated Successfully!"), backgroundColor: Colors.green),
         );
@@ -230,7 +236,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            'Share your referral code. When a friend signs up & books, you both receive PKR 200 platform credit!',
+            'Share your referral code. When a friend enters your code, they receive PKR 200 instant Wallet credit!',
             style: GoogleFonts.poppins(fontSize: 12, color: AppTheme.mutedTextColor(context), height: 1.4),
           ),
           const SizedBox(height: 10),

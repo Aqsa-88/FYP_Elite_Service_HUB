@@ -484,65 +484,68 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
   Future<void> _pickScheduleSlot() async {
     final selected = await showModalBottomSheet<String>(
       context: context,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (sheetCtx) => Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Select Hourly Time Slot',
-              style: GoogleFonts.poppins(fontSize: 17, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              _selectedDate != null
-                  ? (widget.service.timeRange != null && widget.service.timeRange!.trim().isNotEmpty
-                      ? 'Available (${widget.service.timeRange}) on ${DateFormat('dd MMM').format(_selectedDate!)}'
-                      : 'Available slots for ${DateFormat('dd MMM yyyy').format(_selectedDate!)}')
-                  : (widget.service.timeRange != null && widget.service.timeRange!.trim().isNotEmpty
-                      ? 'Provider working hours: ${widget.service.timeRange}'
-                      : 'Standard hourly slots (past slots today are disabled)'),
-              style: GoogleFonts.poppins(fontSize: 12, color: Colors.grey[600]),
-            ),
-            const SizedBox(height: 14),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: AppValidators.standardHourlySlots.map((slot) {
-                final dateRef = _selectedDate ?? DateTime.now();
-                final slotDt = AppValidators.parseSlotDateTime(dateRef, slot);
-                final futureOk = slotDt != null &&
-                    (_selectedDate != null
-                        ? AppValidators.isFutureSlot(slotDt)
-                        : true);
-                final hoursOk = slotDt != null &&
-                    AppValidators.isWithinWorkingHours(widget.service.timeRange, slotDt);
-                final enabled = futureOk && hoursOk;
-                final isSelected = _selectedSlot == slot;
-                return ChoiceChip(
-                  label: Text(
-                    slot,
-                    style: GoogleFonts.poppins(
-                      fontSize: 12.5,
-                      color: !enabled
-                          ? Colors.grey
-                          : (isSelected ? Colors.white : const Color(0xFF00675B)),
-                      fontWeight: FontWeight.w600,
+      builder: (sheetCtx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Select Hourly Time Slot',
+                style: GoogleFonts.poppins(fontSize: 17, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                _selectedDate != null
+                    ? (widget.service.timeRange != null && widget.service.timeRange!.trim().isNotEmpty
+                        ? 'Available (${widget.service.timeRange}) on ${DateFormat('dd MMM').format(_selectedDate!)}'
+                        : 'Available slots for ${DateFormat('dd MMM yyyy').format(_selectedDate!)}')
+                    : (widget.service.timeRange != null && widget.service.timeRange!.trim().isNotEmpty
+                        ? 'Provider working hours: ${widget.service.timeRange}'
+                        : 'Standard hourly slots (past slots today are disabled)'),
+                style: GoogleFonts.poppins(fontSize: 12, color: AppTheme.mutedTextColor(sheetCtx)),
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: AppValidators.standardHourlySlots.map((slot) {
+                  final dateRef = _selectedDate ?? DateTime.now();
+                  final slotDt = AppValidators.parseSlotDateTime(dateRef, slot);
+                  final futureOk = slotDt != null &&
+                      (_selectedDate != null
+                          ? AppValidators.isFutureSlot(slotDt)
+                          : true);
+                  final hoursOk = slotDt != null &&
+                      AppValidators.isWithinWorkingHours(widget.service.timeRange, slotDt);
+                  final enabled = futureOk && hoursOk;
+                  final isSelected = _selectedSlot == slot;
+                  return ChoiceChip(
+                    label: Text(
+                      slot,
+                      style: GoogleFonts.poppins(
+                        fontSize: 12.5,
+                        color: !enabled
+                            ? AppTheme.mutedTextColor(sheetCtx)
+                            : (isSelected ? Colors.white : AppTheme.accentColor(sheetCtx)),
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                  selected: isSelected,
-                  selectedColor: const Color(0xFF00675B),
-                  backgroundColor: enabled ? AppTheme.mintSurfaceColor(context) : AppTheme.chipBgColor(context),
-                  onSelected: enabled ? (_) => Navigator.pop(sheetCtx, slot) : null,
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 12),
-          ],
+                    selected: isSelected,
+                    selectedColor: const Color(0xFF00675B),
+                    backgroundColor: enabled ? AppTheme.mintSurfaceColor(sheetCtx) : AppTheme.chipBgColor(sheetCtx),
+                    onSelected: enabled ? (_) => Navigator.pop(sheetCtx, slot) : null,
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 12),
+            ],
+          ),
         ),
       ),
     );
@@ -870,46 +873,52 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
   }
 
   Future<void> _handleAddToCart() async {
+    if (_isBooking) return;
     final slotDt = _validateSlotSelection();
     if (slotDt == null) return;
-    final dateStr = DateFormat('dd MMM yyyy').format(_selectedDate!);
-    final taken = await _firestoreService.isTimeSlotTaken(
-      widget.service.id,
-      dateStr,
-      _selectedSlot!,
-    );
-    if (taken) {
-      if (mounted) _showOrangeToast('This slot is already booked. Pick another time.');
-      return;
-    }
-    await CartService.instance.addItem(
-      CartItem(
-        id: '${widget.service.id}_${slotDt.millisecondsSinceEpoch}',
-        serviceId: widget.service.id,
-        providerId: widget.service.providerId,
-        title: widget.service.title,
-        categoryId: widget.service.categoryId,
-        location: widget.service.location,
-        description: widget.service.description,
-        unitPrice: widget.service.price,
-        scheduledDate: DateFormat('dd MMM yyyy').format(_selectedDate!),
-        scheduledTime: _selectedSlot!,
-        frequency: _selectedFrequency,
-        serviceImage: widget.service.imageBase64 ?? widget.service.imageUrl,
-      ),
-    );
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Added to Service Cart!'),
-          backgroundColor: const Color(0xFF00675B),
-          action: SnackBarAction(
-            label: 'VIEW CART',
-            textColor: Colors.white,
-            onPressed: () => Navigator.pushNamed(context, '/cart'),
-          ),
+    setState(() => _isBooking = true);
+    try {
+      final dateStr = DateFormat('dd MMM yyyy').format(_selectedDate!);
+      final taken = await _firestoreService.isTimeSlotTaken(
+        widget.service.id,
+        dateStr,
+        _selectedSlot!,
+      );
+      if (taken) {
+        if (mounted) _showOrangeToast('This slot is already booked. Pick another time.');
+        return;
+      }
+      await CartService.instance.addItem(
+        CartItem(
+          id: '${widget.service.id}_${slotDt.millisecondsSinceEpoch}',
+          serviceId: widget.service.id,
+          providerId: widget.service.providerId,
+          title: widget.service.title,
+          categoryId: widget.service.categoryId,
+          location: widget.service.location,
+          description: widget.service.description,
+          unitPrice: widget.service.price,
+          scheduledDate: DateFormat('dd MMM yyyy').format(_selectedDate!),
+          scheduledTime: _selectedSlot!,
+          frequency: _selectedFrequency,
+          serviceImage: widget.service.imageBase64 ?? widget.service.imageUrl,
         ),
       );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Added to Service Cart!'),
+            backgroundColor: const Color(0xFF00675B),
+            action: SnackBarAction(
+              label: 'VIEW CART',
+              textColor: Colors.white,
+              onPressed: () => Navigator.pushNamed(context, '/cart'),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isBooking = false);
     }
   }
 

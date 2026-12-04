@@ -82,7 +82,7 @@ class CustomerWalletClaimRow extends StatelessWidget {
         );
       },
     );
-    ctrl.dispose();
+    WidgetsBinding.instance.addPostFrameCallback((_) => ctrl.dispose());
     if (claimed == true) {
       onClaimed();
       if (context.mounted) {
@@ -289,8 +289,10 @@ Future<void> showProviderTipDialog(
         );
       },
     );
-  amountCtrl.dispose();
-  tidCtrl.dispose();
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    amountCtrl.dispose();
+    tidCtrl.dispose();
+  });
 }
 
 /// Reusable checkout switch to apply available Customer Wallet Credit.

@@ -63,6 +63,8 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
   final List<String> priceTypes = ['Per Day', 'Per Event', 'Per Service', 'Per Ticket'];
   final List<Map<String, dynamic>> featureOptions = AppCategories.boostOptions;
   final CategoryService _categoryService = CategoryService();
+  late final Stream<List<String>> _activeCategoriesStream =
+      _categoryService.streamActiveCategories();
 
   final ImagePicker _picker = ImagePicker();
 
@@ -87,12 +89,14 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Handle Arguments for Edit Mode
+    // Handle Arguments or widget.existingService for Edit Mode
     if (!_isEditMode) {
-      final args = ModalRoute.of(context)!.settings.arguments;
-      if (args is ServiceModel) {
+      final routeArgs = ModalRoute.of(context)?.settings.arguments;
+      final candidate = widget.existingService ??
+          (routeArgs is ServiceModel ? routeArgs : null);
+      if (candidate != null) {
         _isEditMode = true;
-        _editingService = args;
+        _editingService = candidate;
         _populateFields();
       }
     }
@@ -357,12 +361,17 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
             children: [
               _buildLabel("Select Services Category (Admin-Managed)"),
               StreamBuilder<List<String>>(
-                stream: _categoryService.streamActiveCategories(),
+                stream: _activeCategoriesStream,
                 builder: (context, catSnap) {
                   final liveCats = catSnap.data ?? AppCategories.serviceCategories;
-                  final dropdownItems = liveCats.isNotEmpty
+                  final baseItems = liveCats.isNotEmpty
                       ? liveCats
                       : AppCategories.serviceCategories;
+                  final dropdownItems = (_selectedCategory != null &&
+                          _selectedCategory!.isNotEmpty &&
+                          !baseItems.contains(_selectedCategory))
+                      ? <String>[_selectedCategory!, ...baseItems]
+                      : baseItems;
                   final effectiveValue = (_selectedCategory != null && dropdownItems.contains(_selectedCategory))
                       ? _selectedCategory
                       : null;
@@ -407,7 +416,7 @@ class _AddServicesScreenState extends State<AddServicesScreen> {
                     ),
                   ),
                   const SizedBox(width: 10),
-                  Expanded(flex: 3, child: _buildHoverInput(focusNode: _priceTypeFocus, child: _buildDropdownField<String>(value: _selectedPriceType, hint: "Per Event", items: priceTypes, focusNode: _priceTypeFocus, onChanged: (v) => setState(() => _selectedPriceType = v)))),
+                  Expanded(flex: 3, child: _buildHoverInput(focusNode: _priceTypeFocus, child: _buildDropdownField<String>(value: _selectedPriceType, hint: "Per Event", items: priceTypes, focusNode: _priceTypeFocus, onChanged: (v) => setState(() => _selectedPriceType = v), validator: (v) => v == null ? 'Select type' : null))),
                 ],
               ),
               const SizedBox(height: 15),

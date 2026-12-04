@@ -210,66 +210,67 @@ class PromoWalletService {
     }
 
     final bookingRef = _firestore.collection('bookings').doc(bookingId);
-    final snap = await bookingRef.get();
-    if (!snap.exists || snap.data() == null) throw Exception('Booking not found.');
-    final bData = snap.data()!;
-    if (bData['userId'] != user.uid) throw Exception('You can only tip on your own booking.');
-    if ((bData['bookingStatus'] ?? '').toString().toLowerCase() != 'completed') {
-      throw Exception('Tips can only be sent after the service is Completed.');
-    }
-
-    final existingTip = double.tryParse((bData['tipAmount'] ?? 0).toString()) ?? 0.0;
-    if (existingTip + amount > 10000) {
-      throw Exception('Maximum combined tip of PKR 10,000 per booking reached.');
-    }
-
-    final useWallet = method.toLowerCase().contains('wallet');
-    final cleanRef = (transactionRef ?? '').trim();
-    if (!useWallet && !AppValidators.isValidTransactionId(cleanRef)) {
-      throw Exception('Enter a valid 6-24 character payment Transaction ID (TID) or pay via Wallet Credit.');
-    }
-
-    if (useWallet) {
-      final wallet = await getWalletState();
-      if (wallet.walletBalance < amount) {
-        throw Exception('Insufficient Wallet balance (PKR ${wallet.walletBalance.toStringAsFixed(0)}). Use TID or top up Wallet.');
-      }
-    }
-
-    final providerId = (bData['providerId'] ?? '').toString();
-    final serviceTitle = (bData['title'] ?? 'Service').toString();
-
-    final batch = _firestore.batch();
-    if (useWallet) {
-      batch.update(_firestore.collection('users').doc(user.uid), {
-        'walletBalance': FieldValue.increment(-amount),
-      });
-    }
-    batch.update(bookingRef, {'tipAmount': existingTip + amount});
-
+    final userRef = _firestore.collection('users').doc(user.uid);
     final txDoc = _firestore.collection('transactions').doc();
-    batch.set(
-      txDoc,
-      TransactionModel(
-        id: txDoc.id,
-        title: 'Provider Tip ($method): $serviceTitle',
-        amount: amount.toStringAsFixed(0),
-        timestamp: DateTime.now(),
-        status: 'Completed',
-        userId: user.uid,
-        providerId: providerId,
-        bookingId: bookingId,
-        grossAmount: amount,
-        platformFee: 0.0,
-        providerEarning: amount,
-        commissionRate: 0.0,
-        isTip: true,
-        paymentMethod: method,
-        transactionRef: useWallet ? 'WALLET-TIP-${DateTime.now().millisecondsSinceEpoch}' : cleanRef,
-      ).toJson(),
-    );
 
-    await batch.commit();
+    final tipMeta = await _firestore.runTransaction<({String providerId, String serviceTitle})>((tx) async {
+      final snap = await tx.get(bookingRef);
+      if (!snap.exists || snap.data() == null) throw Exception('Booking not found.');
+      final bData = snap.data()!;
+      if (bData['userId'] != user.uid) throw Exception('You can only tip on your own booking.');
+      if ((bData['bookingStatus'] ?? '').toString().toLowerCase() != 'completed') {
+        throw Exception('Tips can only be sent after the service is Completed.');
+      }
+
+      final existingTip = double.tryParse((bData['tipAmount'] ?? 0).toString()) ?? 0.0;
+      if (existingTip + amount > 10000) {
+        throw Exception('Maximum combined tip of PKR 10,000 per booking reached.');
+      }
+
+      final useWallet = method.toLowerCase().contains('wallet');
+      final cleanRef = (transactionRef ?? '').trim();
+      if (!useWallet && !AppValidators.isValidTransactionId(cleanRef)) {
+        throw Exception('Enter a valid 6-24 character payment Transaction ID (TID) or pay via Wallet Credit.');
+      }
+
+      if (useWallet) {
+        final uSnap = await tx.get(userRef);
+        final bal = double.tryParse((uSnap.data()?['walletBalance'] ?? 0).toString()) ?? 0.0;
+        if (bal < amount) {
+          throw Exception('Insufficient Wallet balance (PKR ${bal.toStringAsFixed(0)}). Use TID or top up Wallet.');
+        }
+        tx.update(userRef, {'walletBalance': bal - amount});
+      }
+
+      final providerId = (bData['providerId'] ?? '').toString();
+      final serviceTitle = (bData['title'] ?? 'Service').toString();
+
+      tx.update(bookingRef, {'tipAmount': existingTip + amount});
+      tx.set(
+        txDoc,
+        TransactionModel(
+          id: txDoc.id,
+          title: 'Provider Tip ($method): $serviceTitle',
+          amount: amount.toStringAsFixed(0),
+          timestamp: DateTime.now(),
+          status: 'Completed',
+          userId: user.uid,
+          providerId: providerId,
+          bookingId: bookingId,
+          grossAmount: amount,
+          platformFee: 0.0,
+          providerEarning: amount,
+          commissionRate: 0.0,
+          isTip: true,
+          paymentMethod: method,
+          transactionRef: useWallet ? 'WALLET-TIP-${DateTime.now().millisecondsSinceEpoch}' : cleanRef,
+        ).toJson(),
+      );
+      return (providerId: providerId, serviceTitle: serviceTitle);
+    });
+
+    final providerId = tipMeta.providerId;
+    final serviceTitle = tipMeta.serviceTitle;
 
     if (providerId.isNotEmpty) {
       await _firestoreService.sendNotification(

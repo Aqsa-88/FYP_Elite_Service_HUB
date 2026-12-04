@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../theme/app_theme.dart';
@@ -126,54 +127,77 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
           style: GoogleFonts.poppins(fontSize: 13.5, color: AppColors.textMuted),
         ),
         actions: [
-          Column(
-            children: [
-              AnimatedButton(
-                onPressed: () async {
-                  try {
-                    await _firestoreService.updateBookingStatus(booking['id'], 'Cancelled');
-                    if (dialogContext.mounted) Navigator.pop(dialogContext);
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text("Booking cancelled."), backgroundColor: AppColors.warning),
-                      );
-                    }
-                  } catch (e) {
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text("Error cancelling booking: $e")),
-                      );
-                    }
-                  }
-                },
-                text: "Confirm Cancel",
-                color: AppColors.danger,
-                height: 42,
-                fontSize: 13.5,
-              ),
-              const SizedBox(height: 8),
-              AnimatedButton(
-                onPressed: () {
-                  Navigator.pop(dialogContext);
-                  Navigator.pushNamed(
-                    context,
-                    '/ChatScreen',
-                    arguments: {
-                      'receiverId': booking['providerId']?.toString(),
-                      'receiverName': booking['title']?.toString(),
-                      'serviceId': booking['serviceId']?.toString(),
-                      'receiverImage': booking['serviceImage']?.toString(),
-                      'serviceTitle': booking['title']?.toString(),
+          () {
+            var cancelling = false;
+            return StatefulBuilder(
+              builder: (btnCtx, setBtnState) => Column(
+                children: [
+                  AnimatedButton(
+                    onPressed: cancelling
+                        ? () {}
+                        : () async {
+                            setBtnState(() => cancelling = true);
+                            try {
+                              await _firestoreService.updateBookingStatus(booking['id'], 'Cancelled');
+                              if (dialogContext.mounted) Navigator.pop(dialogContext);
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text("Booking cancelled."), backgroundColor: AppColors.warning),
+                                );
+                              }
+                            } catch (e) {
+                              setBtnState(() => cancelling = false);
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text("Error cancelling booking: $e")),
+                                );
+                              }
+                            }
+                          },
+                    text: cancelling ? "Cancelling..." : "Confirm Cancel",
+                    color: AppColors.danger,
+                    height: 42,
+                    fontSize: 13.5,
+                  ),
+                  const SizedBox(height: 8),
+                  AnimatedButton(
+                    onPressed: () async {
+                      final providerId = booking['providerId']?.toString() ?? '';
+                      String providerName = booking['providerName']?.toString().trim() ?? '';
+                      if (providerName.isEmpty && providerId.isNotEmpty) {
+                        try {
+                          final pDoc = await FirebaseFirestore.instance
+                              .collection('public_profiles')
+                              .doc(providerId)
+                              .get();
+                          providerName = pDoc.data()?['name']?.toString().trim() ?? '';
+                        } catch (_) {}
+                      }
+                      if (!dialogContext.mounted && !mounted) return;
+                      if (dialogContext.mounted) Navigator.pop(dialogContext);
+                      if (mounted) {
+                        Navigator.pushNamed(
+                          context,
+                          '/ChatScreen',
+                          arguments: {
+                            'receiverId': providerId,
+                            'receiverName': providerName.isNotEmpty ? providerName : 'Service Provider',
+                            'serviceId': booking['serviceId']?.toString(),
+                            'receiverImage': booking['serviceImage']?.toString(),
+                            'serviceTitle': booking['title']?.toString(),
+                          },
+                        );
+                      }
                     },
-                  );
-                },
-                text: "Chat With Provider",
-                color: AppColors.primary,
-                height: 42,
-                fontSize: 13.5,
+                    text: "Chat With Provider",
+                    color: AppColors.primary,
+                    height: 42,
+                    fontSize: 13.5,
+                  ),
+                ],
               ),
-            ],
-          ),
+            );
+          }(),
         ],
       ),
     );
@@ -381,30 +405,37 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
             ),
             const SizedBox(height: 10),
             Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 if (needsPayment) ...[
-                  _cardActionBtn(
-                    label: 'Pay Now',
-                    color: AppColors.primary,
-                    filled: true,
-                    onPressed: () {
-                      Navigator.pushNamed(context, '/PaymentScreen', arguments: {
-                        'bookingId': booking['id'],
-                        'title': booking['title'],
-                        'price': booking['price'],
-                        'providerId': booking['providerId'],
-                        if (booking['frequency'] != null) 'frequency': booking['frequency'],
-                        if (booking['frequencyDiscount'] != null) 'frequencyDiscount': booking['frequencyDiscount'],
-                      });
-                    },
+                  Expanded(
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        _cardActionBtn(
+                          label: 'Pay Now',
+                          color: AppColors.primary,
+                          filled: true,
+                          onPressed: () {
+                            Navigator.pushNamed(context, '/PaymentScreen', arguments: {
+                              'bookingId': booking['id'],
+                              'title': booking['title'],
+                              'price': booking['price'],
+                              'providerId': booking['providerId'],
+                              if (booking['frequency'] != null) 'frequency': booking['frequency'],
+                              if (booking['frequencyDiscount'] != null) 'frequencyDiscount': booking['frequencyDiscount'],
+                            });
+                          },
+                        ),
+                        _cardActionBtn(
+                          label: 'Reschedule',
+                          color: Colors.teal.shade700,
+                          onPressed: () => _showRescheduleDialog(booking),
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(width: 8),
-                  _cardActionBtn(
-                    label: 'Reschedule',
-                    color: Colors.teal.shade700,
-                    onPressed: () => _showRescheduleDialog(booking),
-                  ),
-                  const Spacer(),
                   _bookingOverflowMenu(
                     booking: booking,
                     includeCancel: true,
@@ -413,20 +444,26 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                     includeComplaint: status == 'Confirmed',
                   ),
                 ] else if (status == 'Active' || (status == 'Confirmed' && (isPaid || isCashPending))) ...[
-                  _cardActionBtn(
-                    label: 'View Details',
-                    color: AppColors.primary,
-                    filled: true,
-                    onPressed: () => _showBookingDetails(booking),
+                  Expanded(
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        _cardActionBtn(
+                          label: 'View Details',
+                          color: AppColors.primary,
+                          filled: true,
+                          onPressed: () => _showBookingDetails(booking),
+                        ),
+                        _cardActionBtn(
+                          label: 'Invoice',
+                          icon: Icons.receipt_long_outlined,
+                          color: AppColors.primary,
+                          onPressed: () => BookingInvoiceSheet.showFromBooking(context, booking),
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(width: 8),
-                  _cardActionBtn(
-                    label: 'Invoice',
-                    icon: Icons.receipt_long_outlined,
-                    color: AppColors.primary,
-                    onPressed: () => BookingInvoiceSheet.showFromBooking(context, booking),
-                  ),
-                  const Spacer(),
                   _bookingOverflowMenu(
                     booking: booking,
                     includeReschedule: AppValidators.canRescheduleBooking(
@@ -437,51 +474,63 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
                     includeComplaint: true,
                   ),
                 ] else if (status == 'Completed') ...[
-                  _cardActionBtn(
-                    label: 'Leave Feedback',
-                    color: AppColors.primary,
-                    filled: true,
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => FeedbackScreen(
-                            transactionTitle: booking['title']?.toString() ?? 'Service',
-                            bookingId: booking['id']?.toString(),
-                          ),
+                  Expanded(
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        _cardActionBtn(
+                          label: 'Leave Feedback',
+                          color: AppColors.primary,
+                          filled: true,
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => FeedbackScreen(
+                                  transactionTitle: booking['title']?.toString() ?? 'Service',
+                                  bookingId: booking['id']?.toString(),
+                                ),
+                              ),
+                            );
+                          },
                         ),
-                      );
-                    },
+                        _cardActionBtn(
+                          label: 'Tip Pro',
+                          icon: Icons.volunteer_activism_outlined,
+                          color: Colors.orange.shade800,
+                          onPressed: () => showProviderTipDialog(context, booking: booking),
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(width: 8),
-                  _cardActionBtn(
-                    label: 'Tip Pro',
-                    icon: Icons.volunteer_activism_outlined,
-                    color: Colors.orange.shade800,
-                    onPressed: () => showProviderTipDialog(context, booking: booking),
-                  ),
-                  const Spacer(),
                   _bookingOverflowMenu(
                     booking: booking,
                     includeInvoice: true,
                     includeComplaint: true,
                   ),
                 ] else if (status == 'Cancelled' || status == 'Refunded') ...[
-                  _cardActionBtn(
-                    label: 'Find Backup Provider',
-                    icon: Icons.swap_horiz_rounded,
-                    color: AppColors.primary,
-                    onPressed: () => Navigator.pushNamed(context, '/ListingScreen'),
-                  ),
-                  if (status == 'Refunded') ...[
-                    const SizedBox(width: 8),
-                    _cardActionBtn(
-                      label: 'Invoice',
-                      icon: Icons.receipt_long_outlined,
-                      color: const Color(0xFF7C3AED),
-                      onPressed: () => BookingInvoiceSheet.showFromBooking(context, booking),
+                  Expanded(
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        _cardActionBtn(
+                          label: 'Find Backup Provider',
+                          icon: Icons.swap_horiz_rounded,
+                          color: AppColors.primary,
+                          onPressed: () => Navigator.pushNamed(context, '/ListingScreen'),
+                        ),
+                        if (status == 'Refunded')
+                          _cardActionBtn(
+                            label: 'Invoice',
+                            icon: Icons.receipt_long_outlined,
+                            color: const Color(0xFF7C3AED),
+                            onPressed: () => BookingInvoiceSheet.showFromBooking(context, booking),
+                          ),
+                      ],
                     ),
-                  ],
+                  ),
                 ],
               ],
             ),
@@ -610,7 +659,12 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
           ElevatedButton(
             onPressed: () async {
               final text = noteCtrl.text.trim();
-              if (text.isEmpty) return;
+              if (text.isEmpty) {
+                ScaffoldMessenger.of(ctx).showSnackBar(
+                  const SnackBar(content: Text('Please describe the recurring issue.')),
+                );
+                return;
+              }
               Navigator.pop(ctx);
               try {
                 await _jobService.claimWarrantyRework(booking: booking, issueNote: text);
@@ -629,7 +683,9 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
           ),
         ],
       ),
-    );
+    ).whenComplete(() {
+      WidgetsBinding.instance.addPostFrameCallback((_) => noteCtrl.dispose());
+    });
   }
 
   void _showComplaintDialog(Map<String, dynamic> booking) {

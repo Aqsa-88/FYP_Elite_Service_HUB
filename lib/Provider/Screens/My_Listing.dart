@@ -21,9 +21,10 @@ class MyListingScreen extends StatefulWidget {
 
 class _MyListingScreenState extends State<MyListingScreen> {
   final Color tealColor = const Color(0xFF00675B);
-  final Color greyBg = const Color(0xFFF0F0F0);
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
+  String? _cachedUid;
+  late Stream<List<ServiceModel>> _servicesStream;
 
   @override
   void dispose() {
@@ -36,6 +37,10 @@ class _MyListingScreenState extends State<MyListingScreen> {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
       return const Scaffold(body: Center(child: Text("Please Login")));
+    }
+    if (_cachedUid != user.uid) {
+      _cachedUid = user.uid;
+      _servicesStream = FirestoreService().getProviderServices(user.uid);
     }
 
     return Scaffold(
@@ -52,7 +57,7 @@ class _MyListingScreenState extends State<MyListingScreen> {
               ),
               Expanded(
                 child: StreamBuilder<List<ServiceModel>>(
-                  stream: FirestoreService().getProviderServices(user.uid),
+                  stream: _servicesStream,
                   builder: (context, snapshot) {
                     if (snapshot.hasError) {
                       return Center(
@@ -135,15 +140,19 @@ class _MyListingScreenState extends State<MyListingScreen> {
   Widget _buildSearchBar() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8.0),
-      decoration: BoxDecoration(color: greyBg, borderRadius: BorderRadius.circular(10)),
+      decoration: BoxDecoration(
+        color: AppTheme.canvasColor(context),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppTheme.borderColor(context)),
+      ),
       child: TextField(
         controller: _searchController,
         onChanged: (v) => setState(() => _searchQuery = v.trim().toLowerCase()),
-        decoration: const InputDecoration(
+        decoration: InputDecoration(
           hintText: "Search Services",
           border: InputBorder.none,
-          prefixIcon: Icon(Icons.search, color: Colors.grey),
-          contentPadding: EdgeInsets.symmetric(vertical: 14),
+          prefixIcon: Icon(Icons.search, color: AppTheme.mutedTextColor(context)),
+          contentPadding: const EdgeInsets.symmetric(vertical: 14),
         ),
       ),
     );

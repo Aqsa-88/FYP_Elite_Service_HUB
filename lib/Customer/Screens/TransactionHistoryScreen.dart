@@ -183,7 +183,7 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
             overflow: TextOverflow.ellipsis,
             style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.accentColor(context)),
           ),
-          if (adminFee > 0 && !isBoost && !transaction.isTip)
+          if (adminFee > 0 && !isBoost && !transaction.isTip && lowerSt != 'refunded')
             Text(
               'Includes 10% Platform Fee (PKR ${adminFee.toStringAsFixed(0)} → Admin Account)',
               style: GoogleFonts.poppins(fontSize: 11.5, color: AppTheme.mutedTextColor(context)),

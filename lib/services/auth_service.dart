@@ -156,10 +156,13 @@ class AuthService {
           'isSuspended': false,
           'createdAt': FieldValue.serverTimestamp(),
         });
-        await _firestore.collection('public_profiles').doc(userCredential.user!.uid).set({
-          'uid': userCredential.user!.uid,
+        final newUid = userCredential.user!.uid;
+        await _firestore.collection('public_profiles').doc(newUid).set({
+          'uid': newUid,
           'name': name.trim(),
           'role': safeRole,
+          if (newUid.length >= 6)
+            'referralCode': 'ELITE-${newUid.substring(0, 6).toUpperCase()}',
           'isOnline': true,
           'lastSeen': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
@@ -218,6 +221,8 @@ class AuthService {
               'uid': uid,
               'name': uData['name'] ?? result.user?.displayName ?? 'User',
               'role': uData['role'] ?? 'Customer',
+              if (uid.length >= 6)
+                'referralCode': 'ELITE-${uid.substring(0, 6).toUpperCase()}',
               if (uData['profileImage'] != null) 'profileImage': uData['profileImage'],
               'isOnline': true,
               'lastSeen': FieldValue.serverTimestamp(),

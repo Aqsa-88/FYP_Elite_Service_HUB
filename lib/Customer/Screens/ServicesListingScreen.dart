@@ -40,6 +40,39 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
   bool _showSearch = false;
   final FirestoreService _firestoreService = FirestoreService();
   final CategoryService _categoryService = CategoryService();
+  late final Stream<List<String>> _favoritesStream = widget.guestMode
+      ? Stream<List<String>>.value(const [])
+      : _firestoreService.getFavoritesStream();
+  late final Stream<List<String>> _activeCategoriesStream =
+      _categoryService.streamActiveCategories();
+  late Stream<List<ServiceModel>> _allServicesStream =
+      _firestoreService.getAllServices(limit: _serviceLimit);
+  String _cachedSearchQuery = '';
+  Stream<List<ServiceModel>> _searchStream =
+      Stream<List<ServiceModel>>.value(const []);
+
+  void _loadMoreServices() {
+    setState(() {
+      _serviceLimit += 20;
+      _allServicesStream = _firestoreService.getAllServices(limit: _serviceLimit);
+    });
+  }
+
+  Stream<List<ServiceModel>> _getSearchStream() {
+    final trimmed = _searchQuery.trim();
+    if (trimmed.length < 3) {
+      if (_cachedSearchQuery.isNotEmpty) {
+        _cachedSearchQuery = '';
+        _searchStream = Stream<List<ServiceModel>>.value(const []);
+      }
+      return _searchStream;
+    }
+    if (trimmed != _cachedSearchQuery) {
+      _cachedSearchQuery = trimmed;
+      _searchStream = _firestoreService.searchServicesByKeyword(trimmed);
+    }
+    return _searchStream;
+  }
 
   double _extractPrice(String price) => AppValidators.extractNumericPrice(price);
 
@@ -204,13 +237,11 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
               ),
               Expanded(
                 child: StreamBuilder<List<String>>(
-                  stream: widget.guestMode
-                      ? Stream<List<String>>.value(const [])
-                      : _firestoreService.getFavoritesStream(),
+                  stream: _favoritesStream,
                   builder: (context, favSnap) {
                     final favoriteIds = favSnap.data ?? [];
                     return StreamBuilder<List<ServiceModel>>(
-                      stream: _firestoreService.getAllServices(limit: _serviceLimit),
+                      stream: _allServicesStream,
                       builder: (context, snapshot) {
                         if (snapshot.hasError) {
                           return Center(
@@ -226,9 +257,7 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                         }
                         final catalogServices = snapshot.data ?? [];
                         return StreamBuilder<List<ServiceModel>>(
-                          stream: _searchQuery.trim().length >= 3
-                              ? _firestoreService.searchServicesByKeyword(_searchQuery)
-                              : Stream<List<ServiceModel>>.value(const []),
+                          stream: _getSearchStream(),
                           builder: (context, searchSnap) {
                             final byId = <String, ServiceModel>{
                               for (final s in catalogServices) s.id: s,
@@ -307,7 +336,7 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                                             context.tx('Load More Services'),
                                             style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
                                           ),
-                                          onPressed: () => setState(() => _serviceLimit += 20),
+                                          onPressed: _loadMoreServices,
                                         ),
                                       ],
                                     ],
@@ -337,7 +366,7 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                                           ),
                                   icon: const Icon(Icons.expand_more_rounded),
                                   label: Text(context.tx('Load More Services'), style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
-                                  onPressed: () => setState(() => _serviceLimit += 20),
+                                  onPressed: _loadMoreServices,
                                 ),
                               ),
                             );
@@ -389,10 +418,11 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
       ),
       builder: (ctx) => StatefulBuilder(
         builder: (context, setSheetState) {
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+          return SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Center(
@@ -484,9 +514,16 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                 ),
                 const SizedBox(height: 16),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Near City Hub (${AppStrings.tr('near_me')}):', style: GoogleFonts.poppins(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                    Expanded(
+                      child: Text(
+                        'Near City Hub (${AppStrings.tr('near_me')}):',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.poppins(fontSize: 13.5, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
                     DropdownButton<String>(
                       value: InfraReadinessService.supportedCityNames.contains(tempRefCity)
                           ? tempRefCity
@@ -545,6 +582,7 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
                 ),
               ],
             ),
+            ),
           );
         },
       ),
@@ -560,12 +598,12 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
         children: [
           Text(
             'City / Location:',
-            style: GoogleFonts.poppins(fontSize: 12.5, color: Colors.grey.shade700, fontWeight: FontWeight.w500),
+            style: GoogleFonts.poppins(fontSize: 12.5, color: AppTheme.mutedTextColor(context), fontWeight: FontWeight.w500),
           ),
           DropdownButton<String>(
             value: activeLoc,
             underline: const SizedBox.shrink(),
-            style: GoogleFonts.poppins(fontSize: 12.5, color: const Color(0xFF00675B), fontWeight: FontWeight.w600),
+            style: GoogleFonts.poppins(fontSize: 12.5, color: AppTheme.accentColor(context), fontWeight: FontWeight.w600),
             items: locations
                 .map((loc) => DropdownMenuItem(value: loc, child: Text(loc == 'All' ? 'All Locations' : loc)))
                 .toList(),
@@ -580,7 +618,7 @@ class _ServicesListingScreenState extends State<ServicesListingScreen> {
 
   Widget _buildCategoryFilter() {
     return StreamBuilder<List<String>>(
-      stream: _categoryService.streamActiveCategories(),
+      stream: _activeCategoriesStream,
       builder: (context, snapshot) {
         final activeNames = snapshot.data ?? AppCategories.serviceCategories;
         final categories = ['All', 'Saved', ...activeNames];

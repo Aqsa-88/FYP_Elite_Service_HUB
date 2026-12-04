@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../utils/validators.dart';
 import 'cart_service.dart';
 import 'firestore_service.dart';
+import 'job_lifecycle_service.dart';
 import 'promo_wallet_service.dart';
 
 /// Orchestrates auto-scheduled recurring booking series & multi-service Cart batch checkouts.
@@ -49,6 +50,7 @@ class BookingBatchService {
 
     String? primaryId;
     var count = 0;
+    final availableDates = <String>[];
 
     for (var i = 0; i < dates.length; i++) {
       final dateStr = DateFormat('dd MMM yyyy').format(dates[i]);
@@ -60,8 +62,14 @@ class BookingBatchService {
         );
         if (taken) continue;
       }
+      availableDates.add(dateStr);
+    }
 
-      final suffix = dates.length > 1 ? ' (Visit ${i + 1}/${dates.length})' : '';
+    for (var i = 0; i < availableDates.length; i++) {
+      final dateStr = availableDates[i];
+      final suffix = availableDates.length > 1
+          ? ' (Visit ${i + 1}/${availableDates.length})'
+          : '';
       final bookingId = await _firestoreService.createBooking(
         providerId: providerId,
         serviceId: serviceId,
@@ -331,11 +339,14 @@ class BookingBatchService {
         totalWalletDebited += walletShare;
         final finalPaid = (itemAfterPromo - walletShare).clamp(0.0, double.infinity);
         final txRef = '$bundleId-${i + 1}';
+        final startOtp = JobLifecycleService.generateStartOtp();
 
         paymentBatch.update(createdEntry.bookingRef, {
           'bookingStatus': 'Active',
           'paymentStatus': 'Paid',
           'paymentMethod': paymentMethod,
+          'startOtp': startOtp,
+          'jobStage': 'Confirmed',
           'transactionRef': txRef,
           'senderAccount': senderAccount.trim(),
           if (totalItemFreqAndBundle > 0) 'frequencyDiscount': totalItemFreqAndBundle,
@@ -379,18 +390,39 @@ class BookingBatchService {
             'commissionRate': AppValidators.platformCommissionRate,
             'transactionRef': txRef,
             'status': 'Credited',
-            'timestamp': FieldValue.serverTimestamp(),
+            'createdAt': FieldValue.serverTimestamp(),
           });
         }
       }
 
+      double reservedWallet = 0.0;
       if (totalWalletDebited > 0) {
-        paymentBatch.update(_firestore.collection('users').doc(user.uid), {
-          'walletBalance': FieldValue.increment(-totalWalletDebited),
+        final userRef = _firestore.collection('users').doc(user.uid);
+        reservedWallet = await _firestore.runTransaction<double>((tx) async {
+          final uSnap = await tx.get(userRef);
+          final liveBal = double.tryParse((uSnap.data()?['walletBalance'] ?? 0).toString()) ?? 0.0;
+          if (liveBal + 0.01 < totalWalletDebited) {
+            throw Exception(
+              'Insufficient Wallet balance (PKR ${liveBal.toStringAsFixed(0)} available).',
+            );
+          }
+          tx.update(userRef, {
+            'walletBalance': (liveBal - totalWalletDebited).clamp(0.0, double.infinity),
+          });
+          return totalWalletDebited;
         });
       }
 
-      await paymentBatch.commit();
+      try {
+        await paymentBatch.commit();
+      } catch (commitErr) {
+        if (reservedWallet > 0) {
+          await _firestore.collection('users').doc(user.uid).update({
+            'walletBalance': FieldValue.increment(reservedWallet),
+          }).catchError((_) {});
+        }
+        rethrow;
+      }
     } catch (e) {
       // Roll back uncommitted pending bookings and reserved slots so the cart remains intact
       try {

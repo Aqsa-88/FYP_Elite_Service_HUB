@@ -333,6 +333,7 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
                   const Text("Select Service", style: TextStyle(fontWeight: FontWeight.w600)),
                   const SizedBox(height: 6),
                   DropdownButtonFormField<String>(
+                    key: ValueKey('ads_svc_${dropdownValue}_${providerServices.length}'),
                     initialValue: dropdownValue,
                     isExpanded: true,
                     decoration: InputDecoration(
@@ -647,12 +648,12 @@ class _ActivationAdsScreenState extends State<ActivationAdsScreen> {
             child: ElevatedButton(
               onPressed: () => Navigator.of(context).pop(),
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: primaryColor,
+                backgroundColor: AppTheme.surfaceColor(context),
+                foregroundColor: AppTheme.accentColor(context),
                 minimumSize: const Size(double.infinity, 44),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
-                  side: BorderSide(color: primaryColor, width: 1.5),
+                  side: BorderSide(color: AppTheme.accentColor(context), width: 1.5),
                 ),
                 elevation: 0,
               ),

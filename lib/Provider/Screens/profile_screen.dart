@@ -104,9 +104,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (image != null) {
         final bytes = await image.readAsBytes();
         final base64String = base64Encode(bytes);
-        setState(() {
-           _profileImageUrl = base64String;
-        });
+        if (mounted) {
+          setState(() {
+            _profileImageUrl = base64String;
+          });
+        }
       }
     } catch (e) {
       debugPrint("Error picking image: $e");
@@ -137,8 +139,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
         phone: phone,
         base64Image: _profileImageUrl,
       );
-      
+
       if (mounted) {
+        setState(() {
+          _userName = name;
+          _phoneNumber = phone;
+        });
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text("Profile Updated Successfully!"), backgroundColor: Colors.green),
         );

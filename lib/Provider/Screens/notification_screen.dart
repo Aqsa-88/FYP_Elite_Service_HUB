@@ -38,11 +38,19 @@ class _NotificationScreenState extends State<NotificationScreen> {
         actions: [
           TextButton.icon(
             onPressed: () async {
-              await _firestoreService.markAllNotificationsAsRead();
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('All notifications marked as read')),
-                );
+              try {
+                await _firestoreService.markAllNotificationsAsRead();
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('All notifications marked as read')),
+                  );
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Could not update notifications: $e'), backgroundColor: Colors.red),
+                  );
+                }
               }
             },
             icon: Icon(Icons.done_all, size: 18, color: AppTheme.accentColor(context)),
@@ -159,12 +167,17 @@ class _NotificationScreenState extends State<NotificationScreen> {
         final type = (data['type'] ?? '').toString().toLowerCase();
         if (type == 'chat') {
           Navigator.pushReplacementNamed(context, '/message');
-        } else if (type == 'booking' || type == 'payment') {
+        } else if (type == 'booking' ||
+            type == 'payment' ||
+            type == 'reschedule' ||
+            type == 'complaint') {
           Navigator.pushNamed(context, '/booking_details_service');
         } else if (type == 'feedback') {
           Navigator.pushReplacementNamed(context, '/feedback');
-        } else if (type == 'service_status') {
+        } else if (type == 'service_status' || type == 'boost') {
           Navigator.pushNamed(context, '/approve_services');
+        } else if (type == 'payout_status') {
+          Navigator.pushNamed(context, '/transaction_history');
         }
       },
       child: Container(

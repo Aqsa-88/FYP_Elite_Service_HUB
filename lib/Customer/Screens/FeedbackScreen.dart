@@ -30,8 +30,30 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   final FirestoreService _firestoreService = FirestoreService();
   bool _isSubmitting = false;
   Map<String, dynamic>? _selectedBooking;
+  Set<String> _reviewedBookingIds = const {};
   late final Stream<List<Map<String, dynamic>>> _bookingsStream =
       _firestoreService.getBookings();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadReviewedBookingIds();
+  }
+
+  Future<void> _loadReviewedBookingIds() async {
+    try {
+      final snap = await FirebaseFirestore.instance
+          .collection('feedbacks')
+          .limit(200)
+          .get();
+      if (!mounted) return;
+      final ids = snap.docs
+          .map((d) => d.data()['booking_id']?.toString().trim() ?? '')
+          .where((id) => id.isNotEmpty)
+          .toSet();
+      setState(() => _reviewedBookingIds = ids);
+    } catch (_) {}
+  }
   void _onItemTapped(int index) {
     setState(() => _selectedIndex = index);
   }
@@ -202,7 +224,9 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                         final id = b['id']?.toString() ?? '';
                         if (id.isEmpty || !seenIds.add(id)) return false;
                         final st = (b['bookingStatus'] ?? '').toString().trim().toLowerCase();
-                        final reviewed = b['hasFeedback'] == true || b['feedbackSubmitted'] == true;
+                        final reviewed = b['hasFeedback'] == true ||
+                            b['feedbackSubmitted'] == true ||
+                            _reviewedBookingIds.contains(id);
                         return st == 'completed' && !reviewed;
                       }).toList();
                       if (bookings.isEmpty) {
@@ -211,13 +235,13 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                           margin: const EdgeInsets.only(bottom: 16),
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: AppColors.mintSurface,
+                            color: AppTheme.mintSurfaceColor(context),
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
                           ),
-                          child: const Text(
+                          child: Text(
                             'Completed services appear here for verified booking reviews.',
-                            style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+                            style: TextStyle(fontSize: 12.5, color: AppTheme.mutedTextColor(context)),
                           ),
                         );
                       }
@@ -296,11 +320,11 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
               maxLines: 4,
               decoration: InputDecoration(
                 filled: true,
-                fillColor: Colors.grey[50],
+                fillColor: AppTheme.canvasColor(context),
                 hintText: 'Write your experience...',
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(15.0),
-                  borderSide: BorderSide(color: Colors.grey.shade300),
+                  borderSide: BorderSide(color: AppTheme.borderColor(context)),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(15.0),

@@ -218,8 +218,8 @@ service cloud.firestore {
           // Provider deactivates own live listing
           (request.resource.data.approved_status == 'Inactive' &&
            request.resource.data.is_active == false) ||
-          // Provider resubmits a rejected or edited listing back into Pending review queue
-          (resource.data.approved_status in ['Rejected', 'Approved', 'Active'] &&
+          // Provider resubmits a rejected, inactive, or edited listing back into Pending review queue
+          (resource.data.approved_status in ['Rejected', 'Approved', 'Active', 'Inactive'] &&
            request.resource.data.approved_status == 'Pending' &&
            request.resource.data.is_active == false)
         )
@@ -267,8 +267,17 @@ service cloud.firestore {
              'isRescheduled', 'rescheduledAt',
              'paymentStatus', 'paymentMethod', 'transactionRef', 'senderAccount', 'paidAt',
              'promoCode', 'discountAmount', 'frequencyDiscount', 'walletDiscount', 'tipAmount',
-             'extraQuoteStatus', 'reworkClaimed'
+             'extraQuoteStatus', 'reworkClaimed',
+             'startOtp', 'jobStage'
            ]) &&
+           (
+             !request.resource.data.diff(resource.data).affectedKeys().hasAny(['startOtp']) ||
+             resource.data.get('startOtp', '') == ''
+           ) &&
+           (
+             !request.resource.data.diff(resource.data).affectedKeys().hasAny(['jobStage']) ||
+             request.resource.data.get('jobStage', '') == 'Confirmed'
+           ) &&
            (
              !request.resource.data.diff(resource.data).affectedKeys().hasAny(['tipAmount']) ||
              resource.data.bookingStatus == 'Completed'
@@ -294,7 +303,11 @@ service cloud.firestore {
            (
              !request.resource.data.diff(resource.data).affectedKeys().hasAny(['paymentStatus', 'paidAt']) ||
              (resource.data.get('paymentMethod', '') == 'Cash on Service' &&
-              request.resource.data.bookingStatus == 'Completed')
+              request.resource.data.bookingStatus == 'Completed') ||
+             (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['paidAt']) &&
+              resource.data.get('paymentStatus', '') == 'Paid' &&
+              request.resource.data.bookingStatus == 'Cancelled' &&
+              request.resource.data.paymentStatus == 'Refund Requested')
            ) && (
             request.resource.data.bookingStatus == resource.data.bookingStatus ||
             (resource.data.bookingStatus == 'Pending' && request.resource.data.bookingStatus in ['Confirmed', 'Cancelled']) ||

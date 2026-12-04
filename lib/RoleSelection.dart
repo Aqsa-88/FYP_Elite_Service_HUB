@@ -16,6 +16,7 @@ class _SelectRolePageState extends State<SelectRolePage> {
   bool _isLoading = false;
 
   Future<void> _handleRoleSelection(String role) async {
+    if (_isLoading) return;
     final rawArgs = ModalRoute.of(context)?.settings.arguments;
     final args = rawArgs is Map<String, dynamic> ? rawArgs : null;
     final signedInUser = FirebaseAuth.instance.currentUser;

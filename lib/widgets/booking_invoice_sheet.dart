@@ -30,6 +30,7 @@ class BookingInvoiceData {
   final double platformFee;
   final double providerShare;
   final bool isBoost;
+  final bool isTip;
   final DateTime? warrantyExpiresAt;
 
   /// Total customer payment including any post-booking provider bonus tip.
@@ -55,6 +56,7 @@ class BookingInvoiceData {
     required this.platformFee,
     required this.providerShare,
     this.isBoost = false,
+    this.isTip = false,
     this.warrantyExpiresAt,
   });
 
@@ -104,11 +106,21 @@ class BookingInvoiceData {
   }
 
   factory BookingInvoiceData.fromTransaction(TransactionModel t) {
-    final isBoost = t.title.toLowerCase().startsWith('ad boost');
+    final lowerTitle = t.title.toLowerCase();
+    final isBoost = lowerTitle.startsWith('ad boost');
+    final isTip = !isBoost &&
+        (t.isTip ||
+            (t.commissionRate != null && t.commissionRate == 0) ||
+            lowerTitle.contains('tip'));
+    final isRefund = t.status.trim().toLowerCase() == 'refunded';
     final gross = t.grossAmount ?? AppValidators.extractNumericPrice(t.amount);
     final split = AppValidators.calculateCommissionSplit(gross);
-    final fee = isBoost ? gross : (t.platformFee ?? split.adminFee);
-    final net = isBoost ? 0.0 : (t.providerEarning ?? split.providerNet);
+    final fee = isBoost
+        ? gross
+        : ((isTip || isRefund) ? 0.0 : (t.platformFee ?? split.adminFee));
+    final net = isBoost
+        ? 0.0
+        : (isTip ? gross : (isRefund ? 0.0 : (t.providerEarning ?? split.providerNet)));
 
     return BookingInvoiceData(
       referenceId: (t.bookingId != null && t.bookingId!.isNotEmpty) ? t.bookingId! : t.id,
@@ -122,10 +134,16 @@ class BookingInvoiceData {
       platformFee: fee,
       providerShare: net,
       isBoost: isBoost,
+      isTip: isTip,
     );
   }
 
   String buildShareText() {
+    final lowerStatus = status.trim().toLowerCase();
+    final isPending = lowerStatus.contains('pending') || lowerStatus.contains('unpaid');
+    final totalLabel = lowerStatus == 'refunded'
+        ? 'Refunded Amount'
+        : (isPending ? 'Total Due' : 'Total Paid');
     final lines = <String>[
       'ELITE SERVICES HUB - DIGITAL RECEIPT',
       'Ref: $referenceId',
@@ -145,9 +163,12 @@ class BookingInvoiceData {
       if (extraApprovedAmount > 0)
         'Approved Extra (${extraQuoteNote ?? 'Parts'}): + PKR ${extraApprovedAmount.toStringAsFixed(0)}',
       if (tipAmount > 0) 'Provider Tip (100%): + PKR ${tipAmount.toStringAsFixed(0)}',
-      'Total Paid: PKR ${grandTotal.toStringAsFixed(0)}',
-      if (!isBoost) 'Platform Fee (10%): PKR ${platformFee.toStringAsFixed(0)}',
-      if (!isBoost) 'Provider Net (90%): PKR ${providerShare.toStringAsFixed(0)}',
+      '$totalLabel: PKR ${grandTotal.toStringAsFixed(0)}',
+      if (!isBoost && !isTip && lowerStatus != 'refunded')
+        'Platform Fee (10%): PKR ${platformFee.toStringAsFixed(0)}',
+      if (!isBoost && !isTip && lowerStatus != 'refunded')
+        'Provider Net (90%): PKR ${providerShare.toStringAsFixed(0)}',
+      if (isTip) 'Provider Tip Share (100%): PKR ${providerShare.toStringAsFixed(0)}',
       if (warrantyExpiresAt != null)
         'Warranty Valid Till: ${DateFormat('dd MMM yyyy').format(warrantyExpiresAt!)}',
     ];
@@ -292,7 +313,7 @@ class BookingInvoiceSheet extends StatelessWidget {
                   ),
                 ],
               ),
-              if (!invoice.isBoost) ...[
+              if (!invoice.isBoost && invoice.status.toLowerCase() != 'refunded') ...[
                 const SizedBox(height: 8),
                 Container(
                   width: double.infinity,
@@ -303,17 +324,26 @@ class BookingInvoiceSheet extends StatelessWidget {
                     border: Border.all(color: AppTheme.borderColor(context)),
                   ),
                   child: Column(
-                    children: [
-                      _RowLine(
-                        'Platform Fee (10%)',
-                        'PKR ${invoice.platformFee.toStringAsFixed(0)}',
-                      ),
-                      _RowLine(
-                        'Provider Net Share (90%)',
-                        'PKR ${invoice.providerShare.toStringAsFixed(0)}',
-                        valueColor: const Color(0xFF00675B),
-                      ),
-                    ],
+                    children: invoice.isTip
+                        ? [
+                            const _RowLine('Platform Fee (Tip)', 'PKR 0 (0%)'),
+                            _RowLine(
+                              'Provider Tip (100%)',
+                              'PKR ${invoice.providerShare.toStringAsFixed(0)}',
+                              valueColor: const Color(0xFF00675B),
+                            ),
+                          ]
+                        : [
+                            _RowLine(
+                              'Platform Fee (10%)',
+                              'PKR ${invoice.platformFee.toStringAsFixed(0)}',
+                            ),
+                            _RowLine(
+                              'Provider Net Share (90%)',
+                              'PKR ${invoice.providerShare.toStringAsFixed(0)}',
+                              valueColor: const Color(0xFF00675B),
+                            ),
+                          ],
                   ),
                 ),
               ],
@@ -359,16 +389,27 @@ class BookingInvoiceSheet extends StatelessWidget {
                     ),
                     OutlinedButton.icon(
                       onPressed: () async {
-                        final bytes = PdfInvoiceGenerator.buildBookingPdfBytes(invoice);
-                        final safeId = invoice.referenceId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '');
-                        final result = await savePdfBytes(bytes, 'invoice_${safeId.isEmpty ? 'receipt' : safeId}.pdf');
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text('PDF Invoice saved: $result'),
-                              backgroundColor: const Color(0xFF00675B),
-                            ),
-                          );
+                        try {
+                          final bytes = PdfInvoiceGenerator.buildBookingPdfBytes(invoice);
+                          final safeId = invoice.referenceId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '');
+                          final result = await savePdfBytes(bytes, 'invoice_${safeId.isEmpty ? 'receipt' : safeId}.pdf');
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('PDF Invoice saved: $result'),
+                                backgroundColor: const Color(0xFF00675B),
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Could not save PDF: $e'),
+                                backgroundColor: Colors.red,
+                              ),
+                            );
+                          }
                         }
                       },
                       icon: const Icon(Icons.picture_as_pdf_rounded, size: 15),

@@ -1783,5 +1783,89 @@ void main() {
       ], 'p1');
       expect(earnings, 500.0);
     });
+
+    test('TC-75: BookingInvoiceData.fromTransaction handles tips and refunds without 10% fee', () {
+      final tipTx = TransactionModel(
+        id: 'tx-tip',
+        title: 'Provider Tip (Wallet Credit): Plumber',
+        amount: '300',
+        timestamp: DateTime(2026, 7, 1),
+        status: 'Completed',
+        userId: 'u1',
+        providerId: 'p1',
+        bookingId: 'b1',
+        grossAmount: 300,
+        platformFee: 0,
+        providerEarning: 300,
+        commissionRate: 0,
+        isTip: true,
+      );
+      final tipInvoice = BookingInvoiceData.fromTransaction(tipTx);
+      expect(tipInvoice.isTip, isTrue);
+      expect(tipInvoice.platformFee, 0.0);
+      expect(tipInvoice.providerShare, 300.0);
+      expect(tipInvoice.buildShareText(), contains('Provider Tip Share (100%)'));
+
+      final refundTx = TransactionModel(
+        id: 'tx-ref',
+        title: 'Refund Issued: AC Repair',
+        amount: '1500',
+        timestamp: DateTime(2026, 7, 1),
+        status: 'Refunded',
+        userId: 'u1',
+        providerId: 'p1',
+        bookingId: 'b2',
+      );
+      final refundInvoice = BookingInvoiceData.fromTransaction(refundTx);
+      expect(refundInvoice.platformFee, 0.0);
+      expect(refundInvoice.providerShare, 0.0);
+      expect(refundInvoice.buildShareText(), contains('Refunded Amount: PKR 1500'));
+    });
+
+    test('TC-76: Available From Date (dd/MM/yyyy) & parseSlotDateTime bounds work accurately', () {
+      expect(AppValidators.isWithinAvailableDays('20/12/2026', DateTime(2026, 12, 19)), isFalse);
+      expect(AppValidators.isWithinAvailableDays('20/12/2026', DateTime(2026, 12, 20)), isTrue);
+      expect(AppValidators.isWithinAvailableDays('20/12/2026', DateTime(2026, 12, 25)), isTrue);
+
+      final lowerSlot = AppValidators.parseSlotDateTime(DateTime(2026, 12, 20), '09:30 am');
+      expect(lowerSlot, isNotNull);
+      expect(lowerSlot!.hour, 9);
+      expect(AppValidators.parseSlotDateTime(DateTime(2026, 12, 20), '99:99 AM'), isNull);
+    });
+
+    test('TC-77: JobLifecycleService.isBookingPaidOrCod rejects unpaid Confirmed bookings', () {
+      expect(
+        JobLifecycleService.isBookingPaidOrCod({'bookingStatus': 'Confirmed', 'paymentStatus': 'Unpaid'}),
+        isFalse,
+      );
+      expect(
+        JobLifecycleService.isBookingPaidOrCod({'bookingStatus': 'Confirmed'}),
+        isFalse,
+      );
+      expect(
+        JobLifecycleService.isBookingPaidOrCod({'bookingStatus': 'Confirmed', 'paymentStatus': 'Pending Cash', 'paymentMethod': 'Cash on Service'}),
+        isTrue,
+      );
+      expect(
+        JobLifecycleService.isBookingPaidOrCod({'bookingStatus': 'Active', 'paymentStatus': 'Paid'}),
+        isTrue,
+      );
+    });
+
+    test('TC-78: BookingInvoiceData share text avoids Total Paid on Pending Cash invoices', () {
+      final inv = BookingInvoiceData(
+        referenceId: 'b-cod',
+        serviceTitle: 'Electrician Visit',
+        status: 'Pending Cash',
+        dateLabel: '01 Jul 2026, 10:00 AM',
+        baseAmount: 2000,
+        netTotal: 2000,
+        platformFee: 200,
+        providerShare: 1800,
+      );
+      final text = inv.buildShareText();
+      expect(text, contains('Total Due: PKR 2000'));
+      expect(text, isNot(contains('Total Paid:')));
+    });
   });
 }

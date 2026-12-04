@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../services/booking_batch_service.dart';
 import '../../services/cart_service.dart';
+import '../../services/firestore_service.dart';
 import '../../services/promo_wallet_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/app_strings.dart';
@@ -46,7 +47,40 @@ class _CartScreenState extends State<CartScreen> {
   }
 
   void _onCartChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    if (_cart.items.isEmpty) {
+      setState(() {
+        _appliedPromo = null;
+        _promoDiscount = 0;
+        _promoFeedback = null;
+      });
+      return;
+    }
+    if (_appliedPromo != null) {
+      _recalcAppliedPromo();
+    } else {
+      setState(() {});
+    }
+  }
+
+  Future<void> _recalcAppliedPromo() async {
+    final code = _appliedPromo;
+    if (code == null || code.isEmpty) return;
+    final res = await _promoService.resolvePromoForCheckout(
+      rawCode: code,
+      grossAmount: _cart.payableSubtotal,
+    );
+    if (!mounted) return;
+    setState(() {
+      if (res.isValid) {
+        _promoDiscount = res.discountAmount;
+        _promoFeedback = res.message;
+      } else {
+        _appliedPromo = null;
+        _promoDiscount = 0;
+        _promoFeedback = res.message.isNotEmpty ? res.message : null;
+      }
+    });
   }
 
   Future<void> _loadWallet() async {
@@ -63,6 +97,30 @@ class _CartScreenState extends State<CartScreen> {
       rawCode: code,
       grossAmount: _cart.payableSubtotal,
     );
+    if (res.isValid) {
+      try {
+        final history = await FirestoreService().getBookings(limit: 200).first;
+        final mapped = history
+            .map((b) => (
+                  promoCode: b['promoCode']?.toString(),
+                  status: (b['bookingStatus'] ?? '').toString(),
+                ))
+            .toList();
+        final guard = AppValidators.canRedeemPromoCode(
+          rawCode: res.code,
+          userBookings: mapped,
+        );
+        if (!guard.allowed) {
+          if (!mounted) return;
+          setState(() {
+            _appliedPromo = null;
+            _promoDiscount = 0;
+            _promoFeedback = guard.reason ?? 'Promo code cannot be used again.';
+          });
+          return;
+        }
+      } catch (_) {}
+    }
     if (!mounted) return;
     setState(() {
       if (res.isValid) {
@@ -74,6 +132,15 @@ class _CartScreenState extends State<CartScreen> {
         _promoDiscount = 0;
         _promoFeedback = res.message.isNotEmpty ? res.message : 'Invalid promo code';
       }
+    });
+  }
+
+  void _clearPromo() {
+    setState(() {
+      _appliedPromo = null;
+      _promoDiscount = 0;
+      _promoFeedback = null;
+      _promoCtrl.clear();
     });
   }
 
@@ -215,6 +282,7 @@ class _CartScreenState extends State<CartScreen> {
                         style: GoogleFonts.poppins(fontSize: 11.5, color: AppTheme.mutedTextColor(context)),
                       ),
                       trailing: Column(
+                        mainAxisSize: MainAxisSize.min,
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
@@ -254,6 +322,13 @@ class _CartScreenState extends State<CartScreen> {
                       onPressed: _applyPromo,
                       child: const Text('Apply'),
                     ),
+                    if (_appliedPromo != null) ...[
+                      const SizedBox(width: 4),
+                      TextButton(
+                        onPressed: _clearPromo,
+                        child: const Text('Remove', style: TextStyle(color: Colors.red)),
+                      ),
+                    ],
                   ],
                 ),
                 if (_promoFeedback != null)
@@ -357,7 +432,15 @@ class _SummaryLine extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: bold ? FontWeight.w700 : FontWeight.w500)),
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: bold ? FontWeight.w700 : FontWeight.w500),
+            ),
+          ),
+          const SizedBox(width: 8),
           Text(
             value,
             style: GoogleFonts.poppins(

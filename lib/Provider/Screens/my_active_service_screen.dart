@@ -20,6 +20,8 @@ class _MyActiveServiceScreenState extends State<MyActiveServiceScreen> {
   final Color activeColor = const Color(0xFF00C853); // Green
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
+  String? _cachedUid;
+  late Stream<List<ServiceModel>> _servicesStream;
 
   @override
   void dispose() {
@@ -96,6 +98,10 @@ class _MyActiveServiceScreenState extends State<MyActiveServiceScreen> {
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return const Scaffold(body: Center(child: Text("Please Login")));
+    if (_cachedUid != user.uid) {
+      _cachedUid = user.uid;
+      _servicesStream = FirestoreService().getProviderServices(user.uid);
+    }
 
     return Scaffold(
       backgroundColor: AppTheme.scaffoldColor(context),
@@ -107,7 +113,7 @@ class _MyActiveServiceScreenState extends State<MyActiveServiceScreen> {
             _buildSearchBar(),
             Expanded(
               child: StreamBuilder<List<ServiceModel>>(
-                stream: FirestoreService().getProviderServices(user.uid),
+                stream: _servicesStream,
                 builder: (context, snapshot) {
                   if (snapshot.hasError) {
                     return Center(

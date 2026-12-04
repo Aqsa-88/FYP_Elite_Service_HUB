@@ -211,7 +211,15 @@ class _TransactionCardItemState extends State<TransactionCardItem> {
             ),
             const SizedBox(height: 8),
             Builder(builder: (_) {
-              final isBoost = widget.transaction.title.toLowerCase().startsWith('ad boost');
+              final titleLower = widget.transaction.title.toLowerCase();
+              final isBoost = titleLower.startsWith('ad boost');
+              final isTip = !isBoost &&
+                  (widget.transaction.isTip ||
+                      (widget.transaction.commissionRate != null &&
+                          widget.transaction.commissionRate == 0) ||
+                      titleLower.contains('tip'));
+              final isRefund =
+                  widget.transaction.status.trim().toLowerCase() == 'refunded';
               final gross = widget.transaction.grossAmount ??
                   AppValidators.extractNumericPrice(widget.transaction.amount);
               final split = AppValidators.calculateCommissionSplit(gross);
@@ -221,7 +229,14 @@ class _TransactionCardItemState extends State<TransactionCardItem> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _buildRow("Gross Amount :", AppValidators.formatPkr(widget.transaction.amount), labelStyle, valueStyle),
-                  if (!isBoost && gross > 0) ...[
+                  if (isTip && !isRefund && gross > 0)
+                    _buildRow(
+                      "Tip Share (100%) :",
+                      "PKR ${(widget.transaction.providerEarning ?? gross).toStringAsFixed(0)}",
+                      labelStyle.copyWith(fontSize: 13, color: AppColors.primary),
+                      valueStyle.copyWith(fontSize: 13.5, color: AppColors.primary),
+                    )
+                  else if (!isBoost && !isRefund && gross > 0) ...[
                     _buildRow("10% Admin Fee :", "- PKR ${fee.toStringAsFixed(0)}", labelStyle.copyWith(fontSize: 12.5, color: AppColors.textMuted), valueStyle.copyWith(fontSize: 12.5, color: AppColors.warning)),
                     _buildRow("Your Net (90%) :", "PKR ${net.toStringAsFixed(0)}", labelStyle.copyWith(fontSize: 13, color: AppColors.primary), valueStyle.copyWith(fontSize: 13.5, color: AppColors.primary)),
                   ],

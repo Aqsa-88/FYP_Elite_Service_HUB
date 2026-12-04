@@ -253,15 +253,16 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         },
 
         '/ChatScreen': (context) {
-          final args = ModalRoute.of(context)!.settings.arguments as Map<String, dynamic>?;
+          final rawArgs = ModalRoute.of(context)?.settings.arguments;
+          final args = rawArgs is Map ? Map<String, dynamic>.from(rawArgs) : null;
           return _RoleGuard(
             allowedRoles: const {'customer', 'serviceprovider', 'service provider', 'admin'},
             child: ChatScreen(
-              receiverId: args?['receiverId'] ?? '',
-              receiverName: args?['receiverName'] ?? 'Chat',
-              receiverImage: args?['receiverImage'],
-              serviceId: args?['serviceId'],
-              serviceTitle: args?['serviceTitle'],
+              receiverId: args?['receiverId']?.toString() ?? '',
+              receiverName: args?['receiverName']?.toString() ?? 'Chat',
+              receiverImage: args?['receiverImage']?.toString(),
+              serviceId: args?['serviceId']?.toString(),
+              serviceTitle: args?['serviceTitle']?.toString(),
             ),
           );
         },
@@ -310,6 +311,9 @@ class _RoleGuard extends StatelessWidget {
       stream: FirebaseFirestore.instance.collection('users').doc(user.uid).snapshots(),
       builder: (context, snapshot) {
         if (snapshot.hasError) {
+          if (FirebaseAuth.instance.currentUser == null) {
+            return const LoginPage();
+          }
           return Scaffold(
             body: Center(
               child: Padding(

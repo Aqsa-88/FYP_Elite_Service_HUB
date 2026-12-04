@@ -191,10 +191,11 @@ class AppValidators {
 
   /// Converts a slot string like `02:00 PM` + date into an exact local [DateTime].
   static DateTime? parseSlotDateTime(DateTime date, String slotLabel) {
-    final match = RegExp(r'^(\d{1,2}):(\d{2})\s*(AM|PM)$', caseSensitive: true).firstMatch(slotLabel.trim());
+    final match = RegExp(r'^(\d{1,2}):(\d{2})\s*(AM|PM)$', caseSensitive: false).firstMatch(slotLabel.trim());
     if (match == null) return null;
     var hour = int.parse(match.group(1)!);
     final minute = int.parse(match.group(2)!);
+    if (hour < 1 || hour > 12 || minute < 0 || minute > 59) return null;
     final period = match.group(3)!.toUpperCase();
     if (period == 'PM' && hour != 12) hour += 12;
     if (period == 'AM' && hour == 12) hour = 0;
@@ -379,7 +380,7 @@ class AppValidators {
   };
 
   /// Validates whether [slotDate] falls on one of the provider's configured [availableDays]
-  /// (e.g. `"Mon-Fri"`, `"Mon, Wed, Fri"`, or `"All Days"`).
+  /// (e.g. `"Mon-Fri"`, `"Mon, Wed, Fri"`, `"All Days"`, or `"dd/MM/yyyy"` Available From Date).
   static bool isWithinAvailableDays(String? availableDays, DateTime slotDate) {
     final raw = (availableDays ?? '').trim().toLowerCase();
     if (raw.isEmpty ||
@@ -388,6 +389,18 @@ class AppValidators {
         raw.contains('every') ||
         raw.contains('24/7')) {
       return true;
+    }
+
+    final dateMatch = RegExp(r'^(\d{1,2})/(\d{1,2})/(\d{4})$').firstMatch(raw);
+    if (dateMatch != null) {
+      final d = int.tryParse(dateMatch.group(1)!);
+      final m = int.tryParse(dateMatch.group(2)!);
+      final y = int.tryParse(dateMatch.group(3)!);
+      if (d != null && m != null && y != null && m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+        final startFrom = DateTime(y, m, d);
+        final slotDay = DateTime(slotDate.year, slotDate.month, slotDate.day);
+        return !slotDay.isBefore(startFrom);
+      }
     }
 
     final allowed = <int>{};

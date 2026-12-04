@@ -364,22 +364,18 @@ class FirestoreService {
   Future<void> deleteService(String serviceId) async {
     final currentUid = _auth.currentUser?.uid;
     if (currentUid != null && serviceId.trim().isNotEmpty) {
-      try {
-        final providerBookings = await _firestore
-            .collection('bookings')
-            .where('providerId', isEqualTo: currentUid)
-            .get();
-        for (final doc in providerBookings.docs) {
-          final data = doc.data();
-          if (data['serviceId'] == serviceId) {
-            final st = (data['bookingStatus'] ?? '').toString().toLowerCase();
-            if (st == 'pending' || st == 'confirmed' || st == 'active') {
-              await updateBookingStatus(doc.id, 'Cancelled');
-            }
+      final providerBookings = await _firestore
+          .collection('bookings')
+          .where('providerId', isEqualTo: currentUid)
+          .get();
+      for (final doc in providerBookings.docs) {
+        final data = doc.data();
+        if (data['serviceId'] == serviceId) {
+          final st = (data['bookingStatus'] ?? '').toString().toLowerCase();
+          if (st == 'pending' || st == 'confirmed' || st == 'active') {
+            await updateBookingStatus(doc.id, 'Cancelled');
           }
         }
-      } catch (e) {
-        debugPrint("Warning cleaning bookings for deleted service: $e");
       }
 
       try {
@@ -1121,29 +1117,44 @@ class FirestoreService {
     required String providerId,
     String serviceTitle = '',
     String? evidenceImageBase64,
+    bool isWarrantyRework = false,
   }) async {
     final user = _auth.currentUser;
     if (user == null) throw Exception('User not logged in');
 
-    // Prevent spam: allow filing only if there is no active/open complaint for this booking
+    // Prevent spam within same category (allow separate 7-day warranty rework vs general dispute)
     final existing = await _firestore
         .collection('complaints')
         .where('customer_id', isEqualTo: user.uid)
-        .limit(50)
+        .limit(100)
         .get();
     final hasOpenForBooking = existing.docs.any((doc) {
       final data = doc.data();
       if (data['booking_id']?.toString() != bookingId) return false;
       final st = (data['status'] ?? '').toString().trim().toLowerCase();
-      return st != 'resolved' && st != 'dismissed' && st != 'closed';
+      if (st == 'resolved' || st == 'dismissed' || st == 'closed' || st == 'refunded') {
+        return false;
+      }
+      final subj = (data['subject'] ?? '').toString();
+      final docIsWarranty = subj.startsWith('[7-DAY WARRANTY REWORK]');
+      return docIsWarranty == isWarrantyRework;
     });
     if (hasOpenForBooking) {
-      throw Exception('An active complaint is already open for this booking.');
+      throw Exception(
+        isWarrantyRework
+            ? 'A 7-day warranty rework claim is already open for this booking.'
+            : 'An active complaint is already open for this booking.',
+      );
     }
+
+    final trimmedSubj = subject.trim();
+    final safeSubject = trimmedSubj.length > 200
+        ? trimmedSubj.substring(0, 200)
+        : trimmedSubj;
 
     final docRef = await _firestore.collection('complaints').add({
       'booking_id': bookingId,
-      'subject': subject.trim(),
+      'subject': safeSubject,
       'reason': reason.trim(),
       'customer_id': user.uid,
       'provider_id': providerId,
@@ -1159,8 +1170,17 @@ class FirestoreService {
     if (adminUid != null) {
       await sendNotification(
         adminUid,
-        'New Dispute / Complaint',
-        'Complaint filed for "${serviceTitle.isNotEmpty ? serviceTitle : bookingId}": $subject',
+        isWarrantyRework ? 'New 7-Day Warranty Claim' : 'New Dispute / Complaint',
+        '${isWarrantyRework ? 'Warranty rework' : 'Complaint'} filed for "${serviceTitle.isNotEmpty ? serviceTitle : bookingId}": $safeSubject',
+        'complaint',
+        {'complaintId': docRef.id, 'bookingId': bookingId},
+      );
+    }
+    if (providerId.trim().isNotEmpty) {
+      await sendNotification(
+        providerId.trim(),
+        isWarrantyRework ? '7-Day Warranty Rework Requested' : 'New Dispute Filed',
+        '${isWarrantyRework ? 'Customer requested free warranty rework' : 'Customer filed a complaint'} on "${serviceTitle.isNotEmpty ? serviceTitle : 'your booking'}".',
         'complaint',
         {'complaintId': docRef.id, 'bookingId': bookingId},
       );
@@ -1496,91 +1516,106 @@ class FirestoreService {
         ? ((afterFreq - promoRes.discountAmount) > 0 ? (afterFreq - promoRes.discountAmount) : 0.0)
         : afterFreq;
 
-    double walletUsed = 0.0;
-    if (useWalletCredit && afterPromo > 0) {
-      final walletState = await promoService.getWalletState();
-      if (walletState.walletBalance > 0) {
-        walletUsed = walletState.walletBalance > afterPromo ? afterPromo : walletState.walletBalance;
-      }
-    }
-
-    final effectiveGross = (afterPromo - walletUsed) > 0 ? (afterPromo - walletUsed) : 0.0;
-    final hasAnyDiscount = freqDisc > 0 || promoRes.isValid || walletUsed > 0;
-    final effectiveAmountStr = hasAnyDiscount ? effectiveGross.toStringAsFixed(0) : verifiedPrice;
-    final split = AppValidators.calculateCommissionSplit(effectiveGross);
     final adminUid = await getAdminUid();
     final isCashOnService = method.trim().toLowerCase() == 'cash on service';
     final effectivePaymentStatus = isCashOnService ? 'Pending Cash' : 'Paid';
     final txStatus = isCashOnService ? 'Pending' : 'Completed';
-
-    final batch = _firestore.batch();
-    if (walletUsed > 0) {
-      batch.update(_firestore.collection('users').doc(user.uid), {
-        'walletBalance': FieldValue.increment(-walletUsed),
-      });
-    }
-
-    final existingOtp = (bData['startOtp'] ?? '').toString().trim();
-    final startOtp = existingOtp.length == 4 ? existingOtp : JobLifecycleService.generateStartOtp();
-
-    batch.update(bookingRef, {
-      'bookingStatus': 'Active',
-      'paymentStatus': effectivePaymentStatus,
-      'paymentMethod': method,
-      'startOtp': startOtp,
-      if ((bData['jobStage'] ?? '').toString().trim().isEmpty) 'jobStage': 'Confirmed',
-      if (freqDisc > 0) 'frequencyDiscount': freqDisc,
-      if (promoRes.isValid) 'promoCode': promoRes.code,
-      if (promoRes.isValid) 'discountAmount': promoRes.discountAmount,
-      if (walletUsed > 0) 'walletDiscount': walletUsed,
-      if (transactionRef != null && transactionRef.trim().isNotEmpty) 'transactionRef': transactionRef.trim(),
-      if (senderAccount != null && senderAccount.trim().isNotEmpty) 'senderAccount': senderAccount.trim(),
-      if (!isCashOnService) 'paidAt': FieldValue.serverTimestamp(),
-    });
-
+    final userRef = _firestore.collection('users').doc(user.uid);
     final txRef = _firestore.collection('transactions').doc();
-    batch.set(
-      txRef,
-      TransactionModel(
-        id: txRef.id,
-        title: '$verifiedTitle ($method)',
-        amount: effectiveAmountStr,
-        timestamp: DateTime.now(),
-        status: txStatus,
-        userId: user.uid,
-        providerId: verifiedProviderId,
-        bookingId: bookingId,
-        grossAmount: split.gross,
-        platformFee: split.adminFee,
-        providerEarning: split.providerNet,
-        commissionRate: AppValidators.platformCommissionRate,
-        adminUid: adminUid,
-        transactionRef: transactionRef?.trim(),
-        paymentMethod: method,
-      ).toJson(),
-    );
 
-    // Record 10% platform commission immediately for verified online payments (COD settles on job completion)
-    if (split.adminFee > 0 && !isCashOnService) {
-      batch.set(_firestore.collection('admin_commissions').doc(bookingId), {
-        'bookingId': bookingId,
-        'serviceTitle': verifiedTitle,
-        'customerId': user.uid,
-        'providerId': verifiedProviderId,
-        'adminUid': adminUid ?? 'default',
-        'grossAmount': split.gross,
-        'commissionRate': AppValidators.platformCommissionRate,
-        'platformFee': split.adminFee,
-        'providerEarning': split.providerNet,
+    final split = await _firestore.runTransaction<({double gross, double adminFee, double providerNet})>((tx) async {
+      final liveBookingSnap = await tx.get(bookingRef);
+      if (!liveBookingSnap.exists || liveBookingSnap.data() == null) {
+        throw Exception('Booking no longer exists.');
+      }
+      final liveData = liveBookingSnap.data()!;
+      if (liveData['userId'] != user.uid) {
+        throw Exception('Unauthorized payment attempt.');
+      }
+      final livePayStatus = (liveData['paymentStatus'] ?? '').toString().trim().toLowerCase();
+      if (livePayStatus == 'paid') {
+        throw Exception('This booking is already paid.');
+      }
+
+      double walletUsed = 0.0;
+      double currentWalletBal = 0.0;
+      if (useWalletCredit && afterPromo > 0) {
+        final uSnap = await tx.get(userRef);
+        currentWalletBal = double.tryParse((uSnap.data()?['walletBalance'] ?? 0).toString()) ?? 0.0;
+        if (currentWalletBal > 0) {
+          walletUsed = currentWalletBal > afterPromo ? afterPromo : currentWalletBal;
+        }
+      }
+
+      final effectiveGross = (afterPromo - walletUsed) > 0 ? (afterPromo - walletUsed) : 0.0;
+      final hasAnyDiscount = freqDisc > 0 || promoRes.isValid || walletUsed > 0;
+      final effectiveAmountStr = hasAnyDiscount ? effectiveGross.toStringAsFixed(0) : verifiedPrice;
+      final split = AppValidators.calculateCommissionSplit(effectiveGross);
+
+      if (walletUsed > 0) {
+        tx.update(userRef, {'walletBalance': currentWalletBal - walletUsed});
+      }
+
+      final existingOtp = (liveData['startOtp'] ?? '').toString().trim();
+      final startOtp = existingOtp.length == 4 ? existingOtp : JobLifecycleService.generateStartOtp();
+
+      tx.update(bookingRef, {
+        'bookingStatus': 'Active',
+        'paymentStatus': effectivePaymentStatus,
         'paymentMethod': method,
+        'startOtp': startOtp,
+        if ((liveData['jobStage'] ?? '').toString().trim().isEmpty) 'jobStage': 'Confirmed',
+        if (freqDisc > 0) 'frequencyDiscount': freqDisc,
+        if (promoRes.isValid) 'promoCode': promoRes.code,
+        if (promoRes.isValid) 'discountAmount': promoRes.discountAmount,
+        if (walletUsed > 0) 'walletDiscount': walletUsed,
         if (transactionRef != null && transactionRef.trim().isNotEmpty) 'transactionRef': transactionRef.trim(),
         if (senderAccount != null && senderAccount.trim().isNotEmpty) 'senderAccount': senderAccount.trim(),
-        'status': 'Credited',
-        'createdAt': FieldValue.serverTimestamp(),
+        if (!isCashOnService) 'paidAt': FieldValue.serverTimestamp(),
       });
-    }
 
-    await batch.commit();
+      tx.set(
+        txRef,
+        TransactionModel(
+          id: txRef.id,
+          title: '$verifiedTitle ($method)',
+          amount: effectiveAmountStr,
+          timestamp: DateTime.now(),
+          status: txStatus,
+          userId: user.uid,
+          providerId: verifiedProviderId,
+          bookingId: bookingId,
+          grossAmount: split.gross,
+          platformFee: split.adminFee,
+          providerEarning: split.providerNet,
+          commissionRate: AppValidators.platformCommissionRate,
+          adminUid: adminUid,
+          transactionRef: transactionRef?.trim(),
+          paymentMethod: method,
+        ).toJson(),
+      );
+
+      // Record 10% platform commission immediately for verified online payments (COD settles on job completion)
+      if (split.adminFee > 0 && !isCashOnService) {
+        tx.set(_firestore.collection('admin_commissions').doc(bookingId), {
+          'bookingId': bookingId,
+          'serviceTitle': verifiedTitle,
+          'customerId': user.uid,
+          'providerId': verifiedProviderId,
+          'adminUid': adminUid ?? 'default',
+          'grossAmount': split.gross,
+          'commissionRate': AppValidators.platformCommissionRate,
+          'platformFee': split.adminFee,
+          'providerEarning': split.providerNet,
+          'paymentMethod': method,
+          if (transactionRef != null && transactionRef.trim().isNotEmpty) 'transactionRef': transactionRef.trim(),
+          if (senderAccount != null && senderAccount.trim().isNotEmpty) 'senderAccount': senderAccount.trim(),
+          'status': 'Credited',
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+      return split;
+    });
 
     if (verifiedProviderId.trim().isNotEmpty) {
       await sendNotification(
@@ -1607,17 +1642,22 @@ class FirestoreService {
   }
 
   /// Stream transactions scoped strictly to current user (bounded to avoid huge queries at scale)
-  Stream<List<TransactionModel>> getTransactions({int limit = 50}) {
+  Stream<List<TransactionModel>> getTransactions({int limit = 250}) {
     final user = _auth.currentUser;
     if (user == null) return const Stream.empty();
 
     late StreamController<List<TransactionModel>> controller;
     StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? subCustomer;
     StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? subProvider;
-    final Map<String, TransactionModel> merged = {};
+    final Map<String, TransactionModel> custMap = {};
+    final Map<String, TransactionModel> provMap = {};
 
     void emitSorted() {
       if (controller.isClosed) return;
+      final merged = <String, TransactionModel>{
+        ...custMap,
+        ...provMap,
+      };
       final list = merged.values.toList()
         ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
       controller.add(list);
@@ -1632,8 +1672,9 @@ class FirestoreService {
             .snapshots()
             .listen(
           (snap) {
+            custMap.clear();
             for (final doc in snap.docs) {
-              merged[doc.id] = TransactionModel.fromJson(doc.data(), doc.id);
+              custMap[doc.id] = TransactionModel.fromJson(doc.data(), doc.id);
             }
             emitSorted();
           },
@@ -1647,8 +1688,9 @@ class FirestoreService {
             .snapshots()
             .listen(
           (snap) {
+            provMap.clear();
             for (final doc in snap.docs) {
-              merged[doc.id] = TransactionModel.fromJson(doc.data(), doc.id);
+              provMap[doc.id] = TransactionModel.fromJson(doc.data(), doc.id);
             }
             emitSorted();
           },

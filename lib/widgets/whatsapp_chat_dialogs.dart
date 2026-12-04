@@ -49,7 +49,7 @@ class WhatsAppLocationDialog {
     final lngCtrl = TextEditingController();
     String? errorMsg;
 
-    return showDialog<SharedLocationResult>(
+    final res = await showDialog<SharedLocationResult>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
@@ -157,6 +157,12 @@ class WhatsAppLocationDialog {
         ),
       ),
     );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      addrCtrl.dispose();
+      latCtrl.dispose();
+      lngCtrl.dispose();
+    });
+    return res;
   }
 }
 
@@ -168,7 +174,7 @@ class WhatsAppDocumentDialog {
     int docBytes = 0;
     String? errorMsg;
 
-    return showDialog<SharedDocumentResult>(
+    final res = await showDialog<SharedDocumentResult>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
@@ -273,6 +279,11 @@ class WhatsAppDocumentDialog {
         ),
       ),
     );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      nameCtrl.dispose();
+      bodyCtrl.dispose();
+    });
+    return res;
   }
 }
 

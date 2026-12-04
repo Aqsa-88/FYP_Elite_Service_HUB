@@ -24,8 +24,14 @@ class _NotificationScreenState extends State<NotificationScreen> {
     final type = (data['type'] ?? '').toString().toLowerCase();
     if (type == 'chat') {
       Navigator.pushReplacementNamed(context, '/MessageListScreen');
-    } else if (type == 'booking' || type == 'payment') {
+    } else if (type == 'booking' ||
+        type == 'payment' ||
+        type == 'reschedule' ||
+        type == 'complaint' ||
+        type == 'complaint_status') {
       Navigator.pushNamed(context, '/ActiveBooking');
+    } else if (type == 'feedback') {
+      Navigator.pushReplacementNamed(context, '/Feedback');
     }
   }
 
@@ -40,11 +46,19 @@ class _NotificationScreenState extends State<NotificationScreen> {
         actions: [
           TextButton.icon(
             onPressed: () async {
-              await _firestoreService.markAllNotificationsAsRead();
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('All notifications marked as read')),
-                );
+              try {
+                await _firestoreService.markAllNotificationsAsRead();
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('All notifications marked as read')),
+                  );
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Could not update notifications: $e'), backgroundColor: Colors.red),
+                  );
+                }
               }
             },
             icon: const Icon(Icons.done_all, size: 18, color: AppColors.primary),

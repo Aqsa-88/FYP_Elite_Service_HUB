@@ -52,6 +52,7 @@ exports.onNotificationCreated = onDocumentCreated('notifications/{notifId}', asy
   const tokens = tokenSnap.docs.map((d) => d.data().token).filter(Boolean);
   if (tokens.length === 0) return;
 
+  const nestedData = data.data && typeof data.data === 'object' ? data.data : {};
   await admin.messaging().sendEachForMulticast({
     tokens,
     notification: {
@@ -60,7 +61,7 @@ exports.onNotificationCreated = onDocumentCreated('notifications/{notifId}', asy
     },
     data: {
       type: String(data.type || 'general'),
-      bookingId: String(data.bookingId || ''),
+      bookingId: String(data.bookingId || nestedData.bookingId || ''),
     },
   });
 });
@@ -239,17 +240,32 @@ exports.claimReferralBonus = onCall({ enforceAppCheck: true }, async (request) =
     throw new HttpsError('failed-precondition', 'Self-referral is not allowed.');
   }
 
+  const refSnap = await db
+    .collection('public_profiles')
+    .where('referralCode', '==', rawCode)
+    .limit(1)
+    .get();
+  const referrerUid = !refSnap.empty && refSnap.docs[0].id !== uid ? refSnap.docs[0].id : null;
+
   await db.runTransaction(async (t) => {
     const ref = db.collection('users').doc(uid);
     const snap = await t.get(ref);
     if (snap.data()?.referralClaimed === true) {
       throw new HttpsError('already-exists', 'Referral bonus already claimed.');
     }
+    const referrerRef = referrerUid ? db.collection('users').doc(referrerUid) : null;
+    const referrerDoc = referrerRef ? await t.get(referrerRef) : null;
+
     t.update(ref, {
       referralClaimed: true,
       referredByCode: rawCode,
       walletBalance: admin.firestore.FieldValue.increment(200),
     });
+    if (referrerRef && referrerDoc && referrerDoc.exists) {
+      t.update(referrerRef, {
+        walletBalance: admin.firestore.FieldValue.increment(200),
+      });
+    }
   });
 
   return { credited: 200 };

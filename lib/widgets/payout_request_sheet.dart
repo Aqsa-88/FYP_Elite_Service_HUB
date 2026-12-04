@@ -329,7 +329,8 @@ class _PayoutRequestSheetState extends State<PayoutRequestSheet> {
                     const SizedBox(width: 8),
                     TextButton(
                       onPressed: summary.available >= PayoutService.minimumPayoutPkr
-                          ? () => _amountController.text = summary.available.toStringAsFixed(0)
+                          ? () => _amountController.text =
+                              summary.available.floorToDouble().toStringAsFixed(0)
                           : null,
                       child: const Text('Use Max'),
                     ),

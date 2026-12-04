@@ -829,22 +829,24 @@ class _CustomerDashboard extends State<CustomerDashboard> {
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildDetailRow("Status", _buildStatusBadge(status), Icons.info_outline),
-            const SizedBox(height: 12),
-            _buildDetailRow("Price", Text("PKR $price", style: const TextStyle(fontWeight: FontWeight.bold)), Icons.payments_outlined),
-            const SizedBox(height: 12),
-            _buildDetailRow("Location", Text(location), Icons.location_on_outlined),
-            const SizedBox(height: 12),
-            _buildDetailRow("Date", Text(createdAt), Icons.calendar_today_outlined),
-            const Divider(height: 24),
-            const Text("Description:", style: TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 6),
-            Text(description, style: TextStyle(color: AppTheme.textColor(context))),
-          ],
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildDetailRow("Status", _buildStatusBadge(status), Icons.info_outline),
+              const SizedBox(height: 12),
+              _buildDetailRow("Price", Text(AppValidators.formatPkr(price.toString()), style: const TextStyle(fontWeight: FontWeight.bold)), Icons.payments_outlined),
+              const SizedBox(height: 12),
+              _buildDetailRow("Location", Text(location), Icons.location_on_outlined),
+              const SizedBox(height: 12),
+              _buildDetailRow("Date", Text(createdAt), Icons.calendar_today_outlined),
+              const Divider(height: 24),
+              const Text("Description:", style: TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 6),
+              Text(description, style: TextStyle(color: AppTheme.textColor(context))),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -858,15 +860,18 @@ class _CustomerDashboard extends State<CustomerDashboard> {
 
   Widget _buildDetailRow(String label, Widget content, IconData icon) {
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Icon(icon, size: 20, color: const Color(0xFF00675B)),
         const SizedBox(width: 10),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: const TextStyle(color: Colors.grey, fontSize: 11)),
-            content,
-          ],
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: const TextStyle(color: Colors.grey, fontSize: 11)),
+              content,
+            ],
+          ),
         ),
       ],
     );
